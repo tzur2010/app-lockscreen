@@ -13,11 +13,20 @@
 var fit=function(){var st=navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);var h=Math.max(window.innerHeight,document.documentElement.clientHeight||0,(window.visualViewport?Math.round(visualViewport.height):0));if(st){var p=window.innerWidth<window.innerHeight;var sh=p?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);if(sh>h)h=sh;}d.style.setProperty('--ios-h',h+'px');};
 /* באג של iOS 26: אחרי שהמקלדת נסגרת המסך נשאר "מכווץ" ונוצר פס שחור למטה. מכריחים את האייפון למדוד מחדש */
 var maxVH=window.innerHeight;addEventListener('resize',function(){maxVH=Math.max(maxVH,window.innerHeight);});
-window.healIosViewport=function(force){try{if(!force&&maxVH-window.innerHeight<=4)return;var el=document.querySelector('.phone-container');if(!el)return;
-var keep=[];el.querySelectorAll('*').forEach(function(n){if(n.scrollTop>0)keep.push([n,n.scrollTop]);});
-var prev=el.style.display;el.style.display='none';void el.offsetHeight;el.style.display=prev;void el.offsetHeight;
+var isSt=function(){return navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);};
+var isStuck=function(){var ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return false;/* המקלדת פתוחה עכשיו - לא נוגעים */
+var ih=window.innerHeight;if(maxVH-ih>4)return true;if(isSt()&&window.innerWidth<ih){var sh=Math.max(screen.width,screen.height);if(sh-ih>4)return true;}return false;};
+window.healIosViewport=function(force){try{if(!force&&!isStuck())return;var b=document.body;if(!b)return;
+var pr=document.getElementById('iosVhProbe');if(!pr){pr=document.createElement('div');pr.id='iosVhProbe';pr.style.cssText='position:fixed;top:0;left:0;width:1px;height:100vh;height:100dvh;pointer-events:none;visibility:hidden;z-index:-1';b.appendChild(pr);}
+var keep=[];b.querySelectorAll('*').forEach(function(n){if(n.scrollTop>0)keep.push([n,n.scrollTop]);});
+var prev=b.style.display;b.style.display='none';void b.offsetHeight;b.style.display=prev;void b.offsetHeight;
+pr.style.display='none';void pr.offsetHeight;pr.style.display='';void pr.offsetHeight;
 keep.forEach(function(k){k[0].scrollTop=k[1];});window.scrollTo(0,0);fit();}catch(e){}};
-document.addEventListener('focusout',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')){setTimeout(function(){window.healIosViewport();},140);setTimeout(function(){window.healIosViewport();},500);}},true);
+var healSoon=function(){[140,500,1100].forEach(function(t){setTimeout(function(){window.healIosViewport();},t);});};
+document.addEventListener('focusout',function(e){var t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))healSoon();},true);
+addEventListener('pageshow',healSoon);document.addEventListener('visibilitychange',function(){if(!document.hidden)healSoon();});
+/* גיבוי: אם עדיין תקוע - כל נגיעה במסך מנסה שוב (אחרי שהלחיצה עצמה כבר נקלטה) */
+var tries=0;document.addEventListener('touchend',function(){if(tries<8&&isStuck()){tries++;setTimeout(function(){window.healIosViewport();},350);}},{passive:true,capture:true});
 fit();addEventListener('resize',fit);addEventListener('orientationchange',function(){setTimeout(fit,300);});}})();</script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />

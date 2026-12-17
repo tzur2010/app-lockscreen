@@ -4353,3 +4353,9 @@ html.real-ios .clean-toggle-row:has(#toggleChameleonClock) { display: none !impo
 /* אייפון בלי קוד: "החלק למעלה כדי לפתוח" בתחתית, מעל הפס */
 .phone-container.theme-ios.ios-swipe-lock.clock-mode-active .clock-lock-swipe-prompt { display: block; position: absolute; left: 0; right: 0; bottom: calc(max(env(safe-area-inset-bottom), 14px) + 12px); text-align: center; font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.85); background: none; border: 0; padding: 0; }
 .phone-container.theme-ios.ios-swipe-lock.clock-mode-active .ios-lock-qa { bottom: calc(max(env(safe-area-inset-bottom), 14px) + 48px); }
+
+/* 12.7 - אייפון: מסך הבית אחרי הקוד תמיד ממלא את כל המסך עד למטה (בלי פס שחור ובלי לחתוך את הדוק) */
+html.real-ios .phone-container .fake-homescreen {
+  position: fixed; top: 0; left: 0; right: 0; bottom: auto;
+  height: max(var(--ios-h, 100vh), 100lvh, 100vh);
+}

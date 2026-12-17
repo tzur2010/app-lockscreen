@@ -914,6 +914,7 @@ function closeLockTypeChooser() {
 function launchLockscreenNow() {
   trackEvent('show_' + (config.unlockMode === 'pin' ? 'pin' + (config.pinLength || 4) : config.unlockMode));
   stopAllCameraStreams();
+  syncIosCanvasBg(false);
   phoneContainer.classList.remove('clock-mode-active');
   closeSettingsSheet();
   if (config.settingsTrick) openSettingsTrick();
@@ -984,6 +985,7 @@ function lockAfterSettingsTrick() {
   updateHeaderTitles();
   clearCurrentInputs();
   fakeHomescreen.classList.remove('unlocked');
+  syncIosCanvasBg(false);
   phoneContainer.classList.remove('unlocking');
   if (config.osTheme !== 'ios') phoneContainer.classList.add('clock-mode-active');
 }
@@ -4356,8 +4358,27 @@ function triggerNativeUnlock() {
       screen.style.opacity = '';
       screen.style.willChange = '';
       fakeHomescreen.classList.add('unlocked');
+      syncIosCanvasBg(true);
+      if (typeof window.healIosViewport === 'function') {
+        window.healIosViewport(true);
+        setTimeout(() => window.healIosViewport(), 600);
+        setTimeout(() => window.healIosViewport(), 1400);
+      }
     }
   }, Math.max(60, ms - 30));
+}
+
+// אייפון: אם המערכת "חותכת" את האפליקציה למטה, מה שמתחת הוא רקע הדף עצמו.
+// שמים שם את אותו צילום מסך בית, באותו מיקום בדיוק - כך גם בפס הזה רואים את הדוק ולא שחור.
+function syncIosCanvasBg(on) {
+  const root = document.documentElement;
+  if (!root.classList.contains('real-ios')) return;
+  const img = on && fakeHomescreen && fakeHomescreen.classList.contains('has-custom-image') ? fakeHomescreen.style.backgroundImage : '';
+  root.style.backgroundImage = img || '';
+  root.style.backgroundSize = img ? 'cover' : '';
+  root.style.backgroundPosition = img ? 'top center' : '';
+  root.style.backgroundRepeat = img ? 'no-repeat' : '';
+  if (document.body) document.body.style.backgroundColor = img ? 'transparent' : '';
 }
 
 function triggerUnlockHomescreen() {
@@ -4394,6 +4415,7 @@ function triggerUnlockHomescreen() {
     showSearchReveal(lastCode);
   }
   fakeHomescreen.classList.add('unlocked');
+  syncIosCanvasBg(true);
   if (config.callReveal && forceUnlockMode) scheduleCallReveal(lastCode);
 }
 
@@ -5692,7 +5714,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.0';
+const APP_VERSION = '13.1';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -6692,6 +6714,7 @@ function restoreNotesTemplate() {
 function relockFakePhone() {
   phoneContainer.classList.remove('unlocking');
   fakeHomescreen.classList.remove('unlocked');
+  syncIosCanvasBg(false);
   if (lockIconTrigger) lockIconTrigger.classList.remove('faceid-unlocked');
   if (cameraPunchHole) cameraPunchHole.classList.remove('faceid-unlocked');
   clearCurrentInputs();
@@ -8196,6 +8219,16 @@ async function collectPreShowChecks() {
       add('warn', `יש גרסה חדשה (v${cfg.latest_version})`, 'מומלץ לעדכן אחרי ההופעה, לא רגע לפניה.');
     }
   } catch (e) {}
+
+  // 9. אייפון: מדידת המסך (לאבחון פס שחור למטה)
+  if (document.documentElement.classList.contains('real-ios')) {
+    const st = Boolean(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+    const sh = Math.max(screen.width, screen.height);
+    const vv = window.visualViewport ? Math.round(visualViewport.height) : 0;
+    const gap = sh - window.innerHeight;
+    const detail = `גרסה ${APP_VERSION} · מסך ${screen.width}×${sh} · אפליקציה ${window.innerWidth}×${window.innerHeight} · vv ${vv} · ${st ? 'מהמסך הבית' : 'ב-Safari'}`;
+    add(st && gap > 4 ? 'warn' : 'ok', st ? 'מסך אייפון' : 'פתוח ב-Safari', detail);
+  }
 
   // 10. "פתיחה בכל קוד" כבויה - הסיבה הכי נפוצה ל"זה לא נפתח" (נכבית בטעות בלחיצה כפולה על השעון)
   if (!forceUnlockMode && !config.settingsTrick) {

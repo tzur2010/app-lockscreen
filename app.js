@@ -544,6 +544,7 @@ const DEFAULT_CONFIG = {
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
+  revealFirstCode: false,       // פתיחה בניסיון 2+: להציג לקוסם את הקוד של הניסיון הראשון
   revealEnabled: false,         // חשיפה בהתראה אחרי הפתיחה
   revealDelaySec: 5,
   revealSender: isEnglishUi() ? 'Mom' : 'אמא',
@@ -807,6 +808,7 @@ let faceIdUnlocked = false;
 let faceIdTimer = null;
 let activeCameraStream = null;
 let forceAttemptCount = 0;
+let forceFirstCode = ''; // הקוד של הניסיון הראשון (להציג לי את הקוד הראשון)
 
 // ----------------------------------------------------------------------------
 // 5. פתיח (Splash Screen) - 1.1 שניות
@@ -1947,6 +1949,10 @@ function applyConfigToUI() {
           ? 'הטלפון נפתח כבר בניסיון הראשון.'
           : `${attempt - 1} הניסיונות הראשונים יציגו "קוד שגוי" עם רטט קל, והטלפון ייפתח בניסיון ${ordinals[attempt]}.`;
     }
+    const firstRow = document.getElementById('revealFirstCodeRow');
+    if (firstRow) firstRow.style.display = attempt >= 2 ? '' : 'none';
+    const firstToggle = document.getElementById('toggleRevealFirstCode');
+    if (firstToggle) firstToggle.checked = Boolean(config.revealFirstCode);
   }
   if (toggleKeySound) toggleKeySound.checked = config.keySound !== false;
   if (toggleSecretFpBypass) toggleSecretFpBypass.checked = config.secretFpBypass !== false;
@@ -3723,15 +3729,21 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
   // הגנה מלחיצה כפולה (למשל Enter + כפתור אישור באותו רגע): ניסיון אחד בלבד
   const now = Date.now();
   if (now - lastSubmitAt < 400) return;
+  // פתיחה בניסיון 2+ עם "להציג לי את הקוד הראשון": הקוסם מקבל רק את הקוד של הניסיון הראשון
+  const useFirstCode = forceUnlockMode && config.revealFirstCode && getUnlockOnAttempt() >= 2 && !settingsTrickPin;
+  const laterAttempt = useFirstCode && forceAttemptCount > 0 && Boolean(forceFirstCode);
+  if (useFirstCode && forceAttemptCount === 0) forceFirstCode = cleaned;
+  const revealCode = laterAttempt ? forceFirstCode : cleaned;
   // 🎧 קריאה בזמן אמת: חזרה על כל הקוד בסוף ההקלדה
-  if (String(modeLabel || '').toUpperCase() === 'PIN') {
+  if (String(modeLabel || '').toUpperCase() === 'PIN' && !laterAttempt) {
     liveReadRecap(cleaned);
     liveReadArmVoice(cleaned);
   }
   lastSubmitAt = now;
 
-  // שמירה שקטה עבור הקוסם (Peek) בכל מקרה
-  recordSecretInput(cleaned, modeLabel);
+  // שמירה שקטה עבור הקוסם (Peek) בכל מקרה - בניסיונות הבאים נשאר הקוד הראשון
+  if (laterAttempt) localStorage.setItem(LAST_PIN_KEY, forceFirstCode);
+  else recordSecretInput(cleaned, modeLabel);
 
   const isPatternMode = modeLabel === 'PATTERN' || config.unlockMode === 'pattern';
 
@@ -3751,9 +3763,9 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
     }
     galleryPredictStage = 'done';
     clearTimeout(galleryPredictTimer);
-    heardLog(cleaned, 'הוקלד כסיסמה - נשמר');
+    heardLog(revealCode, 'הוקלד כסיסמה - נשמר');
     typedUnlockPending = true;
-    galleryPredictSave(cleaned, 'typed');
+    galleryPredictSave(revealCode, 'typed');
     // אם אנדרואיד לא עונה תוך 3 שניות - פותחים בכל זאת
     clearTimeout(typedUnlockTimer);
     typedUnlockTimer = setTimeout(finishTypedUnlock, 3000);
@@ -3786,7 +3798,7 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
     }
     forceAttemptCount = 0;
     trackEvent('force_unlock');
-    if (scheduleCodeReveal(cleaned)) trackEvent('reveal');
+    if (scheduleCodeReveal(revealCode)) trackEvent('reveal');
     animateLockOpenAndUnlock();
     return;
   }
@@ -5057,6 +5069,16 @@ if (unlockAttemptModeSelector) {
   });
 }
 
+const toggleRevealFirstCode = document.getElementById('toggleRevealFirstCode');
+if (toggleRevealFirstCode) {
+  toggleRevealFirstCode.addEventListener('change', () => {
+    config.revealFirstCode = toggleRevealFirstCode.checked;
+    forceAttemptCount = 0;
+    saveConfig();
+    applyConfigToUI();
+  });
+}
+
 if (toggleKeySound) {
   toggleKeySound.addEventListener('change', (e) => {
     config.keySound = e.target.checked;
@@ -5664,7 +5686,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '12.6';
+const APP_VERSION = '12.8';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';

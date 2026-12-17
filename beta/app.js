@@ -898,6 +898,8 @@ function openLockTypeChooser() {
   const current = getCurrentLockChoice();
   lockTypeChooser.querySelectorAll('.lock-type-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.choice === current);
+    // באייפון אין נעילת "דפוס" - לא מציעים אותה
+    if (btn.dataset.choice === 'pattern') btn.style.display = config.osTheme === 'ios' ? 'none' : '';
   });
   lockTypeChooser.style.display = 'flex';
   return true;
@@ -918,6 +920,19 @@ function launchLockscreenNow() {
   if (config.wordPredict && hasNativeWordListen() && config.osTheme !== 'ios') setTimeout(wordPredictEnter, 350);
   // 🃏 / 🗣️: מתחילים להקשיב (ומחזירים טפט רגיל מהצופה הקודם)
   setTimeout(voiceTricksStart, 350);
+  // 🍎 אייפון בלי קוד: מסך הנעילה עם השעון, "החלק למעלה כדי לפתוח"
+  syncIosSwipeLock();
+}
+
+function syncIosSwipeLock() {
+  const on = config.osTheme === 'ios' && config.unlockMode === 'swipe';
+  phoneContainer.classList.toggle('ios-swipe-lock', on);
+  const p = document.querySelector('.clock-lock-swipe-prompt');
+  if (p) {
+    if (!p.dataset.orig) p.dataset.orig = p.textContent;
+    p.textContent = config.osTheme === 'ios' ? 'החלק למעלה כדי לפתוח' : p.dataset.orig;
+  }
+  if (on) phoneContainer.classList.add('clock-mode-active');
 }
 
 // ----------------------------------------------------------------------------
@@ -1957,9 +1972,10 @@ function updateHeaderTitles() {
   if (config.unlockMode === 'words') {
     // עיצוב צילום המסך מיועד אך ורק לאפשרות של "סיסמת מילים"
     const brand = config.osTheme === 'ios' ? 'ios' : currentAndroidBrand();
-    mainTitle.textContent = brand === 'pixel' ? 'יש להזין את הסיסמה' : 'הזן סיסמה';
+    // אייפון: גם קוד אלפאנומרי נקרא "קוד גישה", ובלי שורה שנייה
+    mainTitle.textContent = brand === 'ios' ? 'הזן קוד גישה' : brand === 'pixel' ? 'יש להזין את הסיסמה' : 'הזן סיסמה';
     // השורה השנייה היא של סמסונג בלבד
-    subTitle.textContent = brand === 'samsung' || brand === 'ios' ? 'סיסמה חייבת להכיל לפחות 4 תווים, ביניהם אות אחת לפחות.' : '';
+    subTitle.textContent = brand === 'samsung' ? 'סיסמה חייבת להכיל לפחות 4 תווים, ביניהם אות אחת לפחות.' : '';
   } else if (config.unlockMode === 'pattern') {
     const brand = config.osTheme === 'ios' ? 'ios' : currentAndroidBrand();
     mainTitle.textContent = { ios: 'צייר דפוס לשחרור', pixel: 'יש לצייר את קו ביטול הנעילה', xiaomi: 'צייר את הדפוס' }[brand] || 'צייר דפוס';
@@ -4038,7 +4054,10 @@ if (iosRightActionBtn) {
       passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
       iosRightActionBtn.textContent = passwordInput.value.length > 0 ? 'מחק' : 'ביטול';
       liveReadSay('del');
+      return;
     }
+    // "ביטול" כמו באייפון אמיתי: חוזרים למסך הנעילה עם השעון
+    phoneContainer.classList.add('clock-mode-active');
   });
 }
 
@@ -4067,8 +4086,19 @@ if (clockLockScreen) {
     }
     // מיד אחרי ש"הטלפון ידע מראש" הדליק את המסך - לא קופצים למקלדת (השעון עם המילה נשאר)
     if (Date.now() - wordPredictRevealAt < 1500) return;
+    // אייפון בלי קוד: נגיעה לא עושה כלום - רק החלקה למעלה פותחת
+    if (config.osTheme === 'ios' && config.unlockMode === 'swipe') return;
     phoneContainer.classList.remove('clock-mode-active');
   });
+  // החלקה למעלה מהשעון -> מסך הקוד (כמו באייפון)
+  let clockSwipeY = null;
+  clockLockScreen.addEventListener('touchstart', (e) => { clockSwipeY = e.touches[0].clientY; }, { passive: true });
+  clockLockScreen.addEventListener('touchend', (e) => {
+    if (clockSwipeY === null) return;
+    const dy = e.changedTouches[0].clientY - clockSwipeY;
+    clockSwipeY = null;
+    if (dy < -40 && !config.faceTrick && config.unlockMode !== 'swipe') phoneContainer.classList.remove('clock-mode-active');
+  }, { passive: true });
 }
 
 // ----------------------------------------------------------------------------
@@ -5634,7 +5664,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '12.5';
+const APP_VERSION = '12.6';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';

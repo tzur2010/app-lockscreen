@@ -4362,6 +4362,12 @@ function triggerNativeUnlock() {
 
 function triggerUnlockHomescreen() {
   if (passwordInput) passwordInput.blur();
+  // אייפון: אחרי המקלדת - מכריחים מדידה מחדש כדי שמסך הבית יגיע עד למטה (בלי פס שחור)
+  if (typeof window.healIosViewport === 'function') {
+    setTimeout(() => window.healIosViewport(true), 160);
+    setTimeout(() => window.healIosViewport(), 700);
+    setTimeout(() => window.healIosViewport(), 1500);
+  }
   stopAllCameraStreams();
 
   if (forceUnlockMode && !staysInAppAfterUnlock()) {
@@ -5686,7 +5692,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '12.8';
+const APP_VERSION = '12.9';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';

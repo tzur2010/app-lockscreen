@@ -4359,3 +4359,9 @@ html.real-ios .phone-container .fake-homescreen {
   position: fixed; top: 0; left: 0; right: 0; bottom: auto;
   height: max(var(--ios-h, 100vh), 100lvh, 100vh);
 }
+
+/* 13.2 - אייפון עם "פס תחתון" של iOS 26 (ios-band): המערכת מציירת פס קבוע למטה מעל האפליקציה.
+   מסך הבית נכנס כולו (כולל הדוק) לאזור הנראה, והפס עצמו מקבל את צבע הטפט */
+html.real-ios.ios-band body { background-color: transparent; }
+html.real-ios.ios-band .phone-container .fake-homescreen { height: var(--ios-h); }
+html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { background-size: 100% 100%; background-position: top left; }

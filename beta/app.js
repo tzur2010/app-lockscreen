@@ -5284,6 +5284,24 @@ function loadCustomMedia() {
         cv.getContext('2d').drawImage(stripImg, 0, 2, stripImg.width, 1, 0, 0, cv.width, 1);
         statusMask.style.backgroundImage = `url("${cv.toDataURL('image/png')}")`;
       } catch (e) {}
+      // אייפון: צבע הפס התחתון של iOS 26 = הצבע הממוצע של תחתית צילום מסך הבית (נטען בפתיחה הבאה)
+      try {
+        const bc = document.createElement('canvas');
+        bc.width = 24; bc.height = 4;
+        const g = bc.getContext('2d');
+        const y0 = Math.floor(stripImg.height * 0.988);
+        g.drawImage(stripImg, 0, y0, stripImg.width, Math.max(1, stripImg.height - y0), 0, 0, 24, 4);
+        const px = g.getImageData(0, 0, 24, 4).data;
+        let r = 0, gg = 0, b = 0, n = 0;
+        for (let i = 0; i < px.length; i += 4) { r += px[i]; gg += px[i + 1]; b += px[i + 2]; n++; }
+        const color = `rgb(${Math.round(r / n)}, ${Math.round(gg / n)}, ${Math.round(b / n)})`;
+        localStorage.setItem('magic_home_band_color', color);
+        if (document.documentElement.classList.contains('real-ios')) {
+          document.documentElement.style.backgroundColor = color;
+          const tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.setAttribute('content', color);
+        }
+      } catch (e) {}
     };
     stripImg.src = savedHome;
     fakeHomescreen.classList.add('has-custom-home', 'has-custom-image');
@@ -5395,6 +5413,7 @@ if (homescreenFileInput) {
 if (clearHomescreenBtn) {
   clearHomescreenBtn.addEventListener('click', () => {
     localStorage.removeItem(HOMESCREEN_STORAGE_KEY);
+    localStorage.removeItem('magic_home_band_color');
     if (homescreenFileInput) homescreenFileInput.value = '';
     loadCustomMedia();
   });
@@ -5714,7 +5733,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.1';
+const APP_VERSION = '13.2';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8227,7 +8246,12 @@ async function collectPreShowChecks() {
     const vv = window.visualViewport ? Math.round(visualViewport.height) : 0;
     const gap = sh - window.innerHeight;
     const detail = `גרסה ${APP_VERSION} · מסך ${screen.width}×${sh} · אפליקציה ${window.innerWidth}×${window.innerHeight} · vv ${vv} · ${st ? 'מהמסך הבית' : 'ב-Safari'}`;
-    add(st && gap > 4 ? 'warn' : 'ok', st ? 'מסך אייפון' : 'פתוח ב-Safari', detail);
+    const band = document.documentElement.classList.contains('ios-band');
+    if (band) {
+      add('ok', 'מסך אייפון: מותאם לפס התחתון', `ב-iOS 26 האייפון מצייר פס קבוע בתחתית. מסך הבית מותאם לו והפס בצבע הטפט שלך. אחרי שמחליפים צילום מסך בית - לסגור ולפתוח את האפליקציה. (${detail})`);
+    } else {
+      add(st && gap > 4 ? 'warn' : 'ok', st ? 'מסך אייפון' : 'פתוח ב-Safari', detail);
+    }
   }
 
   // 10. "פתיחה בכל קוד" כבויה - הסיבה הכי נפוצה ל"זה לא נפתח" (נכבית בטעות בלחיצה כפולה על השעון)

@@ -625,6 +625,67 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           <div class="oneui-card-divider"></div>
           </div>
 
+          <!-- 📸 התמונה כבר הייתה שם: הצופה אומר מילה - והיא בתמונה "מהבוקר" בגלריה האמיתית (אנדרואיד) -->
+          <div id="galleryPredictBlock">
+          <div class="clean-toggle-row oneui-row-with-sub">
+            <div class="toggle-text-stack">
+              <span class="toggle-main-title">📸 התמונה כבר הייתה שם</span>
+              <span class="toggle-sub-desc">הצופה אומר בקול מילה כלשהי. הוא פותח את הגלריה האמיתית של הטלפון - והתמונה האחרונה, שצולמה הבוקר, היא פתק בכתב יד עם המילה שלו.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleGalleryPredict">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="oneui-field-block" id="galleryPredictExtra" style="display: none; padding-top: 0;">
+            <label class="config-label">מה נכתב בפתק</label>
+            <div class="segmented-row" id="galleryPredictSourceSelector">
+              <button type="button" class="seg-pill" data-gpsrc="code">🔢 הקוד שהוא מקליד (100%)</button>
+              <button type="button" class="seg-pill" data-gpsrc="voice">🗣️ מה שהוא אומר</button>
+            </div>
+            <div class="toggle-sub-desc" id="galleryPredictSourceNote" style="line-height: 1.6;"></div>
+            <label class="config-label">התמונה "צולמה"</label>
+            <div class="segmented-row" id="galleryPredictAgoSelector">
+              <button type="button" class="seg-pill" data-gpago="2">לפני 2 דק׳</button>
+              <button type="button" class="seg-pill" data-gpago="60">לפני שעה</button>
+              <button type="button" class="seg-pill" data-gpago="180">לפני 3 שעות</button>
+              <button type="button" class="seg-pill" data-gpago="360">הבוקר</button>
+              <button type="button" class="seg-pill" data-gpago="1440">אתמול</button>
+            </div>
+            <label class="config-label" for="galleryPredictTplInput">מה כתוב על הפתק ({מילה} = מה שהצופה אמר)</label>
+            <input type="text" id="galleryPredictTplInput" class="feedback-textarea gallery-text-input" maxlength="60" dir="rtl">
+            <button type="button" class="media-upload-btn" id="handwritingBtn" style="width: 100%; margin-top: 6px;">✍️ כתב היד שלי - כתוב את האותיות באצבע</button>
+            <div class="toggle-sub-desc live-read-status" id="handwritingStatus"></div>
+            <label class="media-upload-btn" style="display: block; text-align: center; width: 100%; margin-top: 6px; box-sizing: border-box;">
+              📷 צלם דף ריק מהמחברת שלך (לא חובה)
+              <input type="file" id="predictPaperFileInput" accept="image/*" capture="environment" hidden>
+            </label>
+            <div class="toggle-sub-desc live-read-status" id="predictPaperStatus"></div>
+            <label class="config-label">שפת הזיהוי</label>
+            <div class="segmented-row voice-lang-selector">
+              <button type="button" class="seg-pill" data-vlang="he">עברית</button>
+              <button type="button" class="seg-pill" data-vlang="en">English</button>
+            </div>
+            <button type="button" class="media-upload-btn" id="galleryPredictTestBtn" style="width: 100%; margin-top: 8px;">🧪 נסה עכשיו: שים "בדיקה" בגלריה</button>
+            <div class="toggle-sub-desc live-read-status" id="galleryPredictTestStatus" style="line-height: 1.6;"></div>
+            <img id="galleryPredictPreview" alt="" style="display: none; width: 46%; margin: 8px auto 0; border-radius: 10px;">
+            <div class="toggle-sub-desc live-read-status" id="galleryPredictStatus"></div>
+            <div class="toggle-sub-desc" style="margin-top: 8px; line-height: 1.6; padding: 10px 12px; border-radius: 12px; background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.35);">
+              <b>👂 באוזנייה:</b> "נקלט: ..." = המילה בגלריה. <b>חשוב:</b> הטלפון מקשיב דרך המיקרופון שלו - תחזיק אותו קרוב לצופה.<br>
+              <b>🛟 גיבוי בקול:</b> לא שמעת "נקלט"? תגיד לצופה בטבעיות <b>"אמרת ריהאנה, נכון?"</b> - מה שאחרי "אמרת" נשמר בגלריה.<br>
+              <b>🛟 גיבוי בהקלדה</b> (רק בנעילה "סיסמה"): מקלידים את המילה בתור הסיסמה - היא נכנסת לפתק והטלפון נפתח.
+            </div>
+            <details class="heard-log-box">
+              <summary>👂 מה הטלפון שמע לאחרונה</summary>
+              <div id="heardLogList" class="heard-log-list"></div>
+            </details>
+            <div class="toggle-sub-desc" style="margin-top: 4px; line-height: 1.6;">
+              הכלל: תגיד משפט עם המילה <b>"תגיד"</b> ("תגיד בקול שם של מפורסם"). רק התשובה הראשונה של הצופה אחרי זה נשמרת, ואחרי "נקלט" באוזנייה מותר לך לדבר חופשי. שמעת מילה לא נכונה? "תגיד שוב?" - והוא עונה מחדש. "מוכן לצופה הבא" מוחק את התמונה.
+            </div>
+          </div>
+          <div class="oneui-card-divider"></div>
+          </div>
+
           <!-- 🃏 הקלף בטלפון: הצופה אומר קלף בקול - הטפט של מסך הנעילה הופך לקלף שלו (אנדרואיד) -->
           <div id="cardTrickBlock">
           <div class="clean-toggle-row oneui-row-with-sub">
@@ -1409,6 +1470,9 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <div class="rn-title"></div>
         <div class="rn-text"></div>
       </div>
+      <!-- אייפון: פנס ומצלמה בתחתית מסך הנעילה -->
+      <div class="ios-lock-qa ios-lock-qa-left" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 2h8v4l-2 3v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V9L8 6z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="1.3" fill="#fff"/></svg></div>
+      <div class="ios-lock-qa ios-lock-qa-right" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h3l1.6-2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="#fff" stroke-width="1.7"/></svg></div>
       <div class="clock-shortcut" id="clockShortcutPhone" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>
       </div>
@@ -1684,6 +1748,26 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
     <!-- חלון הצצה סודי (Secret Hold Peek) -->
     <!-- 🔮 "הטלפון ידע מראש": מסך "כבוי" (שחור). נגיעה = מסך הנעילה נדלק עם המילה -->
     <div class="fake-off-screen" id="fakeOffScreen" style="display: none;"></div>
+    <!-- ✍️ כתב היד של הקוסם: כותבים באצבע אות אחרי אות -->
+    <div class="hand-pad" id="handPad" style="display: none;">
+      <div class="hand-pad-card">
+        <div class="hand-pad-head">
+          <div>
+            <div class="hand-pad-title">כתוב באצבע את האות</div>
+            <div class="hand-pad-sub">כמו שאתה כותב בעט. האות יושבת על הקו התחתון.</div>
+          </div>
+          <div class="hand-pad-letter" id="handPadLetter">א</div>
+        </div>
+        <canvas class="hand-pad-canvas" id="handPadCanvas"></canvas>
+        <div class="hand-pad-progress" id="handPadProgress">1 / 37</div>
+        <div class="hand-pad-actions">
+          <button type="button" id="handPadPrev">→ הקודמת</button>
+          <button type="button" id="handPadClear">מחק</button>
+          <button type="button" class="primary" id="handPadNext">הבאה ←</button>
+        </div>
+        <button type="button" class="hand-pad-done" id="handPadDone">סיימתי - שמור</button>
+      </div>
+    </div>
 
     <div class="secret-peek" id="secretPeek">
       <svg class="peek-pattern-mini" id="peekPatternMini" viewBox="0 0 60 60"></svg>

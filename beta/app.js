@@ -5736,7 +5736,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.4';
+const APP_VERSION = '13.5';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8597,13 +8597,12 @@ function initTrickTips() {
 // ============================================================================
 const TOUR_DONE_KEY = 'magic_tour_done_v1';
 const TOUR_STEPS = [
-  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Lockscreen!\nההגדרות מחולקות ל-5 לשוניות:\n🎯 טריק - מה קורה בטלפון\n🏠 פתיחה - מסך הבית אחרי הפתיחה\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nSettings are split into 5 tabs:\n🎯 Trick - what happens on the phone\n🏠 Unlock - the home screen after unlocking\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
-  { target: '.show-actions-bar', tab: 'trick', he: '🔄 שני הכפתורים האלה תמיד למעלה:\n"מוכן לצופה הבא" מאפס הכל בין צופים, ו"בדיקה לפני הופעה" מוודא שהכל מוכן.', en: '🔄 These two buttons are always at the top:\n"Ready for next spectator" resets everything between spectators, and "Pre-show check" makes sure everything is ready.' },
-  { target: '#toggleForceUnlockMode', tab: 'trick', he: '🎯 פתיחה בכל קוד\nכשזה דולק, כל קוד שהצופה מקליד פותח את הטלפון.', en: '🎯 Unlock with any code\nWhen on, any code the spectator types unlocks the phone.' },
-  { target: '#unlockAttemptModeSelector', tab: 'trick', he: '🔁 כאן בוחרים באיזה ניסיון הטלפון ייפתח.\nלמשל 2 = בפעם הראשונה "קוד שגוי", ובשנייה נפתח.', en: '🔁 Choose which attempt unlocks the phone.\nE.g. 2 = first try "wrong code", second try opens.' },
+  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Lockscreen!\nהלשוניות כאן למטה:\n🎯 טריק - מה קורה בטלפון\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nThe tabs are down here:\n🎯 Trick - what happens on the phone\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
+  { target: '.lm-hero', tab: 'trick', he: '🟢 הלוח הזה מראה במבט אחד מה דולק ואת הקוד האחרון.\n"מוכן לצופה הבא" מאפס הכל בין צופים, ו"בדיקה לפני הופעה" מוודא שהכל מוכן.', en: '🟢 This board shows at a glance what is on and the last code.\n"Next spectator" resets everything, and "Pre-show check" makes sure all is ready.' },
+  { target: '.lm-tiles', tab: 'trick', he: '✨ כל טריק הוא אריח - נגיעה מדליקה או מכבה.\nההגדרות של טריק מופיעות מתחת רק כשהוא דולק.', en: '✨ Each trick is a tile - tap to switch it on or off.\nIts settings appear below only while it is on.' },
+  { target: '#unlockAttemptModeSelector', tab: 'trick', he: '🔁 כאן בוחרים באיזה ניסיון הטלפון ייפתח.\nלמשל 2 = בפעם הראשונה "קוד שגוי", ובשנייה נפתח.', en: '🔁 Choose which attempt unlocks the phone.\nFor example 2 = the first try shows "wrong code", the second unlocks.' },
   { target: '#settingsTabs .settings-tab[data-tab="peek"]', tab: 'peek', he: '👁️ בלשונית הצצה: כל הדרכים לראות מה הצופה הקליד - לחיצה ארוכה על המסך, טלפון שני ועוד.', en: '👁️ The Peek tab: every way to see what the spectator typed - long-press the screen, a second phone and more.' },
-  { target: '.trick-tip-btn', tab: 'trick', he: '❓ ליד כל קסם יש כפתור כזה - הסבר קצר איך מבצעים אותו ומה אומרים לקהל.', en: '❓ Every trick has a button like this - a short how-to and what to say to the audience.' },
-  { target: '#launchLockscreenBtn', tab: 'trick', he: '✅ כשהכל מוכן: "שמור וסגור", בוחרים סוג נעילה ונותנים את הטלפון לצופה.', en: '✅ When ready: "Save & Close", pick a lock type and hand the phone to the spectator.' },
+  { target: '#launchLockscreenBtn', tab: 'trick', he: '▶ כשהכל מוכן: "התחל", בוחרים סוג נעילה ונותנים את הטלפון לצופה.', en: '▶ When ready: "Start", pick a lock type and hand the phone over.' },
   { target: null, tab: 'trick', he: '🔐 הכי חשוב לזכור:\nכדי לחזור להגדרות בסתר - לחיצה ארוכה של 3 שניות על השעון במסך הנעילה.\n\nבכל שאלה - כפתור ? למעלה. בהצלחה! ✨', en: '🔐 Most important:\nTo get back to settings secretly - long-press the clock for 3 seconds on the lock screen.\n\nAny question - the ? button at the top. Good luck! ✨' }
 ];
 let tourIndex = 0;
@@ -9128,3 +9127,217 @@ if (window.location.protocol !== 'file:' && 'serviceWorker' in navigator) {
     .then((reg) => reg.update())
     .catch(() => {});
 }
+
+// ============================================================================
+// 13.5 - מבנה חדש למסך ההגדרות:
+// לוח "מוכן להופעה" למעלה, אריחי טריקים (נגיעה = הדלקה/כיבוי),
+// הגדרות מופיעות רק לטריקים הדולקים, והלשוניות בתחתית - ליד האגודל.
+// (לא משנה את הלוגיקה של הטריקים - רק מסדר מחדש את המסך)
+// ============================================================================
+(function () {
+  var EN = (typeof isEnglishUi === 'function') && isEnglishUi();
+  var T = function (he, en) { return EN ? en : he; };
+  var TILES = [
+    { id: 'toggleForceUnlockMode', ico: '🔓', he: 'כל קוד פותח', en: 'Any code unlocks' },
+    { id: 'toggleLiveRead', ico: '🎧', he: 'קריאה באוזנייה', en: 'Live earpiece read' },
+    { id: 'toggleBirthdayTrick', ico: '🎂', he: 'תאריך לידה', en: 'Birthday' },
+    { id: 'toggleGalleryPredict', ico: '📸', he: 'התמונה בגלריה', en: 'Gallery photo' }
+  ];
+  var PEEKS = [
+    { id: 'toggleHoldPeek', he: 'לחיצה ארוכה', en: 'Hold peek' },
+    { id: 'toggleChameleonClock', he: 'הצצה בשעון', en: 'Clock peek' },
+    { id: 'toggleHapticPeek', he: 'רטט בכיס', en: 'Haptic peek' },
+    { id: 'toggleWatchPeek', he: 'שעון חכם', en: 'Smartwatch' },
+    { id: 'toggleRemotePeek', he: 'טלפון שני', en: 'Second phone' },
+    { id: 'togglePracticeMode', he: 'מצב תרגול', en: 'Practice mode' }
+  ];
+
+  function shown(el) {
+    el = el && (el.closest('.clean-toggle-row') || el.parentElement);
+    while (el && !(el.classList && el.classList.contains('settings-panel'))) {
+      if (el.style && el.style.display === 'none') return false;
+      var mine = el.classList && (el.classList.contains('lm-tiled') || el.classList.contains('lm-card-off'));
+      if (!mine && el.nodeType === 1 && getComputedStyle(el).display === 'none') return false;
+      if (el.classList && el.classList.contains('retired-feature')) return false;
+      el = el.parentElement;
+    }
+    return true;
+  }
+  function rowOf(input) { return input ? input.closest('.clean-toggle-row') : null; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  var hero, heroTitle, heroSub, heroChips, heroCode, tilesWrap, built = false;
+
+  function build() {
+    if (built) return;
+    var trickPanel = document.querySelector('.settings-panel[data-tab="trick"]');
+    var tabs = document.getElementById('settingsTabs');
+    var footer = document.querySelector('.config-footer');
+    var launch = document.getElementById('launchLockscreenBtn');
+    var sheet = document.querySelector('.device-config-sheet');
+    if (!trickPanel || !tabs || !footer || !launch || !sheet) return;
+    built = true;
+    sheet.classList.add('lm-layout');
+
+    // --- לוח "מוכן להופעה" ---
+    hero = el('div', 'lm-hero');
+    var top = el('div', 'lm-hero-top');
+    heroSub = el('div', 'lm-hero-label');
+    heroTitle = el('div', 'lm-hero-title');
+    top.appendChild(heroSub);
+    top.appendChild(heroTitle);
+    heroChips = el('div', 'lm-hero-chips');
+    var codeRow = el('div', 'lm-hero-code');
+    codeRow.appendChild(el('span', '', T('קוד אחרון', 'Last code')));
+    heroCode = el('strong', '', '---');
+    codeRow.appendChild(heroCode);
+    var acts = el('div', 'lm-hero-actions');
+    var reset = document.getElementById('resetShowBtn');
+    var pre = document.getElementById('preShowCheckBtn');
+    if (reset) acts.appendChild(reset);
+    if (pre) acts.appendChild(pre);
+    var bar = document.querySelector('.show-actions-bar');
+    if (bar) bar.style.display = 'none';
+    hero.appendChild(top);
+    hero.appendChild(heroChips);
+    hero.appendChild(codeRow);
+    hero.appendChild(acts);
+    codeRow.addEventListener('click', function () { if (typeof showSettingsTab === 'function') showSettingsTab('peek'); });
+
+    // --- אריחי טריקים ---
+    var tHead = el('div', 'oneui-section-header lm-tiles-head', T('✨ טריקים - נגיעה מדליקה', '✨ Tricks - tap to switch on'));
+    tilesWrap = el('div', 'lm-tiles');
+    TILES.forEach(function (d) {
+      var input = document.getElementById(d.id);
+      if (!input) return;
+      var b = el('button', 'lm-tile');
+      b.type = 'button';
+      b.dataset.for = d.id;
+      b.appendChild(el('span', 'lm-tile-ico', d.ico));
+      b.appendChild(el('span', 'lm-tile-name', EN ? d.en : d.he));
+      b.appendChild(el('span', 'lm-tile-state'));
+      b.addEventListener('click', function () {
+        if (typeof triggerHaptic === 'function') triggerHaptic(12);
+        input.click();
+        setTimeout(refresh, 30);
+        setTimeout(function () {
+          if (input.checked) {
+            var r = rowOf(input);
+            var card = r && r.closest('.oneui-card');
+            if (card && d.id !== 'toggleForceUnlockMode') card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }, 120);
+      });
+      tilesWrap.appendChild(b);
+    });
+    var setHead = el('div', 'oneui-section-header lm-set-head', T('⚙️ הגדרות של מה שדולק', '⚙️ Settings for what is on'));
+
+    var first = trickPanel.firstElementChild;
+    trickPanel.insertBefore(hero, first);
+    trickPanel.insertBefore(tHead, first);
+    trickPanel.insertBefore(tilesWrap, first);
+    trickPanel.insertBefore(setHead, first);
+    // כותרות הקטעים הישנים מיותרות עכשיו
+    trickPanel.querySelectorAll('.oneui-section-header').forEach(function (h) {
+      if (h !== tHead && h !== setHead && !/💾/.test(h.textContent)) h.classList.add('lm-hide');
+    });
+
+    // --- "פתיחה" מתמזגת ל"מראה" (היה שם רק דבר אחד) ---
+    var reveal = document.querySelector('.settings-panel[data-tab="reveal"]');
+    var look = document.querySelector('.settings-panel[data-tab="look"]');
+    if (reveal && look) {
+      var firstLook = look.firstElementChild;
+      while (reveal.firstChild) look.insertBefore(reveal.firstChild, firstLook);
+      var rTab = tabs.querySelector('.settings-tab[data-tab="reveal"]');
+      if (rTab) rTab.style.display = 'none';
+      try { if (localStorage.getItem(SETTINGS_TAB_KEY) === 'reveal') showSettingsTab('look'); } catch (e) {}
+    }
+
+    // --- לשוניות למטה, עם כפתור "התחל" באמצע ---
+    footer.appendChild(tabs);
+    var peekTab = tabs.querySelector('.settings-tab[data-tab="peek"]');
+    if (peekTab && peekTab.nextSibling) tabs.insertBefore(launch, peekTab.nextSibling);
+    else tabs.appendChild(launch);
+    launch.setAttribute('aria-label', T('שמור והתחל', 'Save and start'));
+
+    // --- הסברים: שתי שורות, נגיעה פותחת הכול ---
+    sheet.addEventListener('click', function (e) {
+      var d = e.target.closest && e.target.closest('.toggle-text-stack');
+      if (d && sheet.contains(d)) d.classList.toggle('lm-open');
+    });
+
+    sheet.addEventListener('change', function () { setTimeout(refresh, 30); });
+    sheet.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.seg-pill, .settings-tab, #resetShowBtn')) setTimeout(refresh, 60);
+    });
+    var last = document.getElementById('settingsLastInput');
+    if (last && window.MutationObserver) new MutationObserver(refresh).observe(last, { childList: true, characterData: true, subtree: true });
+    refresh();
+  }
+
+  function refresh() {
+    if (!built) return;
+    var force = document.getElementById('toggleForceUnlockMode');
+    var forceOn = force && force.checked;
+    var n = (typeof getUnlockOnAttempt === 'function') ? getUnlockOnAttempt() : 1;
+    hero.classList.toggle('lm-warn', !forceOn);
+    heroSub.textContent = forceOn ? T('מוכן להופעה', 'Ready to perform') : T('שים לב', 'Heads up');
+    heroTitle.textContent = !forceOn ? T('פתיחה בכל קוד כבויה', 'Any-code unlock is off')
+      : n <= 1 ? T('נפתח בניסיון הראשון', 'Opens on the first try')
+      : T('נפתח בניסיון ' + n, 'Opens on try ' + n);
+
+    var chips = [];
+    if (forceOn && n >= 2 && typeof config !== 'undefined' && config.revealFirstCode) chips.push(T('מציג את הקוד הראשון', 'Shows first code'));
+    TILES.forEach(function (d) {
+      var i = document.getElementById(d.id);
+      if (!i || d.id === 'toggleForceUnlockMode') return;
+      if (i.checked && shown(i)) chips.push(EN ? d.en : d.he);
+    });
+    PEEKS.forEach(function (d) {
+      var i = document.getElementById(d.id);
+      if (i && i.checked && shown(i)) chips.push('👁 ' + (EN ? d.en : d.he));
+    });
+    heroChips.innerHTML = '';
+    chips.forEach(function (c) { heroChips.appendChild(el('span', 'lm-chip', c)); });
+    if (!chips.length) heroChips.appendChild(el('span', 'lm-chip lm-chip-dim', T('בלי תוספות', 'No extras')));
+    var last = document.getElementById('settingsLastInput');
+    heroCode.textContent = last ? last.textContent : '---';
+
+    // אריחים + הסתרת הגדרות של טריקים כבויים
+    tilesWrap.querySelectorAll('.lm-tile').forEach(function (b) {
+      var i = document.getElementById(b.dataset.for);
+      var vis = i && shown(i);
+      b.style.display = vis ? '' : 'none';
+      var on = Boolean(i && i.checked);
+      b.classList.toggle('on', on);
+      b.querySelector('.lm-tile-state').textContent = on ? T('דולק', 'On') : T('כבוי', 'Off');
+      var r = rowOf(i);
+      if (r) {
+        r.classList.add('lm-tiled');
+        r.classList.toggle('lm-off', !on);
+      }
+    });
+    var visTiles = Array.prototype.filter.call(tilesWrap.querySelectorAll(".lm-tile"), function (b) { b.classList.remove("lm-wide"); return b.style.display !== "none"; });
+    if (visTiles.length % 2 === 1) visTiles[visTiles.length - 1].classList.add("lm-wide");
+    // כרטיס שכל הטריקים בו כבויים - נעלם
+    document.querySelectorAll('.settings-panel[data-tab="trick"] .oneui-card').forEach(function (card) {
+      var tiled = card.querySelectorAll('.lm-tiled');
+      if (!tiled.length) return;
+      var anyOn = Array.prototype.some.call(tiled, function (r) { return !r.classList.contains('lm-off'); });
+      var hasOther = card.querySelector('#tensionModeGroup');
+      card.classList.toggle('lm-card-off', !anyOn && !hasOther);
+    });
+    var tg = document.getElementById('tensionModeGroup');
+    if (tg) tg.classList.toggle('lm-dim', !forceOn);
+  }
+
+  window.lmRefreshLayout = refresh;
+  function start() { try { build(); } catch (e) { console.warn('layout', e); } }
+  if (document.readyState === 'complete') setTimeout(start, 0);
+  else window.addEventListener('load', function () { setTimeout(start, 0); });
+})();

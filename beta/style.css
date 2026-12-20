@@ -4519,3 +4519,85 @@ html[dir="ltr"] .device-config-sheet .oneui-section-header { font-size: 13.5px; 
 .guide-body details { background: #1d2020; border-color: #2a2e2e; }
 .lock-type-btn { background: #1d2020; border-color: #2f3333; }
 .lock-type-btn.active { background: #c6ff3d; color: #101400; box-shadow: none; }
+
+/* ==========================================================================
+   13.5 - מבנה חדש: לוח הופעה + אריחים + לשוניות למטה
+   ========================================================================== */
+.lm-layout .lm-hide { display: none !important; }
+
+/* לוח "מוכן להופעה" */
+.lm-layout .lm-hero { background: #c6ff3d; color: #101400; border-radius: 28px; padding: 18px 18px 14px; margin: 4px 0 6px; }
+.lm-layout .lm-hero.lm-warn { background: #ffb4a2; color: #3a0d02; }
+.lm-layout .lm-hero-label { font-size: 13px; font-weight: 700; opacity: .7; }
+.lm-layout .lm-hero-title { font-size: 25px; font-weight: 800; line-height: 1.2; margin: 2px 0 10px; letter-spacing: -.2px; }
+.lm-layout .lm-hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.lm-layout .lm-chip { background: rgba(16, 20, 0, .1); border-radius: 12px; padding: 5px 10px; font-size: 13px; font-weight: 700; }
+.lm-layout .lm-chip-dim { opacity: .6; }
+.lm-layout .lm-hero-code { display: flex; align-items: center; justify-content: space-between; background: rgba(16, 20, 0, .08); border-radius: 16px; padding: 10px 14px; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.lm-layout .lm-hero-code strong { font-size: 24px; letter-spacing: 4px; font-weight: 800; direction: ltr; }
+.lm-layout .lm-hero-actions { display: flex; gap: 8px; }
+.lm-layout .lm-hero-actions button,
+.device-config-sheet.lm-layout .lm-hero-actions .reset-show-btn,
+.device-config-sheet.lm-layout .lm-hero-actions .preshow-btn,
+.device-config-sheet.light-mode.lm-layout .lm-hero-actions .preshow-btn {
+  flex: 1; min-height: 50px; border-radius: 16px; font-size: 14.5px; font-weight: 800; box-shadow: none; margin: 0;
+  background: #101400; color: #c6ff3d; border: 0;
+}
+.device-config-sheet.lm-layout .lm-hero-actions .preshow-btn,
+.device-config-sheet.light-mode.lm-layout .lm-hero-actions .preshow-btn { background: rgba(16, 20, 0, .1); color: #101400; }
+.lm-layout .lm-warn .lm-hero-actions .reset-show-btn { color: #ffb4a2; background: #3a0d02; }
+
+/* אריחי טריקים */
+.lm-layout .lm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lm-layout .lm-tile {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px;
+  min-height: 104px; padding: 14px; border-radius: 22px; text-align: start; cursor: pointer;
+  background: var(--mg-card); border: 2px solid var(--cfg-subbox-border); color: var(--cfg-text-sub);
+  font: inherit; transition: transform .12s ease, border-color .15s ease, background .15s ease;
+}
+.lm-layout .lm-tile:active { transform: scale(.96); }
+.lm-layout .lm-tile-ico { font-size: 26px; line-height: 1; filter: grayscale(1); opacity: .7; }
+.lm-layout .lm-tile-name { font-size: 15.5px; font-weight: 800; color: var(--cfg-text-main); line-height: 1.25; }
+.lm-layout .lm-tile-state { font-size: 12px; font-weight: 700; }
+.lm-layout .lm-tile.on { border-color: #c6ff3d; background: linear-gradient(rgba(198, 255, 61, .08), rgba(198, 255, 61, .08)), var(--mg-card); }
+.lm-layout .lm-tile.on .lm-tile-ico { filter: none; opacity: 1; }
+.lm-layout .lm-tile.on .lm-tile-state { color: #c6ff3d; }
+.device-config-sheet.light-mode.lm-layout .lm-tile.on { border-color: #7cb518; background: #f4fde0; }
+.device-config-sheet.light-mode.lm-layout .lm-tile.on .lm-tile-state { color: #3f6212; }
+
+/* בהגדרות: רק טריקים דולקים, בלי השורה שהאריח כבר שולט בה */
+.lm-layout .settings-panel[data-tab="trick"] .lm-off,
+.lm-layout .settings-panel[data-tab="trick"] .lm-card-off,
+.lm-layout .settings-panel[data-tab="trick"] .clean-toggle-row:has(#toggleForceUnlockMode),
+.lm-layout .settings-panel[data-tab="trick"] .oneui-card .oneui-card-divider { display: none !important; }
+.lm-layout .settings-panel[data-tab="trick"] .oneui-card { margin-bottom: 10px; }
+.lm-layout .lm-dim { opacity: .4; pointer-events: none; }
+
+/* הסברים: שתי שורות, נגיעה פותחת */
+.lm-layout .clean-toggle-row .toggle-text-stack { cursor: pointer; }
+.lm-layout .clean-toggle-row .toggle-sub-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lm-layout .clean-toggle-row .toggle-text-stack.lm-open .toggle-sub-desc { -webkit-line-clamp: unset; display: block; }
+
+/* לשוניות בתחתית + כפתור התחל באמצע */
+.device-config-sheet.lm-layout .config-footer { padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 10px); flex-direction: column; align-items: center; }
+.device-config-sheet.lm-layout .config-footer .settings-tabs {
+  display: flex; align-items: center; width: 100%; max-width: 460px; margin: 0; gap: 2px; padding: 6px;
+  background: var(--mg-card); border: 1px solid var(--cfg-subbox-border); border-radius: 26px; position: static;
+}
+.device-config-sheet.lm-layout .config-footer .settings-tab { flex: 1; min-height: 56px; padding: 6px 0; font-size: 12px; }
+.device-config-sheet.lm-layout .config-footer .launch-lockscreen-btn {
+  flex: 0 0 auto; width: 64px; height: 64px; min-height: 0; margin: -18px 4px 0; padding: 0; border-radius: 50%;
+  font-size: 0; color: transparent; border: 5px solid var(--cfg-bg); position: relative; overflow: visible;
+}
+.device-config-sheet.lm-layout .config-footer .launch-lockscreen-btn::before {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform: translate(-35%, -50%);
+  border-style: solid; border-width: 11px 0 11px 18px; border-color: transparent transparent transparent #101400;
+}
+.device-config-sheet.lm-layout .config-footer .launch-lockscreen-btn::after {
+  display: block; content: 'התחל'; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px;
+  font-size: 11px; font-weight: 800; color: var(--cfg-text-main); background: none; width: auto; animation: none; white-space: nowrap;
+}
+html[dir="ltr"] .device-config-sheet.lm-layout .config-footer .launch-lockscreen-btn::after { content: 'Start'; }
+.device-config-sheet.lm-layout .config-body { padding-bottom: 140px; }
+.device-config-sheet.lm-layout .config-body > .settings-tabs { display: none; }
+.lm-layout .lm-tile.lm-wide { grid-column: 1 / -1; min-height: 76px; }

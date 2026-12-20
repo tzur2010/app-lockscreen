@@ -4367,143 +4367,155 @@ html.real-ios.ios-band .phone-container .fake-homescreen { height: var(--ios-h);
 html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { background-size: 100% 100%; background-position: top left; }
 
 /* ==========================================================================
-   13.3 - עיצוב חדש: "Midnight Gold" - שחור קטיפה וזהב, כמו במה של קוסם
-   (שכבה אחרונה שדורסת את צבעי ה-Aurora. בלי לגעת במבנה)
+   13.4 - עיצוב "Graphite Lime": גרפיט שחור + ליים חשמלי.
+   נוח: ניגודיות גבוהה, טקסט גדול, מקומות לחיצה גדולים, בלי אנימציות רקע.
    ========================================================================== */
 .device-config-sheet {
-  --mg-a: #f3cf7a;
-  --mg-b: #d6a54f;
-  --mg-c: #b07a2e;
-  --mg-grad: linear-gradient(135deg, #f8dc8f 0%, #e0b45e 45%, #b9842f 100%);
-  --mg-glow: 0 8px 24px rgba(224, 180, 94, .32);
-  --mg-card: rgba(24, 21, 18, .86);
-  --mg-card-base: rgba(12, 10, 9, .7);
-  --mg-card-edge: linear-gradient(150deg, rgba(243, 207, 122, .45), rgba(255, 255, 255, .04) 35%, rgba(255, 255, 255, .02) 65%, rgba(243, 207, 122, .22));
-  --mg-track: rgba(0, 0, 0, .45);
-  --mg-on-gold: #1c1406;
-  --cfg-bg: #0a0908;
-  --cfg-text-main: #f7f1e3;
-  --cfg-text-sub: #b3a88f;
-  --cfg-text-muted: #b3a88f;
-  --cfg-divider: rgba(243, 207, 122, .1);
-  --cfg-subbox-bg: rgba(255, 255, 255, .035);
-  --cfg-subbox-border: rgba(243, 207, 122, .14);
-  --cfg-seg-border: rgba(243, 207, 122, .12);
-  --cfg-btn-surface: rgba(255, 255, 255, .05);
-  --cfg-btn-border: rgba(243, 207, 122, .24);
-  --cfg-switch-off: rgba(255, 255, 255, .13);
-  --cfg-header-bg: rgba(10, 9, 8, .72);
-  --cfg-header-border: rgba(243, 207, 122, .14);
-  --cfg-footer-grad: linear-gradient(180deg, rgba(10, 9, 8, 0) 0%, rgba(10, 9, 8, .9) 38%, #0a0908 100%);
-  font-family: "Heebo", "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mg-a: #c6ff3d;
+  --mg-grad: #c6ff3d;
+  --mg-glow: none;
+  --mg-card: #17191a;
+  --mg-card-base: #17191a;
+  --mg-card-edge: linear-gradient(#26292a, #26292a);
+  --mg-track: #0e1010;
+  --lm-on: #101400;
+  --cfg-bg: #0b0c0c;
+  --cfg-text-main: #f2f4ee;
+  --cfg-text-sub: #a9ada3;
+  --cfg-text-muted: #a9ada3;
+  --cfg-divider: #232626;
+  --cfg-subbox-bg: #1d2020;
+  --cfg-subbox-border: #2a2e2e;
+  --cfg-seg-border: #232626;
+  --cfg-btn-surface: #1d2020;
+  --cfg-btn-border: #2f3333;
+  --cfg-switch-off: #2f3333;
+  --cfg-header-bg: rgba(11, 12, 12, .9);
+  --cfg-header-border: #1d2020;
+  --cfg-footer-grad: linear-gradient(180deg, rgba(11, 12, 12, 0) 0%, rgba(11, 12, 12, .94) 35%, #0b0c0c 100%);
 }
 .device-config-sheet.light-mode {
-  --mg-grad: linear-gradient(135deg, #e9c46a 0%, #d19a3a 50%, #a8701f 100%);
-  --mg-glow: 0 8px 20px rgba(176, 122, 46, .28);
-  --mg-card: rgba(255, 253, 247, .94);
-  --mg-card-base: rgba(255, 255, 255, .6);
-  --mg-card-edge: linear-gradient(150deg, rgba(209, 154, 58, .5), rgba(255, 255, 255, .7) 40%, rgba(255, 255, 255, .7) 60%, rgba(209, 154, 58, .3));
-  --mg-track: rgba(176, 122, 46, .08);
-  --cfg-bg: #f8f4ea;
-  --cfg-text-main: #2a2010;
-  --cfg-text-sub: #7a6a4c;
-  --cfg-text-muted: #7a6a4c;
-  --cfg-divider: rgba(176, 122, 46, .14);
-  --cfg-subbox-bg: rgba(176, 122, 46, .05);
-  --cfg-subbox-border: rgba(176, 122, 46, .18);
-  --cfg-seg-border: rgba(176, 122, 46, .16);
-  --cfg-btn-surface: #fffdf7;
-  --cfg-btn-border: rgba(176, 122, 46, .28);
-  --cfg-switch-off: rgba(42, 32, 16, .16);
-  --cfg-header-bg: rgba(248, 244, 234, .8);
-  --cfg-header-border: rgba(176, 122, 46, .16);
-  --cfg-footer-grad: linear-gradient(180deg, rgba(248, 244, 234, 0) 0%, rgba(248, 244, 234, .92) 38%, #f8f4ea 100%);
+  --mg-a: #4d7c0f;
+  --mg-grad: #b6f22e;
+  --mg-card: #ffffff;
+  --mg-card-base: #ffffff;
+  --mg-card-edge: linear-gradient(#e3e6dc, #e3e6dc);
+  --mg-track: #eef0e8;
+  --cfg-bg: #f3f4ef;
+  --cfg-text-main: #15180f;
+  --cfg-text-sub: #5f6456;
+  --cfg-text-muted: #5f6456;
+  --cfg-divider: #eceee6;
+  --cfg-subbox-bg: #f6f7f2;
+  --cfg-subbox-border: #e3e6dc;
+  --cfg-seg-border: #e3e6dc;
+  --cfg-btn-surface: #ffffff;
+  --cfg-btn-border: #d9ddd0;
+  --cfg-switch-off: #d5d8cd;
+  --cfg-header-bg: rgba(243, 244, 239, .92);
+  --cfg-header-border: #e3e6dc;
+  --cfg-footer-grad: linear-gradient(180deg, rgba(243, 244, 239, 0) 0%, rgba(243, 244, 239, .95) 35%, #f3f4ef 100%);
 }
-/* אור במה: זרקור חם מלמעלה במקום הזוהר הצפוני */
-.device-config-sheet::before { background: radial-gradient(circle at 50% 50%, rgba(243, 207, 122, .2) 0%, rgba(176, 122, 46, .07) 40%, rgba(10, 9, 8, 0) 68%); }
-.device-config-sheet::after { background: radial-gradient(circle at 50% 50%, rgba(127, 29, 29, .22) 0%, rgba(80, 20, 20, .06) 42%, rgba(10, 9, 8, 0) 68%); }
-.device-config-sheet.light-mode::before { background: radial-gradient(circle, rgba(233, 196, 106, .3) 0%, rgba(233, 196, 106, .06) 45%, rgba(248, 244, 234, 0) 68%); }
-.device-config-sheet.light-mode::after { background: radial-gradient(circle, rgba(220, 120, 100, .12) 0%, rgba(248, 244, 234, 0) 60%); }
-.device-config-sheet .config-body {
-  background-image:
-    radial-gradient(1px 1px at 12% 18%, rgba(255, 236, 190, .45), transparent 60%),
-    radial-gradient(1px 1px at 78% 9%, rgba(255, 236, 190, .3), transparent 60%),
-    radial-gradient(1.3px 1.3px at 61% 36%, rgba(243, 207, 122, .45), transparent 60%),
-    radial-gradient(1px 1px at 30% 64%, rgba(255, 236, 190, .25), transparent 60%),
-    radial-gradient(1.2px 1.2px at 88% 72%, rgba(243, 207, 122, .35), transparent 60%);
-}
+/* רקע שקט: בלי זוהר ובלי כוכבים */
+.device-config-sheet::before, .device-config-sheet::after { display: none; }
+.device-config-sheet .config-body { background-image: none; }
+
+/* כרטיסים: משטח אחיד ונקי */
 .device-config-sheet .config-group,
-.device-config-sheet .oneui-card {
-  border-radius: 22px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 236, 190, .05);
+.device-config-sheet .oneui-card,
+.device-config-sheet.light-mode .config-group,
+.device-config-sheet.light-mode .oneui-card {
+  background: var(--mg-card);
+  border: 1px solid var(--cfg-subbox-border);
+  border-radius: 24px;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  padding: 10px 18px;
 }
 .device-config-sheet.light-mode .config-group,
-.device-config-sheet.light-mode .oneui-card { box-shadow: 0 10px 26px rgba(120, 85, 30, .1), inset 0 1px 0 #fff; }
-.device-config-sheet .oneui-section-header { font-size: 13px; font-weight: 800; letter-spacing: .6px; color: var(--mg-a); text-transform: uppercase; margin-top: 18px; }
-.device-config-sheet.light-mode .oneui-section-header { color: #a8701f; }
-.device-config-sheet .oneui-section-header::after,
-html[dir="rtl"] .device-config-sheet .oneui-section-header::after { background: linear-gradient(270deg, rgba(243, 207, 122, 0), rgba(243, 207, 122, .45)); }
-html[dir="ltr"] .device-config-sheet .oneui-section-header::after { background: linear-gradient(90deg, rgba(243, 207, 122, 0), rgba(243, 207, 122, .45)); }
+.device-config-sheet.light-mode .oneui-card { border-color: #e3e6dc; box-shadow: 0 1px 2px rgba(20, 24, 10, .04); }
 
-/* טקסטים: כותרת ברורה, הסבר רגוע */
-.device-config-sheet .toggle-main-title { font-size: 16px; font-weight: 700; letter-spacing: .1px; }
-.device-config-sheet .toggle-sub-desc { font-size: 13.2px; line-height: 1.55; }
+/* כותרות קטעים: קטנות, בליים, עם נקודה */
+.device-config-sheet .oneui-section-header,
+html[dir="ltr"] .device-config-sheet .oneui-section-header { font-size: 13.5px; font-weight: 800; color: var(--mg-a); margin: 22px 6px 10px; letter-spacing: .3px; }
+.device-config-sheet .oneui-section-header::after { display: none; }
 
-/* לשוניות */
-.device-config-sheet .settings-tabs { background: linear-gradient(rgba(18, 16, 13, .92), rgba(18, 16, 13, .92)) padding-box, var(--mg-card-edge) border-box; box-shadow: 0 12px 30px rgba(0, 0, 0, .55); }
-.device-config-sheet.light-mode .settings-tabs { background: linear-gradient(#fffdf7, #fffdf7) padding-box, var(--mg-card-edge) border-box; box-shadow: 0 8px 22px rgba(120, 85, 30, .12); }
-.device-config-sheet .settings-tab.active,
+/* טקסט גדול וקריא */
+.device-config-sheet .toggle-main-title { font-size: 16.5px; font-weight: 700; color: var(--cfg-text-main); }
+.device-config-sheet .toggle-sub-desc { font-size: 13.8px; line-height: 1.55; color: var(--cfg-text-sub); }
+.device-config-sheet .clean-toggle-row { min-height: 58px; }
+
+/* לשוניות: כמו פס תחתון של אפליקציה, הפעילה בליים */
+.device-config-sheet .settings-tabs,
+.device-config-sheet.light-mode .settings-tabs { background: var(--mg-card); border: 1px solid var(--cfg-subbox-border); border-radius: 22px; box-shadow: none; padding: 5px; }
+.device-config-sheet .settings-tab { border-radius: 17px; min-height: 54px; color: var(--cfg-text-sub); }
+.device-config-sheet .settings-tab .tab-ico { filter: grayscale(1) brightness(1.4); opacity: .75; }
+.device-config-sheet.light-mode .settings-tab .tab-ico { filter: grayscale(1) brightness(.6); }
+.device-config-sheet .settings-tab.active { background: var(--mg-grad); color: var(--lm-on); box-shadow: none; }
+.device-config-sheet .settings-tab.active .tab-ico { filter: none; opacity: 1; transform: none; }
+
+/* מתגים: ליים עם עיגול שחור - רואים מרחוק מה דולק */
+.device-config-sheet .switch { width: 54px; height: 32px; }
+.device-config-sheet .slider { background: var(--cfg-switch-off); border: 0; }
+.device-config-sheet .slider:before { width: 26px; height: 26px; left: 3px; bottom: 3px; box-shadow: none; }
+.device-config-sheet .switch input:checked + .slider { background: var(--mg-grad); box-shadow: none; border: 0; }
+.device-config-sheet .switch input:checked + .slider:before { transform: translateX(22px); background: var(--lm-on); }
+
+/* בוררים */
+.device-config-sheet .segmented-row { background: var(--mg-track); border: 1px solid var(--cfg-seg-border); border-radius: 18px; padding: 4px; }
+.device-config-sheet .seg-pill { min-height: 44px; border-radius: 14px; font-weight: 700; color: var(--cfg-text-sub); }
 .device-config-sheet .seg-pill.active,
 .device-config-sheet .model-preset-btn.active,
 .device-config-sheet .model-preset-chip.active,
 .device-config-sheet:not(.light-mode) .model-preset-btn.active,
 .device-config-sheet:not(.light-mode) .model-preset-chip.active,
 .device-config-sheet .bio-enroll-toggle-btn,
-.device-config-sheet .trick-tip-btn { color: var(--mg-on-gold); border-color: rgba(255, 236, 190, .35); }
+.device-config-sheet .trick-tip-btn { background: var(--mg-grad); color: var(--lm-on); border-color: transparent; box-shadow: none; }
 .device-config-sheet .model-preset-btn.active .model-preset-sub,
-.device-config-sheet:not(.light-mode) .model-preset-btn.active .model-preset-sub { color: rgba(28, 20, 6, .72); }
-.device-config-sheet .settings-tab .tab-ico { filter: saturate(.6) brightness(1.05); }
+.device-config-sheet:not(.light-mode) .model-preset-btn.active .model-preset-sub { color: rgba(16, 20, 0, .7); }
 
-/* מתגים */
-.device-config-sheet .switch input:checked + .slider { box-shadow: 0 0 0 3px rgba(224, 180, 94, .14), 0 6px 16px rgba(224, 180, 94, .35); }
-.device-config-sheet .switch input:checked + .slider:before { background: #1c1406; box-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
-
-/* כפתור ראשי */
-.device-config-sheet .launch-lockscreen-btn { color: var(--mg-on-gold); box-shadow: 0 12px 30px rgba(224, 180, 94, .38), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.device-config-sheet .launch-lockscreen-btn::after { background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .55) 50%, rgba(255, 255, 255, 0) 100%); }
+/* כפתורים */
+.device-config-sheet .media-upload-btn { min-height: 48px; border-radius: 16px; font-weight: 700; }
+.device-config-sheet .guide-open-btn { background: var(--mg-card); border: 1px solid var(--cfg-subbox-border); }
 .device-config-sheet .last-captured-pill strong,
-.device-config-sheet:not(.light-mode) .last-captured-pill strong { font-size: 22px; }
+.device-config-sheet:not(.light-mode) .last-captured-pill strong { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--mg-a); font-size: 24px; letter-spacing: 3px; }
+.device-config-sheet .oneui-card-divider { background: var(--cfg-divider); }
 
-/* כפתורי הופעה: ירוק עמוק ואלגנטי */
-.device-config-sheet .show-actions-bar .reset-show-btn { background: linear-gradient(135deg, #1f9d6b 0%, #137a54 100%); box-shadow: 0 10px 24px rgba(19, 122, 84, .35), inset 0 1px 0 rgba(255, 255, 255, .2); }
-.device-config-sheet .show-actions-bar .preshow-btn { background: linear-gradient(rgba(243, 207, 122, .06), rgba(243, 207, 122, .06)) padding-box, linear-gradient(#12100d, #12100d) padding-box, linear-gradient(135deg, rgba(243, 207, 122, .7), rgba(176, 122, 46, .35)) border-box; color: #f3cf7a; }
-.device-config-sheet.light-mode .show-actions-bar .preshow-btn { background: linear-gradient(#fffdf7, #fffdf7) padding-box, linear-gradient(135deg, rgba(209, 154, 58, .7), rgba(176, 122, 46, .35)) border-box; color: #8a5a14; }
+/* "שמור וסגור": גדול, ליים, בלי ברק */
+.device-config-sheet .launch-lockscreen-btn { background: var(--mg-grad); color: var(--lm-on); box-shadow: none; min-height: 58px; border-radius: 20px; font-size: 17px; }
+.device-config-sheet .launch-lockscreen-btn::after { display: none; }
+
+/* כפתורי הופעה */
+.device-config-sheet .show-actions-bar .reset-show-btn { background: var(--cfg-text-main); color: var(--cfg-bg); box-shadow: none; border-radius: 18px; min-height: 52px; }
+.device-config-sheet .show-actions-bar .preshow-btn,
+.device-config-sheet.light-mode .show-actions-bar .preshow-btn { background: var(--mg-card); border: 1px solid var(--cfg-subbox-border); color: var(--cfg-text-main); border-radius: 18px; min-height: 52px; }
+
+/* כותרת עליונה */
+.device-config-sheet .selected-device-pill,
+.device-config-sheet:not(.light-mode) .selected-device-pill { background: var(--cfg-subbox-bg); border: 1px solid var(--cfg-subbox-border); color: var(--cfg-text-main); }
+.device-config-sheet .header-guide-btn { color: var(--mg-a); }
+.device-config-sheet .theme-mode-toggle-btn, .device-config-sheet .back-to-split-btn { background: var(--cfg-subbox-bg); border: 1px solid var(--cfg-subbox-border); color: var(--cfg-text-main); }
+
+/* כניסה רגועה של כרטיסים: רק עמעום קצר */
+.device-config-sheet .settings-panel.active > * { animation: lmFade .22s ease-out both; animation-delay: 0s !important; }
+@keyframes lmFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* מסכים ראשונים וחלונות קופצים באותה שפה */
-.splash-screen { background: radial-gradient(110% 60% at 50% 0%, rgba(243, 207, 122, .22) 0%, transparent 60%), radial-gradient(100% 60% at 50% 110%, rgba(127, 29, 29, .25) 0%, transparent 60%), #0a0908; }
-.splash-lock-glow { background: linear-gradient(135deg, #f8dc8f 0%, #e0b45e 45%, #b9842f 100%); border-color: rgba(255, 236, 190, .4); box-shadow: 0 0 0 8px rgba(224, 180, 94, .1), 0 18px 50px rgba(224, 180, 94, .4); color: #1c1406; }
-.splash-title { background: linear-gradient(90deg, #f8dc8f, #fff7e0 50%, #e0b45e); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.license-lock-overlay { background: radial-gradient(110% 60% at 50% 0%, rgba(243, 207, 122, .18) 0%, transparent 60%), #0a0908; }
-.license-lock-card { background: linear-gradient(rgba(24, 21, 18, .92), rgba(24, 21, 18, .92)) padding-box, linear-gradient(150deg, rgba(243, 207, 122, .5), rgba(255, 255, 255, .04) 40%, rgba(243, 207, 122, .25)) border-box; }
-.license-lock-icon, .update-popup-icon { background: linear-gradient(135deg, #f8dc8f 0%, #e0b45e 45%, #b9842f 100%); color: #1c1406; box-shadow: 0 10px 26px rgba(224, 180, 94, .35); }
-.license-reg-input { border-color: rgba(243, 207, 122, .25) !important; }
-.license-reg-input:focus { border-color: rgba(243, 207, 122, .7) !important; box-shadow: 0 0 0 3px rgba(224, 180, 94, .18); }
-.license-reg-submit-btn, .update-popup-btn { background: linear-gradient(135deg, #f8dc8f 0%, #e0b45e 45%, #b9842f 100%) !important; color: #1c1406 !important; box-shadow: 0 10px 26px rgba(224, 180, 94, .32); }
-.reg-terms-row input { accent-color: #e0b45e; }
-.reg-terms-row a, .reg-link-btn { color: #f3cf7a; }
-.split-samsung { background: radial-gradient(90% 80% at 85% 10%, rgba(255, 236, 190, .18) 0%, transparent 60%), linear-gradient(150deg, #2a1f0d 0%, #6b4a17 55%, #c08a35 100%); }
-.split-ios { background: radial-gradient(90% 80% at 15% 90%, rgba(243, 207, 122, .14) 0%, transparent 60%), linear-gradient(150deg, #0a0908 0%, #15120e 60%, #231c12 100%); }
-.split-divider { background: linear-gradient(135deg, #f8dc8f, #b9842f); color: #1c1406; box-shadow: 0 8px 24px rgba(224, 180, 94, .4); }
-.update-popup-card { background: linear-gradient(#15120e, #15120e) padding-box, linear-gradient(150deg, rgba(243, 207, 122, .55), rgba(255, 255, 255, .04) 40%, rgba(243, 207, 122, .3)) border-box; }
-.guide-body details { border-color: rgba(243, 207, 122, .18); }
-.tour-card { background: linear-gradient(#15120e, #15120e) padding-box, linear-gradient(150deg, rgba(243, 207, 122, .6), rgba(176, 122, 46, .4)) border-box; }
-.lock-type-btn { border-color: rgba(243, 207, 122, .2); }
-.lock-type-btn.active { background: linear-gradient(135deg, #f8dc8f 0%, #e0b45e 45%, #b9842f 100%); color: #1c1406; box-shadow: 0 10px 24px rgba(224, 180, 94, .32); }
-.device-config-sheet .selected-device-pill, .device-config-sheet:not(.light-mode) .selected-device-pill { background: rgba(243, 207, 122, .1); border: 1px solid rgba(243, 207, 122, .3); color: #f3cf7a; }
-.device-config-sheet.light-mode .selected-device-pill { background: rgba(209, 154, 58, .1); border-color: rgba(176, 122, 46, .3); color: #8a5a14; }
-.device-config-sheet .header-guide-btn { color: #f3cf7a; }
-.device-config-sheet.light-mode .header-guide-btn { color: #a8701f; }
-.device-config-sheet .theme-mode-toggle-btn,
-.device-config-sheet .back-to-split-btn { border-color: rgba(243, 207, 122, .2); }
+.splash-screen, .license-lock-overlay { background: #0b0c0c; }
+.splash-lock-glow, .license-lock-icon, .update-popup-icon { background: #c6ff3d; color: #101400; border: 0; box-shadow: none; }
+.splash-title { background: none; color: #f2f4ee; -webkit-text-fill-color: #f2f4ee; }
+.license-lock-card, .update-popup-card, .tour-card { background: #17191a; border: 1px solid #2a2e2e; box-shadow: none; }
+.license-reg-input { background: #1d2020 !important; border-color: #2f3333 !important; }
+.license-reg-input:focus { border-color: #c6ff3d !important; box-shadow: 0 0 0 3px rgba(198, 255, 61, .18); }
+.license-reg-submit-btn, .update-popup-btn { background: #c6ff3d !important; color: #101400 !important; box-shadow: none !important; }
+.reg-terms-row input { accent-color: #c6ff3d; }
+.reg-terms-row a, .reg-link-btn { color: #c6ff3d; }
+.split-samsung { background: #c6ff3d; color: #101400; }
+.split-samsung * { color: #101400; }
+.split-samsung .split-icon, .split-samsung .split-brand { background: rgba(16, 20, 0, .08); border-color: rgba(16, 20, 0, .2); }
+.split-ios { background: #0b0c0c; }
+.split-divider { background: #0b0c0c; color: #c6ff3d; border: 2px solid #c6ff3d; box-shadow: none; }
+.guide-body details { background: #1d2020; border-color: #2a2e2e; }
+.lock-type-btn { background: #1d2020; border-color: #2f3333; }
+.lock-type-btn.active { background: #c6ff3d; color: #101400; box-shadow: none; }

@@ -605,6 +605,9 @@ function enforceRetiredFeatures(cfg) {
       localStorage.setItem('magic_gp_src_mig_v2', '1');
     }
   } catch (e) {}
+  // 13.3: רק טריקים שעובדים תמיד - בלי זיהוי דיבור (לא אמין בכל הטלפונים)
+  cfg.galleryPredictSource = 'code';
+  cfg.liveReadVoice = false;
   cfg.settingsTrick = false;
   cfg.faceTrick = false;
   cfg.notesReveal = false;
@@ -5733,7 +5736,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.2';
+const APP_VERSION = '13.3';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -7539,7 +7542,7 @@ function syncNewRevealsUI() {
   if (rtToggle) rtToggle.checked = Boolean(config.remoteTrick);
   // 📸 התמונה כבר הייתה שם
   const gpBlock = document.getElementById('galleryPredictBlock');
-  if (gpBlock) gpBlock.style.display = hasNativeGalleryPredict() && hasNativeWordListen() ? '' : 'none';
+  if (gpBlock) gpBlock.style.display = hasNativeGalleryPredict() ? '' : 'none';
   const gpToggle = document.getElementById('toggleGalleryPredict');
   if (gpToggle) gpToggle.checked = Boolean(config.galleryPredict);
   const gpExtra = document.getElementById('galleryPredictExtra');
@@ -7682,7 +7685,7 @@ function syncNewRevealsUI() {
   const lrRecap = document.getElementById('toggleLiveReadRecap');
   if (lrRecap) lrRecap.checked = config.liveReadRecap !== false;
   const lrVoiceRow = document.getElementById('liveReadVoiceRow');
-  if (lrVoiceRow) lrVoiceRow.style.display = hasNativeVoiceRepeat() ? '' : 'none';
+  if (lrVoiceRow) lrVoiceRow.style.display = 'none';
   const lrVoice = document.getElementById('toggleLiveReadVoice');
   if (lrVoice) lrVoice.checked = Boolean(config.liveReadVoice);
 

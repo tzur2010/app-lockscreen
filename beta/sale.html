@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://firestore.googleapis.com">
+  <meta name="theme-color" content="#07060f">
+  <title>Lockscreen - הטלפון שיודע את הקוד הסודי</title>
+  <meta name="description" content="הצופה נועל את הטלפון שלך בקוד סודי שרק הוא יודע - ואתה אומר לו אותו. אפליקציה לקוסמים, על הטלפון שלך.">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(120% 55% at 90% 0%, rgba(139,92,246,.4) 0%, transparent 60%), radial-gradient(120% 55% at 0% 100%, rgba(6,182,212,.25) 0%, transparent 60%), #07060f; background-attachment: fixed; color: #e2e8f0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.6; }
+    main { max-width: 460px; margin: 0 auto; padding: 30px 18px 120px; }
+    .logo { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%); display: grid; place-items: center; font-size: 32px; box-shadow: 0 0 0 8px rgba(99,102,241,.12), 0 14px 44px rgba(99,102,241,.55); }
+    .brand { text-align: center; font-size: 15px; letter-spacing: 3px; color: #a5b4fc; font-weight: 700; }
+    h1 { text-align: center; font-size: 30px; line-height: 1.25; margin: 8px 0 10px; color: #fff; }
+    h1 span { background: linear-gradient(90deg, #c4b5fd, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { text-align: center; color: #cbd5e1; font-size: 16.5px; margin: 0 0 22px; }
+    .card { background: linear-gradient(rgba(22,20,44,.75), rgba(22,20,44,.75)) padding-box, linear-gradient(145deg, rgba(167,139,250,.45), rgba(255,255,255,.05) 40%, rgba(34,211,238,.35)) border-box; border: 1px solid transparent; border-radius: 22px; padding: 18px; margin-bottom: 14px; box-shadow: 0 16px 40px rgba(3,2,12,.45); }
+    h2 { font-size: 19px; margin: 0 0 12px; color: #fff; }
+    .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; border: none; border-radius: 16px; font-size: 18px; font-weight: 800; font-family: inherit; text-decoration: none; cursor: pointer; background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%); color: #fff; box-shadow: 0 10px 28px rgba(99,102,241,.45); }
+    .sub { text-align: center; font-size: 13px; color: #94a3b8; margin-top: 8px; }
+
+    /* הדגמה: טלפון שננעל בקוד ונפתח */
+    .demo { position: relative; width: 210px; height: 400px; margin: 0 auto 8px; border-radius: 36px; padding: 10px; background: #111; box-shadow: 0 0 0 2px #2a2a35, 0 24px 60px rgba(3,2,12,.7); }
+    .screen { position: relative; width: 100%; height: 100%; border-radius: 28px; overflow: hidden; background: linear-gradient(160deg, #312e81, #0e7490); }
+    .lock, .home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transition: opacity .4s ease; }
+    .lock { padding-top: 34px; color: #fff; }
+    .clock { font-size: 40px; font-weight: 300; }
+    .hint { font-size: 11px; opacity: .8; margin: 4px 0 12px; }
+    .dots { display: flex; gap: 12px; margin-bottom: 16px; }
+    .dots i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; transition: background .15s; }
+    .dots i.f { background: #fff; }
+    .pad { direction: ltr; display: grid; grid-template-columns: repeat(3, 44px); gap: 9px; }
+    .pad b { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; font-weight: 500; font-size: 18px; transition: background .12s; }
+    .pad b.p { background: rgba(255,255,255,.55); }
+    .home { opacity: 0; padding: 40px 16px 0; display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 14px; }
+    .home span { width: 34px; height: 34px; border-radius: 10px; justify-self: center; background: rgba(255,255,255,.28); }
+    .bubble { position: absolute; left: 50%; bottom: -14px; transform: translate(-50%, 10px); opacity: 0; transition: all .4s ease; white-space: nowrap; background: #fff; color: #1e1b4b; font-weight: 800; font-size: 16px; border-radius: 16px; padding: 10px 16px; box-shadow: 0 12px 30px rgba(0,0,0,.4); }
+    .bubble.on { opacity: 1; transform: translate(-50%, 0); }
+    .demo-cap { text-align: center; font-size: 13px; color: #94a3b8; margin: 22px 0 22px; }
+
+    .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+    .steps li { position: relative; padding-inline-start: 42px; margin-bottom: 14px; font-size: 15.5px; color: #cbd5e1; }
+    .steps li::before { counter-increment: s; content: counter(s); position: absolute; inset-inline-start: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, #8b5cf6, #06b6d4); }
+    .steps b, .why b { color: #fff; }
+    .why { list-style: none; margin: 0; padding: 0; }
+    .why li { margin-bottom: 10px; font-size: 15.5px; color: #cbd5e1; }
+    .quote { font-size: 15.5px; color: #e2e8f0; margin: 0 0 4px; }
+    .who { font-size: 13px; color: #94a3b8; margin-bottom: 14px; }
+    .price { text-align: center; }
+    .price .now { font-size: 44px; font-weight: 900; color: #fff; line-height: 1.1; }
+    .price .was { font-size: 22px; color: #94a3b8; text-decoration: line-through; margin-inline-start: 10px; font-weight: 700; }
+    .price .once { color: #a5b4fc; font-size: 14px; margin-bottom: 14px; }
+    .badge { display: inline-block; background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.45); color: #6ee7b7; font-weight: 800; font-size: 14px; border-radius: 12px; padding: 5px 12px; margin-bottom: 12px; }
+    details { border-top: 1px solid rgba(255,255,255,.08); padding: 10px 0; }
+    details:first-of-type { border-top: 0; }
+    summary { cursor: pointer; font-weight: 700; color: #f1f5f9; font-size: 15px; }
+    details p { margin: 6px 0 0; color: #cbd5e1; font-size: 14.5px; }
+    .sticky { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 18px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(180deg, rgba(7,6,15,0), rgba(7,6,15,.94) 35%); }
+    .sticky .btn { max-width: 460px; margin: 0 auto; }
+    .hide { display: none !important; }
+    .foot { text-align: center; font-size: 12px; color: #64748b; margin-top: 18px; }
+    .foot a { color: #94a3b8; }
+    @media (prefers-reduced-motion: reduce) { .lock, .home, .bubble, .dots i, .pad b { transition: none; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="logo">🔒</div>
+  <div class="brand">LOCKSCREEN</div>
+  <h1>הצופה נועל את הטלפון שלך בקוד סודי.<br><span>אתה אומר לו אותו.</span></h1>
+  <p class="lead">אפליקציה לקוסמים שהופכת את הטלפון שלך לכלי קריאת מחשבות - בלי ציוד, בלי עזרה, בלי שאף אחד יחשוד.</p>
+
+  <div class="demo" aria-hidden="true">
+    <div class="screen">
+      <div class="lock" id="dLock">
+        <div class="clock">21:47</div>
+        <div class="hint">הזן קוד</div>
+        <div class="dots" id="dDots"><i></i><i></i><i></i><i></i></div>
+        <div class="pad" id="dPad"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b style="visibility:hidden"></b><b>0</b><b style="visibility:hidden"></b></div>
+      </div>
+      <div class="home" id="dHome"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div>
+    <div class="bubble" id="dBubble">"חשבת על 4827"</div>
+  </div>
+  <div class="demo-cap">הקוד נבחר בסתר על ידי הצופה. הטלפון נפתח - ואתה יודע אותו.</div>
+
+  <a class="btn" href="get.html" id="ctaTop">נסה בחינם עכשיו</a>
+  <div class="sub" id="trialLine">בלי כרטיס אשראי. תשלם רק אם אהבת.</div>
+
+  <div class="card" style="margin-top: 22px;">
+    <h2>איך זה עובד בהופעה</h2>
+    <ol class="steps">
+      <li>נותנים לצופה את <b>הטלפון שלך</b> ומבקשים: "תנעל אותו בקוד סודי שרק אתה יודע".</li>
+      <li>הוא מקליד כל קוד שבא לו - <b>והטלפון נפתח</b>, כמו טלפון אמיתי.</li>
+      <li>אתה רואה בסתר מה הוא הקליד, ו<b>קורא לו את המחשבות</b>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>למה קוסמים אוהבים את זה</h2>
+    <ul class="why">
+      <li>📱 <b>נראה בדיוק כמו הטלפון שלך</b> - הטפט, השעון, הדגם.</li>
+      <li>🎒 <b>תמיד בכיס</b> - אין אביזר לשכוח בבית.</li>
+      <li>🔁 <b>מאפסים בשנייה</b> - עוברים לצופה הבא מיד.</li>
+      <li>👁️ <b>כמה דרכים להצצה</b> - נגיעה במסך, השעון, או טלפון שני.</li>
+      <li>✅ <b>סמסונג ואייפון</b>.</li>
+    </ul>
+  </div>
+
+  <div class="card hide" id="reviewsCard">
+    <h2>מה קוסמים אומרים</h2>
+    <div id="reviewsList"></div>
+  </div>
+
+  <div class="card price" id="priceCard">
+    <div class="badge hide" id="saleBadge">🔥 מחיר השקה</div>
+    <div><span class="now" id="priceNow"></span><span class="was hide" id="priceWas"></span></div>
+    <div class="once" id="priceOnce">תשלום חד-פעמי. בלי מנוי.</div>
+    <a class="btn" href="get.html">נסה בחינם עכשיו</a>
+    <div class="sub" id="trialLine2">מתקינים, מנסים, ומשלמים רק אם אהבת.</div>
+  </div>
+
+  <div class="card">
+    <h2>שאלות</h2>
+    <details><summary>צריך לקנות ציוד?</summary><p>לא. הכול בטלפון שלך.</p></details>
+    <details><summary>זה עובד באייפון?</summary><p>כן. מוסיפים את האפליקציה למסך הבית ב-Safari, וההוראות מחכות לך בדף ההתקנה.</p></details>
+    <details><summary>הצופה לא יחשוד שזו אפליקציה?</summary><p>מסך הנעילה נראה כמו שלך - עם הטפט שלך והשעון. ואחרי הפתיחה הוא רואה את מסך הבית שלך.</p></details>
+    <details><summary>אפשר שהטלפון ייפתח רק בניסיון השני?</summary><p>כן. בניסיון הראשון "קוד שגוי", ורק אחר כך נפתח - וזה מרגיש עוד יותר אמיתי.</p></details>
+  </div>
+
+  <div class="foot"><a href="terms.html">תנאי שימוש</a> · <a href="privacy.html">פרטיות</a></div>
+</main>
+<div class="sticky"><a class="btn" href="get.html">נסה בחינם עכשיו</a></div>
+
+<script src="firebase-config.js"></script>
+<script>
+  // ⭐ המלצות אמיתיות בלבד - מוסיפים כאן כשקוסם מאשר להשתמש במשפט שלו.
+  // דוגמה: { text: 'הקהל השתגע', who: 'דני, קוסם מתל אביב' }
+  var REVIEWS = [];
+
+  (function reviews() {
+    if (!REVIEWS.length) return;
+    var list = document.getElementById('reviewsList');
+    REVIEWS.forEach(function (r) {
+      var q = document.createElement('p'); q.className = 'quote'; q.textContent = '"' + r.text + '"';
+      var w = document.createElement('div'); w.className = 'who'; w.textContent = '- ' + r.who;
+      list.appendChild(q); list.appendChild(w);
+    });
+    document.getElementById('reviewsCard').classList.remove('hide');
+  })();
+
+  // מחיר ותקופת ניסיון - נמשכים מאתר הניהול (מה שקובעים שם, מופיע כאן)
+  (async function price() {
+    var card = document.getElementById('priceCard');
+    var cfg = null;
+    try { if (window.MagicCloud && window.MagicCloud.isConfigured()) cfg = await window.MagicCloud.getAppConfig(); } catch (e) {}
+    var p = Number(cfg && cfg.price) || 0;
+    var was = Number(cfg && cfg.price_was) || 0;
+    var days = Number(cfg && cfg.trial_days) || 0;
+    if (!p) { card.classList.add('hide'); }
+    else {
+      document.getElementById('priceNow').textContent = '₪' + p;
+      if (was > p) {
+        var w = document.getElementById('priceWas');
+        w.textContent = '₪' + was;
+        w.classList.remove('hide');
+        document.getElementById('saleBadge').classList.remove('hide');
+      }
+    }
+    if (days > 0) {
+      var t = days === 1 ? 'יום אחד' : days + ' ימים';
+      document.getElementById('trialLine').textContent = t + ' בחינם. בלי כרטיס אשראי. תשלם רק אם אהבת.';
+      document.getElementById('trialLine2').textContent = 'מתקינים, מנסים ' + t + ' בחינם, ומשלמים רק אם אהבת.';
+    } else {
+      document.querySelectorAll('.btn').forEach(function (b) { b.textContent = 'להורדה והתקנה'; });
+      document.getElementById('trialLine').textContent = 'מתקינים בדקה - סמסונג ואייפון.';
+      document.getElementById('trialLine2').textContent = 'מתקינים בדקה - סמסונג ואייפון.';
+    }
+  })();
+
+  // הדגמה מתגלגלת: מקלידים 4827 -> נפתח -> "חשבת על 4827"
+  (function demo() {
+    var code = [4, 8, 2, 7];
+    var dots = document.querySelectorAll('#dDots i');
+    var keys = document.querySelectorAll('#dPad b');
+    var lock = document.getElementById('dLock');
+    var home = document.getElementById('dHome');
+    var bubble = document.getElementById('dBubble');
+    function keyFor(d) { return Array.prototype.find.call(keys, function (k) { return k.textContent === String(d); }); }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    async function loop() {
+      for (;;) {
+        dots.forEach(function (d) { d.classList.remove('f'); });
+        lock.style.opacity = 1; home.style.opacity = 0; bubble.classList.remove('on');
+        await wait(1100);
+        for (var i = 0; i < code.length; i++) {
+          var k = keyFor(code[i]);
+          k.classList.add('p'); dots[i].classList.add('f');
+          await wait(170); k.classList.remove('p');
+          await wait(380);
+        }
+        await wait(300);
+        lock.style.opacity = 0; home.style.opacity = 1;
+        await wait(900);
+        bubble.classList.add('on');
+        await wait(2600);
+      }
+    }
+    loop();
+  })();
+</script>
+</body>
+</html>

@@ -240,7 +240,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
     <div class="look-touch" id="lookTouch"></div>
     <div class="look-frame" id="lookFrame"></div>
     <div class="look-panel" id="lookPanel">
-      <div class="look-head"><span>לחץ על מה ששונה מהטלפון שלך</span><small id="lookFound"></small></div>
+      <div class="look-head"><span id="lookTitle">לחץ על מה ששונה מהטלפון שלך</span><small id="lookFound"></small></div>
       <div class="look-chips" id="lookChips"></div>
       <div class="look-controls" id="lookControls"></div>
       <div class="look-foot">
@@ -1103,9 +1103,11 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <div class="oneui-section-header">✨ בדיוק כמו הטלפון שלי</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
+            <button type="button" class="own-photo-btn look-main-btn" id="lookScanBtn" style="display: none;">📡 סרוק את מסך הנעילה שלי</button>
             <button type="button" class="own-photo-btn look-main-btn" id="lookMatchBtn">✨ התאם לטלפון שלי</button>
             <div class="toggle-sub-desc" id="lookStatus" style="margin-top: 8px;"></div>
             <div class="look-links">
+              <button type="button" class="reg-link-btn" id="lookRemoveBtn" style="display: none;">הסר את אפליקציית הסריקה</button>
               <button type="button" class="reg-link-btn" id="lookOffBtn" style="display: none;">חזרה למראה הרגיל</button>
               <button type="button" class="reg-link-btn" id="lookReportBtn" style="display: none;">לא יצא מדויק? שלח דוח מראה</button>
             </div>

@@ -615,7 +615,7 @@ const LOOK_CTL = {
   blur: ['טשטוש', 14, 2, 0, 60],
   dark: ['כהות', 45, 3, 0, 95]
 };
-const LOOK_FLAGS = { hide: 'להסתיר', frame: 'בלי מסגרת', letters: 'בלי אותיות מתחת לספרות' };
+const LOOK_FLAGS = { hide: 'להסתיר', show: 'להציג', frame: 'בלי מסגרת', letters: 'בלי אותיות מתחת לספרות' };
 
 function lookActive() {
   return Boolean(config.look && config.look.on) && config.osTheme !== 'ios';
@@ -645,6 +645,8 @@ function buildLookCss() {
   const has = (p, k) => Number.isFinite(lookAdj(p)[k]);
   const out = [];
   // system-ui = הגופן שמוגדר בטלפון עצמו
+  const scan = lookScan();
+  if (scan) out.push(buildScanCss(scan)); // קודם המקומות שנסרקו, ואחריהם תיקונים ידניים
   if (config.look.font) out.push(`${base}{font-family:system-ui,sans-serif}`);
   Object.keys(LOOK_PARTS).forEach((p) => {
     const part = LOOK_PARTS[p];
@@ -659,8 +661,8 @@ function buildLookCss() {
   });
   const brand = currentAndroidBrand();
   const grid = { samsung: [290, 11], pixel: [300, 14], xiaomi: [300, 8] }[brand];
-  if (has('keys', 'gx')) out.push(`${pin} #numericKeypad{max-width:${grid[0] + lookVal('keys', 'gx')}px}`);
-  if (has('keys', 'gy')) out.push(`${pin} #numericKeypad{row-gap:${Math.max(0, grid[1] + lookVal('keys', 'gy'))}px}`);
+  if (!scan && has('keys', 'gx')) out.push(`${pin} #numericKeypad{max-width:${grid[0] + lookVal('keys', 'gx')}px}`);
+  if (!scan && has('keys', 'gy')) out.push(`${pin} #numericKeypad{row-gap:${Math.max(0, grid[1] + lookVal('keys', 'gy'))}px}`);
   // בפיקסל כפתורי המחיקה והאישור צבועים אחרת - לא נוגעים בהם
   const keySel = brand === 'samsung' ? '.key-btn' : '.key-btn[data-digit]';
   if (has('keys', 'fill')) out.push(`${pin} ${keySel}:not(.is-pressed){background:rgba(255,255,255,${lookVal('keys', 'fill') / 100})}`);
@@ -751,6 +753,9 @@ function readLookFromPhone() {
     look.font = true;
     look.realHole = true;
     look.pill = d.sdk >= 35;
+    look.fontScale = d.fontScale > 0 ? d.fontScale : 1;
+    const known = LOOK_PROFILES[`${d.model}|${d.sdk}`];
+    if (known && !look.scan) look.scan = known;
     look.phone = `${d.maker} ${d.model}`.trim();
     const s = d.strings || {};
     const put = (mode, text) => {
@@ -768,13 +773,240 @@ function readLookFromPhone() {
   return d;
 }
 
+// ----------------------------------------------------------------------------
+// 📡 סריקת מסך הנעילה: אפליקציית העזר LookScan (scanner/) מוסרת את רשימת הרכיבים של מסך הקוד
+// האמיתי, וכאן מזהים מה כל רכיב ומציבים את המסך שלנו בדיוק באותם מקומות.
+// ----------------------------------------------------------------------------
+const LOOK_SCAN_APK_URL = 'https://tzur2010.github.io/app-lockscreen/beta/LookScan.apk';
+// דגמים שכבר נסרקו ("דגם|גרסת אנדרואיד" -> סריקה מפוענחת בלי כיתובים): מקבלים התאמה בלי סריקה
+const LOOK_PROFILES = {};
+
+function parseLookScan(raw) {
+  let d = raw;
+  try {
+    if (typeof raw === 'string') d = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  const den = Number(d && d.d);
+  if (!d || !Array.isArray(d.nodes) || !(den > 0) || !(d.w > 0) || !(d.h > 0)) return null;
+  const W = d.w / den;
+  const H = d.h / den;
+  const nodes = d.nodes
+    .filter((n) => n && Array.isArray(n.b) && n.b.length === 4 && n.b.every(Number.isFinite))
+    .map((n) => ({
+      id: String(n.i || ''),
+      text: String(n.t || '').trim(),
+      tap: Boolean(n.k),
+      size: Number(n.s) > 0 ? Number(n.s) / den : 0,
+      x: n.b[0] / den,
+      y: n.b[1] / den,
+      w: (n.b[2] - n.b[0]) / den,
+      h: (n.b[3] - n.b[1]) / den
+    }))
+    .filter((n) => n.w > 0 && n.h > 0);
+  const cx = (n) => n.x + n.w / 2;
+  const cy = (n) => n.y + n.h / 2;
+  const inside = (a, b) => cx(a) >= b.x && cx(a) <= b.x + b.w && cy(a) >= b.y && cy(a) <= b.y + b.h;
+  const box = (n) => [n.x, n.y, n.w, n.h].map((v) => Math.round(v * 10) / 10);
+  const keySized = (n) => n.w < W * 0.45 && n.h < H * 0.2 && n.w > 24 && n.h > 24;
+
+  const keys = {};
+  let digitSize = 0;
+  let letters = false;
+  let letterSize = 0;
+  for (let i = 0; i <= 9; i++) {
+    const c = String(i);
+    const named = nodes.filter((n) => new RegExp('^' + c + '(\\D.*)?$', 's').test(n.text));
+    // המקש עצמו: הרכיב הלחיץ הקטן ביותר שמכיל את הספרה
+    let key = null;
+    named.forEach((n) => {
+      const own = nodes.filter((k) => k.tap && keySized(k) && inside(n, k)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+      if (own && !key) key = own;
+    });
+    if (!key) key = named.filter(keySized).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+    if (!key) return null;
+    keys[c] = box(key);
+    const glyph = named.find((n) => n.text === c && n.size);
+    if (glyph && !digitSize) digitSize = glyph.size;
+    const abc = nodes.find((n) => /^[A-Z+ ]{2,5}$/.test(n.text) && inside(n, key));
+    if (abc || named.some((n) => /^\d\s*[,\n]?\s*[A-Z]{3,4}$/.test(n.text))) letters = true;
+    if (abc && abc.size) letterSize = abc.size;
+  }
+  // לוח מקשים אמיתי: שלוש שורות של שלוש, והאפס מתחתיהן
+  const mid = (c) => [keys[c][0] + keys[c][2] / 2, keys[c][1] + keys[c][3] / 2];
+  for (const row of ['123', '456', '789']) {
+    const [a, b, c] = [...row].map(mid);
+    if (!(a[0] < b[0] && b[0] < c[0]) || Math.abs(a[1] - c[1]) > 12) return null;
+  }
+  if (!(mid('1')[1] < mid('4')[1] && mid('4')[1] < mid('7')[1] && mid('7')[1] < mid('0')[1])) return null;
+
+  const all = Object.values(keys);
+  const padTop = Math.min(...all.map((k) => k[1]));
+  const padBottom = Math.max(...all.map((k) => k[1] + k[3]));
+  const taken = (n) => all.some((k) => Math.abs(k[0] + k[2] / 2 - cx(n)) < 8 && Math.abs(k[1] + k[3] / 2 - cy(n)) < 8);
+  const side = nodes.filter((n) => n.tap && keySized(n) && !taken(n) && Math.abs(cy(n) - mid('0')[1]) < keys['0'][3] / 2);
+  const word = (n) => n.id + ' ' + n.text;
+  const del = side.find((n) => /del|back|erase|clear|מחיק|מחק/i.test(word(n)));
+  const ok = side.find((n) => n !== del && /enter|ok|confirm|done|אישור|אשר|הזן/i.test(word(n)));
+
+  const emer = nodes.filter((n) => /emergency|חירום/i.test(word(n)) && n.h < H * 0.15).sort((a, b) => (b.tap ? 1 : 0) - (a.tap ? 1 : 0) || a.w * a.h - b.w * b.h)[0];
+  const emerText = emer && (nodes.find((n) => n.text && /emergency|חירום/i.test(n.text) && inside(n, emer)) || emer);
+  const dots = nodes.filter((n) => /pin_?entry|password_?entry|passwordentry|bouncer_text/i.test(n.id) && n.h < H * 0.15 && cy(n) < padTop + 10).sort((a, b) => a.h - b.h)[0];
+
+  // הכיתובים שמעל המקשים: שני האחרונים לפני הלוח הם הכותרת והשורה שמתחתיה
+  const seen = new Set();
+  const lines = nodes
+    .filter((n) => n.text.length >= 3 && !n.tap && cy(n) < padTop && n.y > H * 0.06 && n.h < H * 0.2)
+    .filter((n) => !/clock|date|carrier|status|battery/i.test(n.id) && !/^\d{1,2}:\d{2}/.test(n.text))
+    .filter((n) => !seen.has(n.text) && seen.add(n.text))
+    .sort((a, b) => a.y - b.y)
+    .slice(-2);
+  const line = (n) => (n ? { b: box(n), s: Math.round(n.size * 10) / 10, t: n.text } : null);
+  const fp = nodes.find((n) => /udfps|fingerprint/i.test(n.id) && n.w < W * 0.5 && n.w > 20 && n.y > H * 0.5);
+
+  return {
+    W, H, keys, letters,
+    digitSize: Math.round(digitSize * 10) / 10,
+    letterSize: Math.round(letterSize * 10) / 10,
+    del: del ? box(del) : null,
+    ok: ok ? box(ok) : null,
+    title: line(lines[0]),
+    sub: line(lines[1]),
+    dots: dots ? box(dots) : null,
+    emer: emer ? { b: box(emer), s: Math.round(((emerText && emerText.size) || 0) * 10) / 10, t: emerText ? emerText.text : '' } : null,
+    fp: fp ? box(fp) : null,
+    low: nodes.some((n) => n.tap && n !== emer && n.y > padBottom && n.y > H * 0.88 && n.w < 90)
+  };
+}
+
+function lookScan() {
+  return lookActive() && config.look.scan && config.look.scan.keys ? config.look.scan : null;
+}
+
+function buildScanCss(sc) {
+  const pin = '.phone-container.look-on.mode-pin-active';
+  const fx = (phoneContainer.clientWidth || window.innerWidth) / sc.W;
+  const fy = (phoneContainer.clientHeight || window.innerHeight) / sc.H;
+  const px = (v) => Math.round(v * 10) / 10 + 'px';
+  // ה-WebView מגדיל כל טקסט לפי "גודל גופן" של הטלפון, והמידה שנסרקה כבר כוללת את זה
+  const font = (s) => (s ? `font-size:${px((s * fx) / (config.look.fontScale || 1))};` : '');
+  const at = (b, ox = 0, oy = 0) => `left:${px((b[0] - ox) * fx)};top:${px((b[1] - oy) * fy)};width:${px(b[2] * fx)};height:${px(b[3] * fy)};`;
+  const out = [];
+  const put = (sel, css) => out.push(`${pin} ${sel}{${css}}`);
+  const keys = { ...sc.keys };
+  const all = Object.values(keys).concat([sc.del, sc.ok].filter(Boolean));
+  const x0 = Math.min(...all.map((k) => k[0]));
+  const y0 = Math.min(...all.map((k) => k[1]));
+  const x1 = Math.max(...all.map((k) => k[0] + k[2]));
+  const y1 = Math.max(...all.map((k) => k[1] + k[3]));
+  put('#viewPin', 'position:absolute!important;inset:0;display:block;pointer-events:none');
+  put('#numericKeypad', `position:absolute;display:block;max-width:none;margin:0;${at([x0, y0, x1 - x0, y1 - y0])}`);
+  const round = currentAndroidBrand() === 'samsung' || currentAndroidBrand() === 'xiaomi';
+  const key = (sel, b) => {
+    // בסמסונג ובשיאומי העיגול המצויר קטן מהשטח הלחיץ כשהשטח מלבני
+    const d = Math.min(b[2], b[3]);
+    const box = round ? [b[0] + (b[2] - d) / 2, b[1] + (b[3] - d) / 2, d, d] : b;
+    put(sel, `position:absolute;pointer-events:auto;border-radius:999px;${at(box, x0, y0)}`);
+  };
+  Object.keys(keys).forEach((c) => key(`.key-btn[data-digit="${c}"]`, keys[c]));
+  const like0 = (c) => [keys[c][0], keys['0'][1], keys[c][2], keys[c][3]];
+  const delLeft = sc.del ? sc.del[0] < keys['0'][0] : sc.ok ? sc.ok[0] > keys['0'][0] : true;
+  key('#keypadBackspaceBtn', sc.del || like0(delLeft ? '7' : '9'));
+  key('#keypadOkBtn', sc.ok || like0(delLeft ? '9' : '7'));
+  if (!sc.ok) out.push(`${pin}:not(.pin-free) #keypadOkBtn{visibility:hidden}`);
+  put('.key-number', font(sc.digitSize));
+  put('.key-letters', sc.letters ? 'display:block;' + font(sc.letterSize) : 'display:none');
+  put('#lockHeaderArea', 'position:absolute!important;inset:0;margin:0;display:block;pointer-events:none');
+  put('#lockHeaderArea .lock-icon', 'pointer-events:auto');
+  put('#titleGroup', 'position:absolute;inset:0');
+  const text = 'position:absolute;display:flex;align-items:center;justify-content:center;max-width:none;margin:0;';
+  if (sc.title) {
+    put('#mainTitle', text + at(sc.title.b) + font(sc.title.s));
+    put('#errorMsg', `position:absolute;left:0;right:0;margin:0;top:${px(sc.title.b[1] * fy)};` + font(sc.title.s));
+  }
+  if (sc.sub) put('#subTitle', text + at(sc.sub.b) + font(sc.sub.s));
+  else put('#subTitle', 'visibility:hidden');
+  if (sc.dots) put('#pinDots', `position:absolute!important;margin:0;min-height:0;${at(sc.dots)}`);
+  else if (sc.title) {
+    const last = (sc.sub || sc.title).b;
+    const top = last[1] + last[3];
+    put('#pinDots', `position:absolute!important;margin:0;min-height:0;${at([0, top + (y0 - top) / 2 - 12, sc.W, 24])}`);
+  }
+  if (sc.emer) put('#samsungEmergencyBtn', `position:absolute!important;margin:0;padding:0;${at(sc.emer.b)}${font(sc.emer.s)}`);
+  else put('#samsungEmergencyBtn', 'visibility:hidden');
+  if (sc.fp) {
+    put('#samsungFooter', 'position:absolute!important;inset:0;margin:0;pointer-events:none');
+    put('#fingerprintContainer', `position:absolute;margin:0;pointer-events:auto;${at(sc.fp)}`);
+  } else if (!lookAdj('fp').show) {
+    put('#fingerprintContainer', 'visibility:hidden'); // לא היה במסך האמיתי
+  }
+  if (!sc.low) put('#samsungBackBtn', 'visibility:hidden');
+  return out.join('\n');
+}
+
+function setLookScan(sc) {
+  const L = config.look;
+  L.scan = sc;
+  L.adj = {};
+  if (sc.title && sc.title.t) L.texts.pin = { title: sc.title.t, sub: sc.sub ? sc.sub.t : '' };
+  if (sc.emer && sc.emer.t) L.texts.emer = sc.emer.t;
+}
+
+// הסריקה הגיעה מאפליקציית העזר: מסדרים את המסך ומראים מיד את התוצאה
+function receiveLookScan(raw) {
+  const sc = parseLookScan(raw);
+  if (!sc) {
+    const st = document.getElementById('lookStatus');
+    if (st) st.textContent = 'הסריקה לא הצליחה לזהות את המקשים. שלח דוח מראה, או כוון ידנית.';
+    trackEvent('look_scan_fail');
+    return false;
+  }
+  readLookFromPhone();
+  setLookScan(sc);
+  saveConfig();
+  trackEvent('look_scan');
+  if (splitChoiceScreen) splitChoiceScreen.classList.add('hidden');
+  openLookMatcher(true);
+  return true;
+}
+
+function takeNativeLookScan() {
+  try {
+    const raw = window.AndroidNative && typeof window.AndroidNative.takeLookScan === 'function' ? window.AndroidNative.takeLookScan() : '';
+    if (raw) {
+      try {
+        localStorage.setItem('magic_look_scan_raw', raw); // לדוח המראה בלבד
+      } catch (e) {}
+      receiveLookScan(raw);
+    }
+  } catch (e) {}
+}
+
+function hasScanner() {
+  try {
+    return window.AndroidNative.isScannerInstalled() === true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function startLookScan() {
+  if (hasScanner()) {
+    window.AndroidNative.openScanner(false);
+    return;
+  }
+  document.getElementById('lookStatus').textContent = 'מוריד את אפליקציית הסריקה. כשההורדה מסתיימת: פתח את הקובץ, התקן, ולחץ "פתיחה". היא תדריך אותך משם.';
+  window.location.href = LOOK_SCAN_APK_URL;
+}
+
 let lookPart = 'title';
 let lookPrevMode = null;
 
-function openLookMatcher() {
+function openLookMatcher(fromScan) {
   const d = readLookFromPhone();
-  trackEvent('look_match');
-  lookPrevMode = config.unlockMode;
+  if (!fromScan) trackEvent('look_match');
+  if (!lookPrevMode) lookPrevMode = config.unlockMode;
   config.unlockMode = 'pin'; // רק למסך הכיוון, לא נשמר
   applyConfigToUI();
   phoneContainer.classList.remove('clock-mode-active');
@@ -782,7 +1014,8 @@ function openLookMatcher() {
   renderIosPinDots('12');
   document.getElementById('lookMatcher').style.display = 'block';
   document.getElementById('lookPanel').classList.remove('at-top');
-  document.getElementById('lookFound').textContent = d && d.maker ? `זוהה: ${config.look.phone}` : 'כיוון ידני';
+  document.getElementById('lookTitle').textContent = lookScan() ? 'ככה זה ייראה. משהו שונה? לחץ עליו' : 'לחץ על מה ששונה מהטלפון שלך';
+  document.getElementById('lookFound').textContent = lookScan() ? '✓ נסרק' : d && d.maker ? `זוהה: ${config.look.phone}` : 'כיוון ידני';
   selectLookPart('title');
 }
 
@@ -857,7 +1090,10 @@ function selectLookPart(part) {
 function renderLookControls() {
   const box = document.getElementById('lookControls');
   box.innerHTML = '';
-  LOOK_PARTS[lookPart].ctl.forEach((key) => {
+  // אחרי סריקה המרווחים כבר מדויקים, ואין מה לכוון בהם
+  const scan = lookScan();
+  const ctl = lookPart === 'fp' && scan && !scan.fp ? ['show', 's', 'y'] : LOOK_PARTS[lookPart].ctl;
+  ctl.filter((key) => !(scan && (key === 'gx' || key === 'gy'))).forEach((key) => {
     const row = document.createElement('div');
     row.className = 'look-row';
     if (key === 'text') {
@@ -944,19 +1180,30 @@ function syncLookUI() {
   const on = lookActive();
   document.getElementById('lookOffBtn').style.display = on ? '' : 'none';
   document.getElementById('lookReportBtn').style.display = hasNativeLook() ? '' : 'none';
+  const canScan = Boolean(window.AndroidNative && typeof window.AndroidNative.openScanner === 'function');
+  document.getElementById('lookScanBtn').style.display = canScan ? '' : 'none';
+  document.getElementById('lookMatchBtn').className = canScan ? 'reg-link-btn' : 'own-photo-btn look-main-btn';
+  document.getElementById('lookMatchBtn').textContent = canScan ? 'כיוון ידני' : '✨ התאם לטלפון שלי';
+  document.getElementById('lookRemoveBtn').style.display = canScan && lookScan() && hasScanner() ? '' : 'none';
   st.textContent = on
     ? `✓ מותאם${config.look.phone ? ' ל-' + config.look.phone : ''}. עכשיו בחר למטה את הטפט שלך מהגלריה.`
+    : canScan
+    ? 'סורקים פעם אחת את מסך הקוד האמיתי, והאפליקציה מסתדרת לפיו לבד: אותם מקומות, אותם גדלים ואותן מילים.'
     : 'מזהה את הטלפון ולוקח ממנו את הגופן והכיתובים. לפני שמתחילים: צלם מטלפון אחר את המסך שבו אתה מקליד קוד, כדי להשוות ולתקן מה ששונה.';
 }
 
 function initLook() {
   const q = (id) => document.getElementById(id);
   if (!q('lookMatchBtn')) return;
-  q('lookMatchBtn').addEventListener('click', openLookMatcher);
+  q('lookMatchBtn').addEventListener('click', () => openLookMatcher());
+  q('lookScanBtn').addEventListener('click', startLookScan);
+  q('lookRemoveBtn').addEventListener('click', () => window.AndroidNative.openScanner(true));
   q('lookDoneBtn').addEventListener('click', closeLookMatcher);
   q('lookResetBtn').addEventListener('click', () => {
+    const scan = config.look && config.look.scan;
     config.look = null;
     readLookFromPhone();
+    if (scan) setLookScan(scan);
     config.unlockMode = 'pin';
     refreshLook();
     selectLookPart(lookPart);
@@ -970,7 +1217,7 @@ function initLook() {
   q('lookReportBtn').addEventListener('click', () => {
     try {
       const d = JSON.parse(window.AndroidNative.readDeviceLook(true));
-      window.AndroidNative.shareText('LOOK 1\n' + JSON.stringify({ phone: d, adj: config.look && config.look.adj, texts: config.look && config.look.texts }));
+      window.AndroidNative.shareText('LOOK 1\n' + JSON.stringify({ phone: d, scan: localStorage.getItem('magic_look_scan_raw') || '', adj: config.look && config.look.adj, texts: config.look && config.look.texts }));
     } catch (e) {
       q('lookStatus').textContent = 'הדוח לא נוצר. נסה שוב.';
     }
@@ -983,6 +1230,8 @@ function initLook() {
     const area = (p) => lookRect(p).width * lookRect(p).height;
     const hit = ['title', 'sub', 'dots', 'keys', 'emer', 'fp'].filter((p) => {
       const r = lookRect(p);
+      const el = document.querySelector(LOOK_PARTS[p].sel);
+      if (p === 'fp' && el && getComputedStyle(el).visibility === 'hidden') return false;
       return r && e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 8 && e.clientY < r.bottom + 8;
     }).sort((a, b) => area(a) - area(b))[0];
     if (!hit) return;
@@ -1009,6 +1258,12 @@ function initLook() {
   // המסך שמאחור לא מקבל את הנגיעות (הצצה, תפריט סודי)
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((n) => q('lookMatcher').addEventListener(n, (e) => e.stopPropagation()));
   syncLookUI();
+  // האפליקציה כבר פתוחה כשהסריקה מגיעה (נקרא מהצד של אנדרואיד), או נפתחת בגללה
+  window.onNativeLookScan = takeNativeLookScan;
+  window.addEventListener('resize', () => {
+    if (lookScan()) applyLook();
+  });
+  setTimeout(takeNativeLookScan, 300);
 }
 // התקנה ראשונה בטלפון שאינו בעברית: i18n.js כבר בחר אנגלית - שומרים את זה גם בהגדרות
 if (window.MagicI18n && window.MagicI18n.isEn && config.uiLang !== 'en') config.uiLang = 'en';
@@ -6178,7 +6433,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.9';
+const APP_VERSION = '14.0';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9173,7 +9428,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
-  { ver: '13.9', icon: '✨', target: '#lookMatchBtn', he: ['התאם לטלפון שלי', 'לחיצה אחת והאפליקציה לוקחת מהטלפון שלך את הגופן ואת הכיתובים. אחר כך משווים לטלפון האמיתי ומתקנים כל מה ששונה. (אנדרואיד)'], en: ['Match my phone', 'One tap and the app takes the font and wording from your phone. Then compare with the real one and fix whatever is different. (Android)'] },
+  { ver: '14.0', icon: '📡', target: '#lookCard', he: ['מסך הנעילה של הטלפון שלך', 'סורקים פעם אחת את מסך הקוד האמיתי, והאפליקציה מסתדרת לפיו לבד: מקומות, גדלים, גופן ומילים. (אנדרואיד)'], en: ['Your own lock screen', 'Scan your real PIN screen once and the app arranges itself to match: positions, sizes, font and wording. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },
   { ver: '8.0', icon: '🎧', target: '#toggleLiveRead', he: ['קריאה בזמן אמת', 'אתה עם הגב, הצופה מקליד קוד - ואתה אומר כל ספרה ברגע שהוא לוחץ עליה. הספרות נלחשות לך באוזניית בלוטות\'.'], en: ['Live reading', 'Your back is turned, the spectator types a code - and you name every digit the moment it is pressed. The digits are whispered into your Bluetooth earphone.'] },

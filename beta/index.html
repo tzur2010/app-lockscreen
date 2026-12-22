@@ -235,6 +235,21 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
     </div>
   </div>
 
+  <!-- "התאם לטלפון שלי": כיוון מעל מסך הנעילה עצמו -->
+  <div class="look-matcher" id="lookMatcher" style="display: none;">
+    <div class="look-touch" id="lookTouch"></div>
+    <div class="look-frame" id="lookFrame"></div>
+    <div class="look-panel" id="lookPanel">
+      <div class="look-head"><span>לחץ על מה ששונה מהטלפון שלך</span><small id="lookFound"></small></div>
+      <div class="look-chips" id="lookChips"></div>
+      <div class="look-controls" id="lookControls"></div>
+      <div class="look-foot">
+        <button type="button" class="look-reset" id="lookResetBtn">איפוס</button>
+        <button type="button" class="look-done" id="lookDoneBtn">סיום ✓</button>
+      </div>
+    </div>
+  </div>
+
   <!-- חלון בחירת סוג הנעילה: קופץ אחרי "שמור וסגור" בהגדרות -->
   <div class="update-popup-overlay" id="lockTypeChooser" style="display: none;">
     <div class="update-popup-card lock-type-card">
@@ -1084,6 +1099,19 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         </section>
 
         <section class="settings-panel" data-tab="look">
+        <div id="lookCard">
+        <div class="oneui-section-header">✨ בדיוק כמו הטלפון שלי</div>
+        <div class="config-group oneui-card">
+          <div class="oneui-field-block">
+            <button type="button" class="own-photo-btn look-main-btn" id="lookMatchBtn">✨ התאם לטלפון שלי</button>
+            <div class="toggle-sub-desc" id="lookStatus" style="margin-top: 8px;"></div>
+            <div class="look-links">
+              <button type="button" class="reg-link-btn" id="lookOffBtn" style="display: none;">חזרה למראה הרגיל</button>
+              <button type="button" class="reg-link-btn" id="lookReportBtn" style="display: none;">לא יצא מדויק? שלח דוח מראה</button>
+            </div>
+          </div>
+        </div>
+        </div>
         <div class="oneui-section-header">📱 דגם הטלפון</div>
         <div class="config-group oneui-card">
           <!-- בחירת דגם מכשיר -->

@@ -4369,3 +4369,31 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 /* קוד PIN בכל אורך: הנקודות מופיעות תוך כדי הקלדה, וכפתור האישור תמיד גלוי */
 .phone-container.pin-free .pin-dots.many-dots { gap: 8px; }
 .phone-container.theme-xiaomi.pin-free #keypadOkBtn { visibility: visible; pointer-events: auto; }
+
+/* "התאם לטלפון שלי" */
+.look-main-btn { width: 100%; border: none; font-family: inherit; cursor: pointer; }
+.look-links { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; }
+.look-matcher { position: fixed; inset: 0; z-index: 9000; }
+.look-touch { position: absolute; inset: 0; touch-action: none; }
+.look-frame { position: absolute; border: 2px dashed #38bdf8; border-radius: 14px; pointer-events: none; }
+.look-panel { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-width: 420px; margin: 0 auto; background: #10131c; color: #f1f5f9; border: 1px solid #334155; border-radius: 18px; padding: 10px 12px; direction: rtl; font-family: system-ui, sans-serif; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.look-panel.at-top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+.look-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+.look-head small { font-weight: 400; font-size: 11.5px; color: #94a3b8; }
+.look-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; scrollbar-width: none; }
+.look-chip { flex: none; border: 1px solid #475569; background: transparent; color: inherit; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; }
+.look-chip.active { background: #0ea5e9; border-color: #0ea5e9; color: #04121c; font-weight: 700; }
+.look-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.look-row { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 12.5px; }
+.look-row > span { flex: 1; }
+.look-row > b { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.look-row:has(.look-text) { grid-column: 1 / -1; }
+.look-text { width: 100%; box-sizing: border-box; border: 1px solid #475569; border-radius: 10px; background: #1e2433; color: inherit; padding: 9px 11px; font: inherit; }
+.look-step { width: 36px; height: 38px; border: none; border-radius: 10px; background: #27304a; color: inherit; font-size: 17px; touch-action: none; }
+.look-step:active { background: #0ea5e9; }
+.look-flag { display: flex; align-items: center; gap: 8px; }
+.look-flag input { width: 20px; height: 20px; }
+.look-foot { display: flex; gap: 8px; margin-top: 8px; }
+.look-foot button { min-height: 42px; border: none; border-radius: 12px; font: inherit; font-weight: 700; }
+.look-reset { background: #27304a; color: inherit; padding: 0 18px; }
+.look-done { flex: 1; background: #22c55e; color: #052e16; }

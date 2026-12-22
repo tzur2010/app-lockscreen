@@ -4365,3 +4365,7 @@ html.real-ios .phone-container .fake-homescreen {
 html.real-ios.ios-band body { background-color: transparent; }
 html.real-ios.ios-band .phone-container .fake-homescreen { height: var(--ios-h); }
 html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { background-size: 100% 100%; background-position: top left; }
+
+/* קוד PIN בכל אורך: הנקודות מופיעות תוך כדי הקלדה, וכפתור האישור תמיד גלוי */
+.phone-container.pin-free .pin-dots.many-dots { gap: 8px; }
+.phone-container.theme-xiaomi.pin-free #keypadOkBtn { visibility: visible; pointer-events: auto; }

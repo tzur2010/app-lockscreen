@@ -242,6 +242,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
       <div class="lock-type-grid" id="lockTypeGrid">
         <button type="button" class="lock-type-btn" data-choice="pin4">קוד PIN<span>4 ספרות</span></button>
         <button type="button" class="lock-type-btn" data-choice="pin6">קוד PIN<span>6 ספרות</span></button>
+        <button type="button" class="lock-type-btn lock-type-wide" data-choice="pinfree">קוד PIN<span>כל אורך (4-16), עם לחיצה על אישור</span></button>
         <button type="button" class="lock-type-btn" data-choice="words">סיסמה<span>אותיות ומספרים</span></button>
         <button type="button" class="lock-type-btn" data-choice="pattern">דפוס<span>ציור 3×3</span></button>
         <button type="button" class="lock-type-btn lock-type-wide" data-choice="swipe">החלקה<span>בלי קוד</span></button>
@@ -995,6 +996,16 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
             <span class="toggle-main-title">הצגה בשעון העליון בלחיצה (Clock Peek)</span>
             <label class="switch">
               <input type="checkbox" id="toggleChameleonClock" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="clean-toggle-row">
+            <div class="toggle-text-stack">
+              <span class="toggle-main-title">👀 הצצה אחרי הפתיחה</span>
+              <span class="toggle-sub-desc">הקוד מחכה במגירת ההתראות בתוך "הגיבוי הושלם · מזהה: 4827". בלי צליל, ונמחק לבד אחרי 10 דקות. שים לב: מי שפותח את המגירה יכול לראות את ההתראה. (אנדרואיד)</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleAfterPeek">
               <span class="slider"></span>
             </label>
           </div>

@@ -1,0 +1,2558 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <!-- אבטחה: הדף מדבר רק עם Firebase ולא טוען שום קוד או תמונה מאתר אחר -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://ntfy.sh; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>ניהול לקוחות - Lockscreen</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    body { min-height: 100vh; background: #0d0e14; color: #f8fafc; padding: 24px 16px 60px; direction: rtl; }
+    .container { max-width: 1120px; margin: 0 auto; }
+
+    .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 22px; }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; padding: 20px 24px; }
+    .brand-title { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sub { font-size: 13px; color: #94a3b8; margin-top: 4px; line-height: 1.5; }
+    .live-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: #4ade80; background: rgba(74,222,128,0.12); border: 1px solid rgba(74,222,128,0.3); }
+    .live-badge.offline { color: #fb7185; background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.3); }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+    .btn { border: none; border-radius: 12px; padding: 9px 15px; font-size: 13.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: transform .12s, opacity .12s; text-decoration: none; white-space: nowrap; }
+    .btn:active { transform: scale(0.96); }
+    .btn:disabled { opacity: .55; cursor: wait; }
+    .btn-ghost { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0; }
+    .btn-primary { background: linear-gradient(135deg, #3888ff 0%, #2563eb 100%); color: #fff; }
+    .btn-whatsapp { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); color: #fff; box-shadow: 0 4px 14px rgba(34,197,94,.3); }
+    .btn-wa-outline { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.38); color: #4ade80; }
+    .btn-block { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.38); color: #fbbf24; }
+    .btn-delete { background: rgba(244,63,94,.15); border: 1px solid rgba(244,63,94,.38); color: #fb7185; }
+
+    .input-field { height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.35); color: #fff; padding: 0 14px; font-size: 14px; width: 100%; }
+    textarea.input-field { height: auto; min-height: 210px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
+    label.field-label { display: block; font-size: 12.5px; color: #94a3b8; margin: 0 0 6px; font-weight: 600; }
+
+    /* מסך כניסה */
+    .login-wrap { min-height: 80vh; display: flex; align-items: center; justify-content: center; }
+    .login-card { width: 100%; max-width: 380px; padding: 30px 26px; display: flex; flex-direction: column; gap: 14px; }
+    .login-card h1 { font-size: 21px; font-weight: 800; text-align: center; }
+    .error-msg { color: #fb7185; font-size: 13px; min-height: 18px; text-align: center; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card { padding: 18px 20px; border-radius: 20px; }
+    .stat-label { font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 800; }
+
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .panel { padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+    .panel h2 { font-size: 16px; font-weight: 800; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .row > div { flex: 1; min-width: 120px; }
+    .hint { font-size: 12px; color: #64748b; line-height: 1.55; }
+    .pill-info { display: inline-block; font-size: 12.5px; color: #38bdf8; background: rgba(56,189,248,.1); border-radius: 8px; padding: 4px 9px; direction: ltr; font-weight: 700; }
+
+    .table-header-bar { padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-pill { border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #cbd5e1; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .tab-pill.active { background: #3888ff; border-color: #3888ff; color: #fff; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: right; }
+    th, td { padding: 14px 18px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14.5px; vertical-align: middle; }
+    th { font-size: 13px; font-weight: 700; color: #94a3b8; background: rgba(0,0,0,0.25); }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .muted { color: #94a3b8; font-size: 12.5px; }
+    .mono { font-family: ui-monospace, Consolas, monospace; color: #38bdf8; direction: ltr; display: inline-block; }
+    .status-badge { display: inline-flex; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .status-pending { background: rgba(234,179,8,.15); color: #facc15; border: 1px solid rgba(234,179,8,.35); }
+    .status-approved { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
+    .status-blocked { background: rgba(244,63,94,.15); color: #fb7185; border: 1px solid rgba(244,63,94,.35); }
+    .actions-cell { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .empty-state { padding: 54px 20px; text-align: center; color: #64748b; font-size: 15px; }
+
+    .feedback-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+    .feedback-item { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 12px 14px; }
+    .feedback-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .feedback-head .btn { margin-inline-start: auto; }
+    /* וואטסאפ לכולם */
+    .wa-bulk-card { max-width: 520px; max-height: 92vh; overflow-y: auto; }
+    #waBulkText { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; color: #fff; padding: 10px 12px; font: inherit; font-size: 14px; resize: vertical; }
+    .wa-bulk-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; max-height: 140px; overflow-y: auto; }
+    .wa-bulk-chip { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); cursor: pointer; color: inherit; font-family: inherit; }
+    .wa-bulk-chip.sent { background: rgba(34,197,94,.15); border-color: rgba(34,197,94,.4); color: #86efac; }
+    .wa-bulk-chip.next { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.25); }
+    .wa-bulk-chip.nophone { opacity: .45; text-decoration: line-through; cursor: default; }
+    .wa-bulk-next { width: 100%; justify-content: center; padding: 14px; font-size: 16px; }
+    .wa-bulk-extra { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .wa-bulk-extra .btn { flex: 1; justify-content: center; }
+    /* שיחות בסגנון וואטסאפ */
+    .chat-layout { display: grid; grid-template-columns: 320px 1fr; height: min(78vh, 720px); overflow: hidden; padding: 0 !important; }
+    .chat-list { border-inline-end: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; min-height: 0; }
+    .chat-list-head { padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+    .chat-list-head h2 { margin: 0; font-size: 17px; }
+    #chatSearch { width: 100% !important; }
+    .chat-items { overflow-y: auto; flex: 1; }
+    .chat-item { width: 100%; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: none; border: none; border-bottom: 1px solid rgba(255,255,255,.04); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+    .chat-item:hover { background: rgba(255,255,255,.04); }
+    .chat-item.active { background: rgba(37,99,235,.18); }
+    .chat-avatar { width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: #fff; }
+    .chat-avatar.small { width: 34px; height: 34px; font-size: 15px; }
+    .chat-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .chat-item-top, .chat-item-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .chat-item-top b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-time { font-size: 11.5px; color: #64748b; flex: 0 0 auto; }
+    .chat-item.waiting .chat-time { color: #22c55e; font-weight: 700; }
+    .chat-preview { font-size: 13px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-unread { color: #22c55e; font-size: 14px; flex: 0 0 auto; }
+    .chat-view { display: flex; flex-direction: column; min-height: 0; padding: 0 14px 14px; }
+    .chat-view-head { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.06); margin-bottom: 10px; }
+    .chat-back { display: none; background: none; border: none; color: #e2e8f0; font-size: 26px; cursor: pointer; padding: 0 4px; line-height: 1; }
+    .chat-bubbles { flex: 1; max-height: none !important; min-height: 0; }
+    .chat-empty { margin: auto; color: #64748b; font-size: 14px; text-align: center; padding: 30px 10px; }
+    @media (max-width: 760px) {
+      .chat-layout { grid-template-columns: 1fr; height: 76vh; }
+      .chat-layout .chat-view { display: none; }
+      .chat-layout.show-chat .chat-list { display: none; }
+      .chat-layout.show-chat .chat-view { display: flex; }
+      .chat-back { display: block; }
+    }
+    /* שיחות */
+    .thread { border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 14px; margin-bottom: 14px; background: rgba(255,255,255,.02); }
+    .thread.waiting { border-color: rgba(250,204,21,.35); }
+    .thread-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .thread-name { font-size: 16px; font-weight: 800; }
+    .bubbles { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding: 2px; }
+    .bubble { max-width: 82%; padding: 8px 12px; border-radius: 16px; font-size: 14px; line-height: 1.5; }
+    .bubble.them { align-self: flex-start; background: rgba(255,255,255,.07); border-start-start-radius: 4px; }
+    .bubble.me { align-self: flex-end; background: rgba(34,197,94,.16); color: #dcfce7; border-start-end-radius: 4px; }
+    .bubble-text { white-space: pre-wrap; word-break: break-word; }
+    .bubble-meta { font-size: 11px; opacity: .6; margin-top: 3px; display: flex; gap: 6px; align-items: center; }
+    .bubble-del { background: none; border: none; color: #fb7185; cursor: pointer; font-size: 11px; padding: 0 2px; margin-inline-start: auto; opacity: .7; }
+    .bubble-del:hover { opacity: 1; }
+    .thread-reply { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .thread-input { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; color: #fff; padding: 9px 11px; font: inherit; font-size: 14px; resize: vertical; }
+    .thread-actions { display: flex; gap: 8px; }
+    .thread-actions .btn { flex: 1; justify-content: center; }
+    .checklist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); font-size: 14px; line-height: 1.5; }
+    .check-row.done { border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.07); }
+    .check-row input { width: 18px; height: 18px; margin-top: 2px; accent-color: #22c55e; flex: 0 0 auto; }
+    .check-row .auto { font-size: 11px; color: #64748b; margin-inline-start: 6px; }
+    .check-row .sub { display: block; color: #94a3b8; font-size: 12.5px; }
+    .sale-list { display: flex; flex-direction: column; gap: 6px; }
+    .sale-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); font-size: 14px; }
+    .sale-row .who { font-weight: 800; cursor: pointer; }
+    .sale-row .meta { color: #94a3b8; font-size: 12.5px; }
+    .flag { font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-inline-start: 6px; }
+    .flag-transfer { background: rgba(96,165,250,.16); color: #93c5fd; }
+    .flag-dup { background: rgba(251,146,60,.16); color: #fdba74; }
+    .flag-noreceipt { background: rgba(250,204,21,.14); color: #fde68a; }    .sale-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+    .sale-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #94a3b8; font-weight: 700; }
+    .sale-grid .sale-wide { grid-column: 1 / -1; }
+    .sale-grid .input-field { width: 100% !important; box-sizing: border-box; }
+    .status-trial { background: rgba(34,197,94,.14); color: #86efac; border: 1px solid rgba(34,197,94,.35); }
+    .status-trial-ended { background: rgba(251,146,60,.14); color: #fdba74; border: 1px solid rgba(251,146,60,.4); }
+    @media (max-width: 760px) { .sale-grid { grid-template-columns: 1fr; } }
+    .setup-steps { margin: 10px 22px 8px 0; line-height: 1.8; font-size: 14px; }
+    .setup-steps li { margin-bottom: 2px; }
+    .list-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .sort-select { width: auto !important; padding: 9px 10px !important; }
+    .pill-count { font-size: 11px; opacity: .75; }
+    .pill-count:empty { display: none; }
+    .name-link { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.25); }
+    .name-link:hover { color: #93c5fd; }
+    .note-dot { font-size: 12px; margin-inline-start: 4px; }
+    .ver-old { color: #fbbf24; font-weight: 700; }
+    /* חלון פרטי לקוח */
+    .drawer-overlay { position: fixed; inset: 0; background: rgba(2,6,23,.6); backdrop-filter: blur(4px); z-index: 55; display: flex; justify-content: flex-start; }
+    .drawer { width: min(440px, 100%); height: 100%; overflow-y: auto; background: #0f1320; border-inline-end: 1px solid rgba(255,255,255,.08); padding: 20px 18px 40px; animation: drawerIn .22s ease; }
+    @keyframes drawerIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+    .drawer-name { font-size: 22px; font-weight: 800; }
+    .drawer-sec { margin-top: 18px; }
+    .drawer-sec h3 { font-size: 13px; color: #64748b; font-weight: 800; margin-bottom: 8px; }
+    .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 14px; }
+    .kv span:nth-child(odd) { color: #64748b; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 12.5px; padding: 4px 9px; border-radius: 999px; background: rgba(99,102,241,.15); color: #c7d2fe; }
+    .drawer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .drawer-actions .btn { flex: 1; justify-content: center; }
+    #noteText { width: 100%; box-sizing: border-box; min-height: 90px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; color: #fff; padding: 10px; font: inherit; font-size: 14px; resize: vertical; }
+    .mini-fb { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); margin-bottom: 6px; white-space: pre-wrap; word-break: break-word; }
+    .bars { display: flex; flex-direction: column; gap: 7px; }
+    .bar-row { display: grid; grid-template-columns: 150px 1fr 54px; align-items: center; gap: 10px; font-size: 13.5px; }
+    .bar-track { height: 10px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #6366f1, #a855f7); }
+    .bar-num { text-align: left; font-variant-numeric: tabular-nums; color: #cbd5e1; font-weight: 700; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .err-src { font-family: ui-monospace, monospace; font-size: 12px; color: #94a3b8; direction: ltr; text-align: left; }
+    .user-tricks { font-size: 12px; color: #a5b4fc; margin-top: 2px; }
+    @media (max-width: 760px) { .bar-row { grid-template-columns: 110px 1fr 44px; font-size: 12.5px; } .two-col { grid-template-columns: 1fr; } }
+    .feedback-reply { margin-top: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.25); color: #bbf7d0; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+    .reply-btn { margin-top: 10px; padding: 7px 14px; font-size: 13px; }
+    .msg-overlay { position: fixed; inset: 0; background: rgba(2,6,23,.72); backdrop-filter: blur(6px); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .msg-card { width: 100%; max-width: 480px; padding: 20px; }
+    .msg-title { font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+    .msg-quote { font-size: 13px; color: #94a3b8; border-inline-start: 3px solid rgba(255,255,255,.2); padding: 4px 10px; margin-bottom: 10px; white-space: pre-wrap; max-height: 90px; overflow: auto; }
+    #msgText { width: 100%; box-sizing: border-box; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14); border-radius: 12px; color: #fff; padding: 10px 12px; font: inherit; font-size: 15px; resize: vertical; }
+    .msg-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .msg-actions .btn { flex: 1; justify-content: center; }
+    .feedback-text { font-size: 14.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+    /* לשוניות */
+    /* קופסאות מתקפלות בהגדרות */
+    .fold { padding: 0 !important; margin-bottom: 14px; }
+    .fold-sum { list-style: none; cursor: pointer; padding: 18px 22px; font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .fold-sum::-webkit-details-marker { display: none; }
+    .fold-sum::after { content: '▾'; margin-inline-start: auto; color: #64748b; transition: transform .2s; }
+    .fold[open] > .fold-sum::after { transform: rotate(180deg); }
+    .fold-state { font-size: 12px; font-weight: 700; color: #94a3b8; background: rgba(255,255,255,.06); padding: 3px 9px; border-radius: 999px; }
+    .fold-state.on { color: #4ade80; background: rgba(34,197,94,.12); }
+    .fold-body { padding: 0 22px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .fold-body > .card { background: rgba(0,0,0,.18); }
+    .fold-body > .stats-grid { margin-bottom: 0; }
+    /* באנר ממתינים */
+    .pending-banner { padding: 14px 18px; margin-bottom: 14px; border-color: rgba(250,204,21,.4); background: rgba(250,204,21,.06); }
+    .pending-banner h3 { font-size: 15px; margin-bottom: 10px; color: #fde68a; }
+    .pending-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+    .pending-row:first-of-type { border-top: none; }
+    .pending-who b { font-size: 15px; }
+    .ver-badge { font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; direction: ltr; display: inline-block; }
+    .ver-ok { background: rgba(34,197,94,.12); color: #86efac; }
+    .ver-old-b { background: rgba(250,204,21,.14); color: #fde68a; }
+    .row-more { padding: 9px 12px !important; }
+    .admin-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 18px; padding: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; position: sticky; top: 8px; z-index: 10; backdrop-filter: blur(16px); }
+    .admin-tab { border: none; background: transparent; color: #cbd5e1; border-radius: 13px; padding: 11px 6px; font-size: 14.5px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s, color .2s; }
+    .admin-tab.active { background: #3888ff; color: #fff; box-shadow: 0 6px 16px rgba(56,136,255,.35); }
+    .tab-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f59e0b; color: #111; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
+    .tab-badge-blue { background: #38bdf8; }
+    .tab-badge-green { background: #4ade80; }
+    .admin-panel { display: none; }
+    .admin-panel.active { display: block; animation: panelIn .25s ease; }
+    @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    /* פרסום עדכון */
+    .version-row { display: flex; align-items: center; gap: 12px; }
+    .version-box { flex: 1; padding: 14px; border-radius: 16px; background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.08); text-align: center; }
+    .version-box-ready { border-color: rgba(74,222,128,.45); }
+    .version-value { font-size: 28px; font-weight: 900; direction: ltr; }
+    .version-arrow { font-size: 22px; color: #64748b; }
+    .big-btn { justify-content: center; height: 50px; font-size: 16px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .advanced-box { font-size: 13px; color: #94a3b8; }
+    .advanced-box summary { cursor: pointer; font-weight: 700; }
+
+    /* הזמנה */
+    .link-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.25); }
+    .link-label { font-weight: 800; white-space: nowrap; }
+    .link-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+    #inviteTemplate { min-height: 230px; }
+
+    td.name-cell > .status-badge { display: none; }
+    /* בטלפון: טבלת הלקוחות הופכת לכרטיסים */
+    @media (max-width: 760px) {
+      body { padding: 12px 10px 50px; }
+      .top-bar { padding: 14px 16px; }
+      .brand-title { font-size: 18px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .stat-card { padding: 12px 14px; }
+      .stat-value { font-size: 24px; }
+      .admin-tabs { gap: 3px; padding: 4px; } .admin-tab { font-size: 11.5px; padding: 9px 1px; flex-direction: column; gap: 2px; }
+      .table-header-bar { padding: 12px; }
+      #searchInput { width: 100% !important; }
+      table, thead, tbody, tr, td { display: block; width: 100%; }
+      thead { display: none; }
+      tr { border-bottom: 1px solid rgba(255,255,255,.08); padding: 12px 14px; }
+      td { border: none; padding: 4px 0; font-size: 14px; }
+      td[data-label]::before { content: attr(data-label) ': '; color: #64748b; font-size: 12px; font-weight: 600; }
+      td.name-cell { font-size: 17px; }
+      td.name-cell::before { content: none; }
+      td.name-cell > .status-badge { display: inline-flex !important; margin-inline-start: 6px; font-size: 11px; vertical-align: middle; }
+      td.status-col { display: none; }
+      .actions-cell .btn { flex: 1; justify-content: center; padding: 10px 8px; }
+      .version-value { font-size: 22px; }
+    }
+
+    .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid rgba(255,255,255,.15); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; z-index: 50; max-width: 90vw; }
+    .toast.error { border-color: rgba(244,63,94,.5); color: #fecdd3; }
+    .config-warning { padding: 18px 22px; margin-bottom: 20px; border-color: rgba(245,158,11,.4); color: #fde68a; font-size: 14px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div class="card config-warning" id="configWarning" style="display:none;">
+      ⚠ המערכת עדיין לא מחוברת ל-Firebase. יש להדביק את ה-apiKey וה-projectId בקובץ <b>firebase-config.js</b> לפי הקובץ <b>הוראות-הגדרה.md</b>.
+    </div>
+
+    <!-- ================= מסך כניסת מנהל ================= -->
+    <div class="login-wrap" id="loginView" style="display:none;">
+      <form class="card login-card" id="loginForm" autocomplete="on">
+        <h1>כניסת מנהל</h1>
+        <div class="sub" style="text-align:center;">רק המנהל יכול לראות את רשימת הלקוחות</div>
+        <div>
+          <label class="field-label" for="loginEmail">אימייל</label>
+          <input class="input-field" id="loginEmail" type="email" autocomplete="username" dir="ltr" required>
+        </div>
+        <div>
+          <label class="field-label" for="loginPassword">סיסמה</label>
+          <input class="input-field" id="loginPassword" type="password" autocomplete="current-password" dir="ltr" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="loginBtn" style="justify-content:center; height:44px;">כניסה</button>
+        <div class="error-msg" id="loginError"></div>
+      </form>
+    </div>
+
+    <!-- ================= לוח הבקרה ================= -->
+    <div id="dashboardView" style="display:none;">
+      <div class="card top-bar">
+        <div>
+          <div class="brand-title">
+            <span>ניהול לקוחות - Lockscreen</span>
+            <span class="live-badge" id="liveBadge"><span class="live-dot"></span><span id="liveText">מחובר</span></span>
+          </div>
+        </div>
+        <div class="actions-cell">
+          <span class="muted" id="adminEmailLabel"></span>
+          <button type="button" class="btn btn-ghost" id="refreshBtn">רענן</button>
+          <button type="button" class="btn btn-ghost" id="logoutBtn">יציאה</button>
+        </div>
+      </div>
+
+      <!-- לשוניות ניהול -->
+      <nav class="admin-tabs" id="adminTabs">
+        <button type="button" class="admin-tab active" data-tab="users">👥 לקוחות <span class="tab-badge" id="badgePending" style="display:none;">0</span></button>
+        <button type="button" class="admin-tab" data-tab="feedback">💬 שיחות <span class="tab-badge tab-badge-blue" id="badgeFeedback" style="display:none;">0</span></button>
+        <button type="button" class="admin-tab" data-tab="invite">✉️ הזמנות</button>
+        <button type="button" class="admin-tab" data-tab="stats">📊 נתונים <span class="tab-badge" id="badgeErrors" style="display:none;">0</span></button>
+        <button type="button" class="admin-tab" data-tab="update">⚙️ הגדרות <span class="tab-badge tab-badge-green" id="badgeUpdate" style="display:none;">!</span></button>
+      </nav>
+
+      <!-- ===================== לשונית: לקוחות ===================== -->
+      <section class="admin-panel active" data-tab="users">
+      <!-- בקשות שמחכות לך: תמיד למעלה, עם אישור בלחיצה -->
+      <div class="card pending-banner" id="pendingBanner" style="display:none;"></div>
+
+      <div class="card">
+        <div class="table-header-bar">
+          <div class="filter-tabs" id="filterTabs">
+            <button type="button" class="tab-pill active" data-filter="all">הכל <span class="pill-count" id="statTotal"></span></button>
+            <button type="button" class="tab-pill" data-filter="pending">⏳ ממתינים <span class="pill-count" id="statPending"></span></button>
+            <button type="button" class="tab-pill" data-filter="approved">✓ מאושרים <span class="pill-count" id="statApproved"></span></button>
+            <button type="button" class="tab-pill" data-filter="vip">⭐ VIP <span class="pill-count" id="countVip"></span></button>
+            <button type="button" class="tab-pill" data-filter="outdated">⬆️ גרסה ישנה <span class="pill-count" id="countOutdated"></span></button>
+            <button type="button" class="tab-pill" data-filter="inactive">💤 לא פעילים <span class="pill-count" id="countInactive"></span></button>
+            <button type="button" class="tab-pill" data-filter="blocked">🚫 חסומים <span class="pill-count" id="statBlocked"></span></button>
+            <span id="salePills" style="display:contents;">
+              <button type="button" class="tab-pill" data-filter="trial">🎁 בניסיון <span class="pill-count" id="countTrial"></span></button>
+              <button type="button" class="tab-pill" data-filter="trialEnded">⏰ ניסיון נגמר <span class="pill-count" id="countTrialEnded"></span></button>
+              <button type="button" class="tab-pill" data-filter="paid">💰 שילמו <span class="pill-count" id="countPaid"></span></button>
+            </span>
+          </div>
+          <div class="list-tools">
+            <input type="text" id="searchInput" class="input-field" placeholder="חיפוש לפי שם, טלפון או הערה..." style="width: 240px;">
+            <select id="sortSelect" class="input-field sort-select">
+              <option value="smart">ממתינים קודם</option>
+              <option value="active">פעילים לאחרונה</option>
+              <option value="newest">בקשות חדשות</option>
+              <option value="name">לפי שם</option>
+            </select>
+            <button type="button" class="btn btn-ghost" id="broadcastBtn">📣 הודעה לכולם</button>
+            <button type="button" class="btn btn-wa-outline" id="waBulkBtn">🟢 וואטסאפ לכולם</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>שם</th>
+                <th>טלפון</th>
+                <th>תאריך בקשה</th>
+                <th>שימוש</th>
+                <th>סטטוס</th>
+                <th>פעולות</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+          <div class="empty-state" id="emptyState">אין בקשות להצגה.</div>
+        </div>
+      </div>
+      </section>
+
+      <!-- ===================== לשונית: נתונים ===================== -->
+      <section class="admin-panel" data-tab="stats">
+        <div class="stats-grid">
+          <div class="card stat-card"><div class="stat-label">הופעות (מסך נעילה הוצג)</div><div class="stat-value" id="kpiShows">0</div></div>
+          <div class="card stat-card"><div class="stat-label">קודים שצופים הקלידו</div><div class="stat-value" id="kpiCodes" style="color:#60a5fa;">0</div></div>
+          <div class="card stat-card"><div class="stat-label">קוסמים פעילים השבוע</div><div class="stat-value" id="kpiActive" style="color:#4ade80;">0</div></div>
+          <div class="card stat-card"><div class="stat-label">תקלות פתוחות</div><div class="stat-value" id="kpiErrors" style="color:#fb7185;">0</div></div>
+          <div class="card stat-card"><div class="stat-label">💰 הכנסות</div><div class="stat-value" id="kpiRevenue" style="color:#facc15;">₪0</div></div>
+          <div class="card stat-card"><div class="stat-label">🎁 בניסיון / ✓ שילמו</div><div class="stat-value" id="kpiTrialPaid">0 / 0</div></div>
+        </div>
+        <div class="card panel">
+          <h2>🎩 באילו קסמים משתמשים הכי הרבה</h2>
+          <div class="muted" style="margin-bottom:10px;">סה"כ פעמים מכל הקוסמים. הנתונים מתעדכנים מהטלפונים פעם ב-20 דקות (רק מגרסה 5.2 והלאה).</div>
+          <div id="featureBars" class="bars"></div>
+        </div>
+        <div class="card panel">
+          <h2>⚙️ מה מופעל אצל הקוסמים</h2>
+          <div id="enabledBars" class="bars"></div>
+        </div>
+        <div class="card panel">
+          <h2>📱 טלפון וסוג נעילה</h2>
+          <div class="two-col">
+            <div id="osBars" class="bars"></div>
+            <div id="modeBars" class="bars"></div>
+          </div>
+        </div>
+        <div class="card panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <h2 style="margin:0;">🐞 תקלות שדווחו אוטומטית (<span id="errorsCount">0</span>)</h2>
+            <button type="button" class="btn btn-ghost" id="clearErrorsBtn" style="display:none;">מחק את כולן</button>
+          </div>
+          <div class="muted" style="margin:6px 0 10px;">כשמשהו קורס באפליקציה אצל קוסם, זה מגיע לכאן לבד. שלח לי את השגיאה ואתקן.</div>
+          <div id="errorsList" class="feedback-list"></div>
+        </div>
+      </section>
+
+      <!-- ===================== לשונית: משובים ===================== -->
+      <section class="admin-panel" data-tab="feedback">
+        <div class="card chat-layout" id="chatLayout">
+          <aside class="chat-list">
+            <div class="chat-list-head">
+              <h2>💬 שיחות (<span id="feedbackCount">0</span>)</h2>
+              <input type="text" id="chatSearch" class="input-field" placeholder="🔍 חיפוש שם, טלפון או הודעה...">
+            </div>
+            <div class="chat-items" id="chatItems"></div>
+          </aside>
+          <div class="chat-view" id="feedbackList"></div>
+        </div>
+      </section>
+
+      <!-- ===================== לשונית: עדכון ===================== -->
+      <section class="admin-panel" data-tab="update">
+        <div class="card panel">
+          <h2>📢 פרסום עדכון</h2>
+          <div class="version-row">
+            <div class="version-box">
+              <div class="stat-label">אצל הקוסמים עכשיו</div>
+              <div class="version-value" id="currentPublished">—</div>
+            </div>
+            <div class="version-arrow">←</div>
+            <div class="version-box version-box-ready">
+              <div class="stat-label">מוכנה לפרסום</div>
+              <div class="version-value" id="readyVersion">—</div>
+            </div>
+          </div>
+          <div class="hint" id="betaHint" style="margin-top:6px;"></div>
+          <div class="hint" id="readyHint">בודק איזו גרסה הועלתה...</div>
+          <div>
+            <label class="field-label" for="updMessage">מה חדש (יוצג לקוסמים בחלון העדכון, לא חובה)</label>
+            <input class="input-field" id="updMessage" placeholder="למשל: היסטוריית קודים וחשיפה בפתקים">
+          </div>
+          <button type="button" class="btn btn-whatsapp big-btn" id="publishReadyBtn" disabled>פרסם לכולם</button>
+          <details class="advanced-box">
+            <summary>הגדרות מתקדמות (מספר גרסה ידני)</summary>
+            <div class="row" style="margin-top:10px;">
+              <div style="max-width:130px;">
+                <label class="field-label" for="updVersion">מספר גרסה</label>
+                <input class="input-field" id="updVersion" dir="ltr" placeholder="5.0">
+              </div>
+              <div>
+                <label class="field-label" for="updApkUrl">קישור ל-APK</label>
+                <input class="input-field" id="updApkUrl" dir="ltr">
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost" id="publishBtn" style="margin-top:10px;">פרסם את המספר הזה</button>
+          </details>
+          <div class="hint">
+            אחרי הפרסום, כל מי שהגרסה שלו ישנה יותר יראה חלון "יש עדכון חדש" בפעם הבאה שהוא פותח את האפליקציה או את ההגדרות (לא באמצע מסך הנעילה מול קהל).
+          </div>
+        </div>
+
+
+        <details class="card panel fold" id="saleFold">
+          <summary class="fold-sum">💰 מכירה ותשלומים <span class="tab-badge" id="badgeSale" style="display:none;">0</span> <span class="fold-state" id="saleState"></span></summary>
+          <div class="fold-body">
+        <div class="stats-grid">
+          <div class="card stat-card"><div class="stat-label">💰 הכנסות</div><div class="stat-value" id="saleKpiRevenue" style="color:#facc15;">₪0</div></div>
+          <div class="card stat-card"><div class="stat-label">✓ שילמו</div><div class="stat-value" id="saleKpiPaid" style="color:#4ade80;">0</div></div>
+          <div class="card stat-card"><div class="stat-label">🎁 בניסיון עכשיו</div><div class="stat-value" id="saleKpiTrial">0</div></div>
+          <div class="card stat-card"><div class="stat-label">⏰ ניסיון נגמר, לא שילמו</div><div class="stat-value" id="saleKpiEnded" style="color:#fdba74;">0</div></div>
+          <div class="card stat-card"><div class="stat-label">📈 אחוז המרה</div><div class="stat-value" id="saleKpiConv">—</div><div class="muted" id="saleKpiConvSub" style="font-size:12px;"></div></div>
+        </div>
+
+        <div class="card panel">
+          <h2>🚀 מוכנות למכירה</h2>
+          <div class="hint" style="line-height:1.7;">מה שמסומן אוטומטית נבדק מול ההגדרות. את השאר מסמנים בעצמך כשסיימת.</div>
+          <div class="checklist" id="saleChecklist"></div>
+          <div class="hint" id="saleReadySummary"></div>
+        </div>
+
+        <div class="card panel">
+          <h2>💰 הגדרות מכירה</h2>
+          <div class="hint" style="line-height:1.7;">מה שתכתוב כאן מופיע לקוסמים באפליקציה: במסך "הניסיון הסתיים" ובכפתור "לרכישה". נכנס לתוקף מגרסה 6.0 ומעלה (קישור תשלום ומחיר מבצע - מ-6.2).</div>
+          <div class="sale-grid">
+            <label>מחיר (₪, תשלום חד-פעמי)<input class="input-field" id="salePrice" type="number" min="0" step="1" placeholder="למשל 149"></label>
+            <label>מחיר לפני הנחה (לא חובה - מוצג מחוק)<input class="input-field" id="salePriceWas" type="number" min="0" step="1" placeholder="למשל 199"></label>
+            <label>מספר לתשלום בביט / פייבוקס<input class="input-field" id="salePhone" type="tel" dir="ltr" placeholder="050-0000000"></label>
+            <label>קישור לתשלום (לא חובה)<input class="input-field" id="salePayLink" type="url" dir="ltr" placeholder="https://..."></label>
+            <label>ימי ניסיון חינם לקוסם חדש
+              <select class="input-field" id="saleTrialDays">
+                <option value="0">בלי ניסיון (אישור ידני כמו היום)</option>
+                <option value="3">3 ימים</option>
+                <option value="7">7 ימים</option>
+              </select>
+            </label>
+            <label class="sale-wide">הערה לקוסם (לא חובה)<input class="input-field" id="saleNote" maxlength="300" placeholder='למשל: בהערה בביט כתוב את השם שנרשמת איתו'></label>
+          </div>
+          <div class="hint" style="line-height:1.7;">💡 <b>קישור לתשלום:</b> בפייבוקס אפשר ליצור "קבוצה" ולשתף קישור. אם יש לעסק של אבא שלך עמוד סליקה (למשל משירות חשבוניות), אפשר להדביק גם אותו - הקוסם יקבל כפתור "💳 לתשלום".</div>
+          <button type="button" class="btn btn-whatsapp big-btn" id="saleSaveBtn">שמור הגדרות מכירה</button>
+          <div class="hint" id="saleStatus"></div>
+        </div>
+
+        <div class="card panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <h2 style="margin:0;">⏰ הניסיון נגמר ולא שילמו (<span id="endedCount">0</span>)</h2>
+          </div>
+          <div class="hint" style="line-height:1.7;">תזכורת אחת בוואטסאפ ממירה הרבה. ההודעה כוללת את המחיר ומספר התשלום.</div>
+          <textarea id="remindTemplate" class="input-field" rows="4" style="width:100%; box-sizing:border-box;"></textarea>
+          <div style="display:flex; gap:8px; margin:8px 0 12px;">
+            <button type="button" class="btn btn-ghost" id="remindSaveBtn">שמור נוסח</button>
+            <button type="button" class="btn btn-ghost" id="remindResetBtn">נוסח ברירת מחדל</button>
+          </div>
+          <div id="endedList" class="sale-list"></div>
+        </div>
+
+        <div class="card panel">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <h2 style="margin:0;">🧾 מכירות (<span id="salesCount">0</span>)</h2>
+            <button type="button" class="btn btn-ghost" id="salesExportBtn">⬇️ ייצוא לאקסל (לרואה החשבון)</button>
+          </div>
+          <div class="hint" style="line-height:1.7;">על כל תשלום צריך להוציא קבלה מהעסק. אחרי שהוצאת - רשום את מספר הקבלה אצל הקוסם (לחיצה על השם ← תשלום), וכאן תראה למי עוד חסרה.</div>
+          <div id="salesList" class="sale-list"></div>
+        </div>
+                </div>
+        </details>
+        <details class="card panel fold">
+          <summary class="fold-sum">🔔 התראות לטלפון שלך</summary>
+          <div class="fold-body">
+          <div class="hint" style="line-height:1.7;">כשקוסם שולח בקשת גישה או הודעה - מגיעה לך התראה לטלפון מיד, גם כשהאתר סגור. ההתראה כוללת רק "בקשה חדשה" / "הודעה חדשה", בלי שמות ובלי פרטים.</div>
+          <ol class="setup-steps">
+            <li>מתקינים בטלפון את האפליקציה החינמית <b>ntfy</b> (מחנות האפליקציות).</li>
+            <li>פותחים אותה ← <b>+</b> (הירשם לנושא) ← מדביקים את השם הזה:</li>
+          </ol>
+          <div class="link-row"><span class="mono" id="ntfyTopic">—</span><button type="button" class="btn btn-ghost" id="ntfyCopyBtn">העתק</button></div>
+          <ol class="setup-steps" start="3">
+            <li>לוחצים כאן כדי לבדוק שזה עובד:</li>
+          </ol>
+          <button type="button" class="btn btn-whatsapp big-btn" id="ntfyTestBtn">🔔 שלח התראת בדיקה לטלפון שלי</button>
+          <div class="hint" id="ntfyStatus"></div>
+          <div class="hint">⚠️ ההתראות נשלחות מגרסה 5.8 ומעלה של האפליקציה. קוסם בגרסה ישנה יותר לא שולח התראה - אבל הבקשה שלו עדיין מגיעה לכאן.</div>
+          </div>
+        </details>
+      </section>
+
+
+
+      <!-- ===================== לשונית: הזמנה ===================== -->
+      <section class="admin-panel" data-tab="invite">
+        <div class="card panel">
+          <h2>⭐ קודי VIP - גישה חינם לקוסמים שאתה מזמין</h2>
+          <div class="hint" style="line-height:1.7;">יוצרים קוד לקוסם ושולחים לו. בהרשמה הוא לוחץ "⭐ יש לך קוד הזמנה?", מקליד את הקוד ונכנס מיד - בחינם לתמיד, בלי ניסיון ובלי מסך תשלום. כל קוד אישי: אם תמחק אותו, אף אחד חדש לא יוכל להיכנס איתו (מי שכבר נכנס נשאר).</div>
+          <div class="row" style="margin-top:10px; align-items:flex-end;">
+            <div>
+              <label class="field-label" for="vipLabel">למי הקוד (שם הקוסם)</label>
+              <input class="input-field" id="vipLabel" maxlength="80" placeholder="למשל: דני הקוסם">
+            </div>
+            <div>
+              <label class="field-label" for="vipPhone">הטלפון שלו (לא חובה - לשליחה בוואטסאפ)</label>
+              <input class="input-field" id="vipPhone" type="tel" dir="ltr" placeholder="050-0000000">
+            </div>
+            <div style="max-width:150px;">
+              <label class="field-label" for="vipLang">שפת ההודעה</label>
+              <select class="input-field" id="vipLang">
+                <option value="he">🇮🇱 עברית</option>
+                <option value="en">🇬🇧 English</option>
+              </select>
+            </div>
+          </div>
+          <details class="advanced-box" style="margin-top:10px;">
+            <summary>✏️ נוסח ההודעה ל-VIP (אפשר לערוך)</summary>
+            <div class="hint" style="margin:6px 0;">{שם} = השם הפרטי שלו · {קוד} = הקוד · {קישור} = עמוד ההתקנה (כבר עם הקוד בפנים). באנגלית: {name} · {code} · {link}. הנוסח שמוצג כאן הוא לפי "שפת ההודעה" למעלה.</div>
+            <textarea class="input-field" id="vipTemplate" style="min-height:220px; width:100%; box-sizing:border-box;"></textarea>
+            <div class="actions-cell" style="margin-top:8px;">
+              <button type="button" class="btn btn-ghost" id="vipTplSave">שמור נוסח</button>
+              <button type="button" class="btn btn-ghost" id="vipTplReset">נוסח מקורי</button>
+            </div>
+          </details>
+          <div class="actions-cell" style="margin-top:10px;">
+            <button type="button" class="btn btn-whatsapp" id="vipCreateBtn">⭐ צור קוד ושלח בוואטסאפ</button>
+          </div>
+          <div class="hint" id="vipStatus"></div>
+          <div id="vipList" class="sale-list" style="margin-top:10px;"></div>
+          <div class="hint">⚠️ שדה הקוד בהרשמה קיים מגרסה 6.3 ומעלה. עד שתפרסם אותה, קוסם שמתקין יקבל את הגרסה הרגילה - פשוט אשר אותו ידנית (זה בחינם ממילא).</div>
+        </div>
+        <div class="panels">
+          <div class="card panel">
+            <h2>✉️ הזמנת קוסם חדש</h2>
+            <div class="link-row">
+              <span class="link-label">📲 קישור התקנה (הכי קל)</span>
+              <span class="mono link-text" id="getLink"></span>
+              <button type="button" class="btn btn-ghost" data-copy="getLink">העתק</button>
+            </div>
+            <div class="link-row">
+              <span class="link-label">🤖 אנדרואיד</span>
+              <span class="mono link-text" id="androidLink"></span>
+              <button type="button" class="btn btn-ghost" data-copy="androidLink">העתק</button>
+            </div>
+            <div class="link-row">
+              <span class="link-label">🍎 אייפון</span>
+              <span class="mono link-text" id="iosLink"></span>
+              <button type="button" class="btn btn-ghost" data-copy="iosLink">העתק</button>
+            </div>
+            <div>
+              <label class="field-label" for="inviteTemplate">הודעת ההזמנה</label>
+              <textarea class="input-field" id="inviteTemplate"></textarea>
+            </div>
+            <div class="row">
+              <div>
+                <label class="field-label" for="invitePhone">מספר טלפון (לא חובה)</label>
+                <input class="input-field" id="invitePhone" type="tel" dir="ltr" placeholder="050-0000000">
+              </div>
+            </div>
+            <div class="actions-cell">
+              <button type="button" class="btn btn-whatsapp" id="inviteSendBtn">שלח בוואטסאפ</button>
+              <button type="button" class="btn btn-ghost" id="inviteCopyBtn">העתק הודעה</button>
+              <button type="button" class="btn btn-ghost" id="inviteSaveBtn">שמור</button>
+              <button type="button" class="btn btn-ghost" id="inviteResetBtn">ברירת מחדל</button>
+            </div>
+            <div class="actions-cell">
+              <button type="button" class="btn btn-wa-outline" id="inviteEnSendBtn">🇬🇧 שלח הזמנה באנגלית</button>
+              <button type="button" class="btn btn-ghost" id="inviteEnCopyBtn">🇬🇧 העתק באנגלית</button>
+            </div>
+            <div class="hint">בלי מספר טלפון: וואטסאפ נפתח ואתה בוחר למי לשלוח.</div>
+          </div>
+
+          <div class="card panel">
+            <h2>✅ הודעת אישור - מדריך מלא לאפליקציה</h2>
+            <div class="hint" id="guideVersionHint">טוען...</div>
+            <textarea class="input-field" id="waTemplate" readonly style="min-height: 260px;"></textarea>
+            <div class="actions-cell">
+              <button type="button" class="btn btn-ghost" id="copyGuideBtn">העתק</button>
+            </div>
+            <div class="hint">ההודעה נשלחת אוטומטית כשמאשרים קוסם, ומתעדכנת לבד עם כל גרסה חדשה. כדי לשלוח את המדריך המעודכן לקוסם קיים: בלשונית לקוחות ← "שלח וואטסאפ שוב".</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- וואטסאפ לכולם: תור שליחה - כל לחיצה פותחת וואטסאפ לקוסם הבא -->
+  <div class="msg-overlay" id="waBulkOverlay" style="display:none;">
+    <div class="msg-card glass wa-bulk-card">
+      <div class="msg-title">🟢 וואטסאפ לכולם</div>
+      <label class="field-label">למי לשלוח</label>
+      <div class="filter-tabs" id="waBulkAudience">
+        <button type="button" class="tab-pill active" data-aud="approved">כל המאושרים</button>
+        <button type="button" class="tab-pill" data-aud="outdated">⬆️ לא עודכנו</button>
+        <button type="button" class="tab-pill" data-aud="inactive">💤 לא פעילים</button>
+        <button type="button" class="tab-pill" data-aud="pending">ממתינים</button>
+      </div>
+      <label class="field-label" for="waBulkText" style="margin-top:10px;">ההודעה ({שם} יוחלף בשם של כל קוסם)</label>
+      <textarea id="waBulkText" rows="5" maxlength="3000" dir="rtl"></textarea>
+      <div class="actions-cell" style="margin:6px 0 10px;">
+        <button type="button" class="btn btn-ghost" id="waBulkUseGuide">📖 המדריך המלא</button>
+        <button type="button" class="btn btn-ghost" id="waBulkUseUpdate">⬆️ הודעת עדכון</button>
+      </div>
+      <div class="wa-bulk-list" id="waBulkList"></div>
+      <button type="button" class="btn btn-whatsapp wa-bulk-next" id="waBulkNext">פתח וואטסאפ</button>
+      <div class="muted" style="margin-top:8px; line-height:1.5;">כל לחיצה פותחת וואטסאפ עם ההודעה מוכנה לקוסם הבא - שולחים שם וחוזרים לכאן ללחוץ שוב.</div>
+      <div class="wa-bulk-extra">
+        <button type="button" class="btn btn-ghost" id="waBulkCopyNums">📋 העתק מספרים</button>
+        <button type="button" class="btn btn-ghost" id="waBulkVcf">📇 קובץ אנשי קשר</button>
+        <button type="button" class="btn btn-ghost" id="waBulkClose">סגור</button>
+      </div>
+      <div class="muted" style="margin-top:6px; line-height:1.5;">💡 רוצה לשלוח לכולם בלחיצה אחת? הורד את קובץ אנשי הקשר לטלפון, ובוואטסאפ צור <b>רשימת תפוצה</b> (⋮ ← רשימת תפוצה חדשה) עם כולם. רק מי ששמר את המספר שלך יקבל.</div>
+    </div>
+  </div>
+
+  <!-- פרטי לקוח -->
+  <div class="drawer-overlay" id="drawerOverlay" style="display:none;">
+    <div class="drawer" id="drawer"></div>
+  </div>
+
+  <!-- חלון כתיבת הודעה / תשובה לקוסם -->
+  <div class="msg-overlay" id="msgOverlay" style="display:none;">
+    <div class="msg-card glass">
+      <div class="msg-title" id="msgTitle">הודעה ל...</div>
+      <div class="msg-quote" id="msgQuote" style="display:none;"></div>
+      <textarea id="msgText" rows="5" maxlength="2000" dir="rtl" placeholder="כתוב כאן את התשובה..."></textarea>
+      <div class="muted" style="margin:6px 0 12px; line-height:1.5;">
+        📱 <b>באפליקציה</b> – תופיע לו בפעם הבאה שהוא נכנס להגדרות (אף פעם לא באמצע קסם).<br>
+        🟢 <b>בוואטסאפ</b> – נפתח וואטסאפ עם ההודעה מוכנה.
+      </div>
+      <div class="msg-actions">
+        <button type="button" class="btn btn-whatsapp" id="msgSendApp">📱 שלח באפליקציה</button>
+        <button type="button" class="btn btn-wa-outline" id="msgSendWa">🟢 שלח בוואטסאפ</button>
+        <button type="button" class="btn btn-ghost" id="msgCancel">ביטול</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script>
+    const Cloud = window.MagicCloud;
+    const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
+    const TEMPLATE_KEY = 'magic_admin_wa_template_v2';
+    const DEFAULT_TEMPLATE =
+      'היי {שם}! 🎉\n' +
+      'הבקשה שלך אושרה והאפליקציה פתוחה ומוכנה לפעולה!\n\n' +
+      '🪄 *איך מתחילים:*\n' +
+      '1. בוחרים Samsung או iPhone ואת הדגם.\n' +
+      '2. בהגדרות יש 5 לשוניות: טריק, הצצה, מראה, אבטחה ועוד.\n' +
+      '3. לוחצים "שמור וסגור", בוחרים סוג נעילה ונותנים את הטלפון לצופה.\n' +
+      '4. *חזרה להגדרות בסתר:* לחיצה ארוכה של 3 שניות על השעון.\n\n' +
+      '📖 בהגדרות יש כפתור *?* עם מדריך מלא לכל הטריקים.\n' +
+      '💬 אשמח לשמוע מה דעתך דרך "שלח משוב" (לשונית עוד).\n\n' +
+      'בהצלחה! ✨';
+    const INVITE_KEY = 'magic_admin_invite_template_v1';
+    const ANDROID_LINK = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
+    const IOS_LINK = 'https://tzur2010.github.io/app-lockscreen/';
+    // עמוד התקנה חכם: מזהה אנדרואיד/אייפון ומראה רק את מה שצריך, צעד אחרי צעד
+    const GET_LINK = 'https://tzur2010.github.io/app-lockscreen/get.html';
+    const DEFAULT_INVITE =
+      'היי! 🪄 מזמין אותך לנסות את Lockscreen - אפליקציית מסך נעילה לקוסמים.\n\n' +
+      '📲 התקנה (אנדרואיד ואייפון) - פותחים את הקישור ועוקבים אחרי ההוראות:\n' + GET_LINK + '\n\n' +
+      'אחרי ההתקנה ממלאים שם וטלפון, ואני מאשר אותך 🙂';
+
+    const VIP_TPL_KEY = 'admin_vip_template_v2'; // v2: נוסח מעודכן לגרסה 7.8
+    const DEFAULT_VIP_TPL =
+      'היי {שם}, מה שלומך? 🙂\n' +
+      'פיתחתי אפליקציה לקוסמים בשם *Lockscreen* - מסך נעילה מזויף שנראה בדיוק כמו של הטלפון שלך (סמסונג, אייפון, פיקסל ושיאומי).\n\n' +
+      '🔓 הצופה מקליד קוד סודי משלו - הטלפון נפתח בדיוק בקוד שהוא בחר, ואתה יודע אותו בסתר (נגיעה במסך, רטט בכיס, שעון חכם או טלפון שני).\n' +
+      '🎂 ויש טריק *תאריך לידה*: הצופה מקליד תאריך לידה של מישהו שהוא אוהב - ואתה יודע מזל, גיל ובאיזה יום בשבוע נולד.\n\n' +
+      'אשמח מאוד שתנסה - *בחינם, לתמיד*, בלי שום התחייבות. דעה של קוסם ברמה שלך שווה לי הרבה 🙏\n\n' +
+      '📲 התקנה בלחיצה (אנדרואיד ואייפון):\n{קישור}\n\n' +
+      '⭐ קוד ההזמנה האישי שלך: *{קוד}*\n' +
+      '(בהרשמה לוחצים "יש לך קוד הזמנה?" - ונכנסים מיד)\n\n' +
+      'כל שאלה - אני פה.';
+
+    // אותן הודעות באנגלית (לקוסמים מחו"ל). הקישור נפתח באנגלית (?lang=en)
+    const VIP_TPL_KEY_EN = 'admin_vip_template_en_v2';
+    const DEFAULT_VIP_TPL_EN =
+      'Hi {name}! 🙂\n' +
+      'I\'ve built an app for magicians called *Lockscreen* - a fake lock screen that looks exactly like your own phone\'s (Samsung, iPhone, Pixel and Xiaomi).\n\n' +
+      '🔓 The spectator types their own secret passcode - the phone unlocks on exactly the code they chose, and you secretly know it (touch the screen, a buzz in your pocket, a smartwatch or a second phone).\n' +
+      '🎂 Plus a *Birthday* trick: the spectator types the birthday of someone they love - and you know the star sign, the age and the weekday they were born.\n\n' +
+      'I\'d love for you to try it - *free, forever*, no strings attached. The opinion of a magician at your level means a lot to me 🙏\n\n' +
+      '📲 One-tap install (Android & iPhone):\n{link}\n\n' +
+      '⭐ Your personal invite code: *{code}*\n' +
+      '(At sign-up tap "Have an invite code?" - and you\'re in right away)\n\n' +
+      'Any questions - I\'m here.';
+    const INVITE_EN =
+      'Hi! 🪄 I\'d like to invite you to try Lockscreen - a lock screen app for magicians.\n\n' +
+      '📲 Install (Android & iPhone) - open the link and follow the steps:\n' + GET_LINK + '?lang=en\n\n' +
+      'After installing, enter your name and phone number and you\'re in 🙂\n' +
+      '(Tip: in the app, More tab → Language → English)';
+
+    let allUsers = [];
+    let allFeedback = [];
+    let currentFilter = 'all';
+    let currentSort = 'smart';
+    let allNotes = {};
+    const INACTIVE_DAYS = 14;
+
+    function isInactive(u) {
+      if (u.status !== 'approved') return false;
+      if (!u.lastSeen) return true;
+      return Date.now() - new Date(u.lastSeen).getTime() > INACTIVE_DAYS * 24 * 3600 * 1000;
+    }
+
+    function isOutdated(u) {
+      return u.status === 'approved' && u.appVersion && publishedVersion && compareVersions(u.appVersion, publishedVersion) < 0;
+    }
+    let searchQuery = '';
+    let pollTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function toast(msg, isError = false) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.className = 'toast' + (isError ? ' error' : '');
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => (el.style.display = 'none'), 3200);
+    }
+
+    function setLive(ok) {
+      $('liveBadge').classList.toggle('offline', !ok);
+      $('liveText').textContent = ok ? 'מחובר' : 'אין חיבור';
+    }
+
+    // ---------------- וואטסאפ ----------------
+    // המדריך המלא נטען מהקובץ wa-guide.json באתר, שמתעדכן עם כל גרסה
+    let waGuide = null; // { version, text }
+
+    async function loadWaGuide() {
+      try {
+        const res = await fetch(`wa-guide.json?t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data && data.text) waGuide = data;
+      } catch (e) {}
+      const ver = (waGuide && waGuide.version) || publishedVersion || '';
+      $('waTemplate').value = getTemplate().split('{שם}').join('(שם הקוסם)');
+      $('guideVersionHint').textContent = waGuide ? `המדריך מעודכן לגרסה ${ver} ✓` : 'לא הצלחתי לטעון את המדריך - נשלחת הודעה קצרה';
+    }
+
+    function getTemplate() {
+      const text = waGuide ? waGuide.text : DEFAULT_TEMPLATE;
+      const ver = (waGuide && waGuide.version) || publishedVersion || '';
+      return text.split('{גרסה}').join(ver);
+    }
+
+    function formatPhoneForWhatsapp(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0')) digits = '972' + digits.slice(1);
+      else if (!digits.startsWith('972') && digits.length === 9) digits = '972' + digits;
+      return digits;
+    }
+
+    function buildWhatsappUrl(user) {
+      const msg = getTemplate().split('{שם}').join(user.name || '');
+      return `https://wa.me/${formatPhoneForWhatsapp(user.phone)}?text=${encodeURIComponent(msg)}`;
+    }
+
+    // ---------------- תצוגה ----------------
+    function formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (isNaN(d)) return '—';
+      return d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const diff = Date.now() - new Date(iso).getTime();
+      if (isNaN(diff)) return '';
+      const min = Math.floor(diff / 60000);
+      if (min < 2) return 'עכשיו';
+      if (min < 60) return `לפני ${min} דק'`;
+      const hours = Math.floor(min / 60);
+      if (hours < 24) return hours === 1 ? 'לפני שעה' : `לפני ${hours} שעות`;
+      const days = Math.floor(hours / 24);
+      return days === 1 ? 'אתמול' : `לפני ${days} ימים`;
+    }
+
+    // סוג הטלפון שהקוסם בחר באפליקציה (גרסאות ישנות שולחות 'samsung' לכל אנדרואיד)
+    function phoneLabel(os) {
+      return { ios: '🍎 iPhone', pixel: '🔵 Pixel', xiaomi: '🟠 Xiaomi' }[os] || '🤖 Samsung';
+    }
+
+    function usageHtml(u) {
+      if (!u.lastSeen) return '<span class="muted">עוד לא השתמש</span>';
+      const opens = Number(u.openCount) || 0;
+      // הגרסה של כל קוסם - גם של מי שעוד על גרסה ישנה (ירוק = עדכני, צהוב = צריך לעדכן)
+      const ver = u.appVersion
+        ? ` <span class="ver-badge ${isOutdated(u) ? 'ver-old-b' : 'ver-ok'}" title="${isOutdated(u) ? 'גרסה ישנה - עוד לא עדכן' : 'גרסה עדכנית'}">v${escapeHtml(u.appVersion)}${isOutdated(u) ? ' ⬆️' : ' ✓'}</span>`
+        : '';
+      const st = parseStats(u);
+      let tricks = '';
+      if (st) {
+        const shows = sumShows(st.e);
+        const codes = Number(st.e.code_typed) || 0;
+        tricks = `<div class="user-tricks">🎩 ${shows} הופעות · ${codes} קודים${st.on && st.on.includes('english') ? ' · 🇬🇧' : ''}</div>`;
+      }
+      return `<div style="font-weight:600; font-size:13.5px;">${timeAgo(u.lastSeen)}</div>` +
+        `<div class="muted">${opens} פתיחות ${ver}</div>` + tricks;
+    }
+
+    // ---------------- נתונים (סטטיסטיקה ותקלות) ----------------
+    const EVENT_NAMES = {
+      code_typed: 'קוד הוקלד ע"י צופה',
+      force_unlock: 'פתיחה בכל קוד',
+      reveal: 'חשיפה בהודעה',
+      notes_reveal: 'חשיפה בפתקים',
+      watch: 'הצצה בשעון',
+      remote_peek: 'הצצה בטלפון שני',
+      face_trick: '🤳 הטלפון זיהה את הצופה',
+      settings_trick: '⚙️ צופה קבע סיסמה בהגדרות',
+      settings_trick_unlock: '⚙️ צופה פתח עם הקוד שלו',
+      peek_hold: 'הצצה בלחיצה ארוכה',
+      peek_clock: 'הצצה בשעון הזיקית',
+      secret_toggle: 'הדלקה סודית (לחיצה כפולה)',
+      routine: 'מעבר רוטינה',
+      reset_show: 'איפוס לצופה הבא',
+      call_reveal: 'חשיפה בשיחה נכנסת',
+      gallery_reveal: 'חשיפה בגלריה',
+      search_reveal: 'חשיפה בחיפוש',
+      remote_control: 'שלט רחוק מהטלפון השני'
+    };
+    const ON_NAMES = {
+      watch: '⌚ שעון חכם', afterpeek: '👀 הצצה אחרי הפתיחה', remote: '📲 טלפון שני', reveal: '💬 חשיפה בהודעה', notes: '📝 חשיפה בפתקים',
+      haptic: '📳 רטט בכיס', hold: '👆 לחיצה ארוכה', clock: '🕐 שעון זיקית', face: '🙂 זיהוי פנים', fp: '👆 טביעת אצבע', english: '🇬🇧 באנגלית', call: '📞 שיחה נכנסת', gallery: '🖼️ גלריה', search: '🔍 חיפוש', facetrick: '🤳 מזהה את הצופה', settingstrick: '⚙️ תחליף לי את הסיסמה', birthday: '🎂 תאריך לידה', liveread: '🎧 קריאה בזמן אמת', wordpredict: '🔮 הטלפון ידע מראש', cardtrick: '🃏 הקלף בטלפון', remotetrick: '🗣️ שלט רחוק סודי', gallerypredict: '📸 התמונה כבר הייתה שם'
+    };
+    const MODE_NAMES = { pin: 'קוד PIN', pattern: 'דפוס', words: 'סיסמה', swipe: 'החלקה' };
+    let allErrors = [];
+
+    function parseStats(u) {
+      if (!u || !u.stats) return null;
+      try {
+        const s = JSON.parse(u.stats);
+        return s && s.e ? s : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function sumShows(e) {
+      return Object.keys(e || {}).filter((k) => k.startsWith('show_')).reduce((a, k) => a + (Number(e[k]) || 0), 0);
+    }
+
+    function renderBars(el, entries, labels) {
+      const rows = entries.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      if (!rows.length) {
+        el.innerHTML = '<div class="muted">עוד אין נתונים.</div>';
+        return;
+      }
+      const max = rows[0][1];
+      el.innerHTML = rows
+        .map(([k, v]) => `<div class="bar-row"><span>${escapeHtml(labels[k] || k)}</span>` +
+          `<div class="bar-track"><div class="bar-fill" style="width:${Math.max(3, Math.round((v / max) * 100))}%"></div></div>` +
+          `<span class="bar-num">${v}</span></div>`)
+        .join('');
+    }
+
+    function renderStats() {
+      const totals = {};
+      const enabled = {};
+      const os = {};
+      const modes = {};
+      let shows = 0;
+      let active = 0;
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      allUsers.forEach((u) => {
+        if (u.lastSeen && new Date(u.lastSeen).getTime() > weekAgo) active += 1;
+        const st = parseStats(u);
+        if (!st) return;
+        Object.entries(st.e).forEach(([k, v]) => {
+          if (k.startsWith('show_')) return;
+          totals[k] = (totals[k] || 0) + (Number(v) || 0);
+        });
+        shows += sumShows(st.e);
+        (st.on || []).forEach((k) => (enabled[k] = (enabled[k] || 0) + 1));
+        const osName = phoneLabel(st.os);
+        os[osName] = (os[osName] || 0) + 1;
+        if (st.mode) modes[st.mode] = (modes[st.mode] || 0) + 1;
+      });
+      $('kpiShows').textContent = shows;
+      $('kpiCodes').textContent = totals.code_typed || 0;
+      $('kpiActive').textContent = active;
+      const paid = allUsers.filter((u) => u.paid);
+      $('kpiRevenue').textContent = '₪' + paid.reduce((a, u) => a + (Number(u.paidAmount) || 0), 0).toLocaleString('he-IL');
+      $('kpiTrialPaid').textContent = `${allUsers.filter((u) => u.status === 'trial').length} / ${paid.length}`;
+      renderBars($('featureBars'), Object.entries(totals).filter(([k]) => k !== 'code_typed'), EVENT_NAMES);
+      renderBars($('enabledBars'), Object.entries(enabled), ON_NAMES);
+      renderBars($('osBars'), Object.entries(os), {});
+      renderBars($('modeBars'), Object.entries(modes), MODE_NAMES);
+    }
+
+    function renderErrors() {
+      $('errorsCount').textContent = allErrors.length;
+      $('kpiErrors').textContent = allErrors.length;
+      $('badgeErrors').textContent = allErrors.length;
+      $('badgeErrors').style.display = allErrors.length ? '' : 'none';
+      $('clearErrorsBtn').style.display = allErrors.length ? '' : 'none';
+      const list = $('errorsList');
+      if (!allErrors.length) {
+        list.innerHTML = '<div class="empty-state" style="padding:20px 10px;">אין תקלות 🎉</div>';
+        return;
+      }
+      list.innerHTML = '';
+      allErrors.forEach((er) => {
+        const user = allUsers.find((u) => u.id === er.uid);
+        const meta = [formatDate(er.createdAt), er.appVersion ? 'v' + escapeHtml(er.appVersion) : '', escapeHtml(er.model || '')].filter(Boolean).join(' · ');
+        const item = document.createElement('div');
+        item.className = 'feedback-item';
+        item.innerHTML = `
+          <div class="feedback-head">
+            <span style="font-weight:800;">${user ? escapeHtml(user.name) : 'לא ידוע'}</span>
+            <span class="muted">${meta}</span>
+            <button type="button" class="btn btn-delete" style="padding:4px 10px; font-size:12px;" data-err-delete="${escapeHtml(er.id)}">מחק</button>
+          </div>
+          <div class="feedback-text" dir="ltr" style="text-align:left;">${escapeHtml(er.msg)}</div>
+          ${er.src ? `<div class="err-src">${escapeHtml(er.src)}</div>` : ''}`;
+        list.appendChild(item);
+      });
+    }
+
+    async function loadErrors() {
+      try {
+        allErrors = await Cloud.admin.listErrors();
+        renderErrors();
+      } catch (e) {}
+    }
+
+    $('errorsList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-err-delete]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-err-delete');
+      btn.disabled = true;
+      try {
+        await Cloud.admin.deleteError(id);
+        allErrors = allErrors.filter((x) => x.id !== id);
+        renderErrors();
+      } catch (err) {
+        toast('המחיקה נכשלה: ' + err.message, true);
+        btn.disabled = false;
+      }
+    });
+
+    $('clearErrorsBtn').addEventListener('click', async () => {
+      if (!confirm(`למחוק את כל ${allErrors.length} התקלות?`)) return;
+      const ids = allErrors.map((x) => x.id);
+      for (const id of ids) {
+        try {
+          await Cloud.admin.deleteError(id);
+          allErrors = allErrors.filter((x) => x.id !== id);
+        } catch (e) {}
+      }
+      renderErrors();
+      toast('נמחק');
+    });
+
+    // ---------------- שיחות: כל קוסם בקוביה אחת, הודעות לפי הסדר ----------------
+    let allMessages = [];
+    const threadDrafts = {};
+
+    function buildThreads() {
+      const map = {};
+      const get = (uid) => (map[uid] = map[uid] || { uid, items: [] });
+      allFeedback.forEach((f) => {
+        get(f.uid).items.push({ from: 'them', text: f.text, at: f.createdAt, fb: f });
+        if (f.reply) get(f.uid).items.push({ from: 'me', text: f.reply, at: f.repliedAt || f.createdAt, via: 'reply' });
+      });
+      allMessages.forEach((m) => get(m.uid).items.push({ from: 'me', text: m.text, at: m.createdAt, via: m.via || 'app' }));
+      const time = (iso) => (iso ? new Date(iso).getTime() : 0);
+      return Object.values(map)
+        .map((th) => {
+          th.items.sort((a, b) => time(a.at) - time(b.at));
+          const last = th.items[th.items.length - 1];
+          th.lastAt = last ? last.at : '';
+          th.waiting = Boolean(last && last.from === 'them');
+          th.user = allUsers.find((u) => u.id === th.uid) || null;
+          return th;
+        })
+        .sort((a, b) => (b.waiting - a.waiting) || time(b.lastAt) - time(a.lastAt));
+    }
+
+    function renderBubbles(th) {
+      return th.items
+        .map((it) => {
+          const meta = [formatDate(it.at)];
+          if (it.from === 'them' && it.fb && it.fb.appVersion) meta.push('v' + escapeHtml(it.fb.appVersion));
+          if (it.from === 'me') meta.push(it.via === 'wa' ? '🟢 וואטסאפ' : it.via === 'reply' ? '↩️ תשובה' : '📱 באפליקציה');
+          const del = it.from === 'them' && it.fb ? `<button type="button" class="bubble-del" data-fb-delete="${escapeHtml(it.fb.id)}" title="מחק">✕</button>` : '';
+          return `<div class="bubble ${it.from}"><div class="bubble-text">${escapeHtml(it.text)}</div><div class="bubble-meta">${meta.join(' · ')}${del}</div></div>`;
+        })
+        .join('');
+    }
+
+    let activeChatUid = null;
+    let chatQuery = '';
+    const CHAT_COLORS = ['#0ea5e9', '#22c55e', '#f59e0b', '#ec4899', '#8b5cf6', '#ef4444', '#14b8a6'];
+
+    function chatColor(name) {
+      let h = 0;
+      for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) | 0;
+      return CHAT_COLORS[Math.abs(h) % CHAT_COLORS.length];
+    }
+
+    function shortTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const today = new Date().toDateString() === d.toDateString();
+      return today
+        ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+        : `${d.getDate()}.${d.getMonth() + 1}`;
+    }
+
+    // שיחות + (בחיפוש) קוסמים בלי שיחה, כדי שאפשר יהיה להתחיל שיחה חדשה
+    function chatEntries() {
+      const threads = buildThreads();
+      const q = chatQuery.toLowerCase();
+      let list = threads.filter((th) => {
+        if (!q) return true;
+        const u = th.user || {};
+        return [u.name, u.phone].some((v) => String(v || '').toLowerCase().includes(q)) || th.items.some((it) => String(it.text || '').toLowerCase().includes(q));
+      });
+      if (q) {
+        const have = new Set(threads.map((th) => th.uid));
+        allUsers
+          .filter((u) => !have.has(u.id) && u.status !== 'pending' && [u.name, u.phone].some((v) => String(v || '').toLowerCase().includes(q)))
+          .forEach((u) => list.push({ uid: u.id, user: u, items: [], waiting: false, lastAt: '' }));
+      }
+      return { threads, list };
+    }
+
+    function renderFeedback() {
+      const { threads, list } = chatEntries();
+      const waiting = threads.filter((th) => th.waiting).length;
+      $('feedbackCount').textContent = threads.length;
+      $('badgeFeedback').textContent = waiting;
+      $('badgeFeedback').style.display = waiting ? '' : 'none';
+
+      // ברירת מחדל במחשב: השיחה הראשונה שמחכה (או הראשונה ברשימה)
+      const wide = window.matchMedia('(min-width: 761px)').matches;
+      if (wide && (!activeChatUid || !list.some((th) => th.uid === activeChatUid)) && list.length && !chatQuery) {
+        activeChatUid = list[0].uid;
+      }
+
+      // רשימת השמות
+      const items = $('chatItems');
+      items.innerHTML = list.length
+        ? ''
+        : `<div class="empty-state" style="padding:24px 10px;">${chatQuery ? 'לא נמצא' : 'עוד אין שיחות'}</div>`;
+      list.forEach((th) => {
+        const u = th.user;
+        const name = u ? u.name : 'משתמש שנמחק';
+        const last = th.items[th.items.length - 1];
+        const preview = last ? (last.from === 'me' ? 'אתה: ' : '') + last.text : 'התחל שיחה חדשה';
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'chat-item' + (th.uid === activeChatUid ? ' active' : '') + (th.waiting ? ' waiting' : '');
+        row.setAttribute('data-open-chat', th.uid);
+        row.innerHTML = `
+          <span class="chat-avatar" style="background:${chatColor(name)}">${escapeHtml(Array.from(String(name).trim())[0] || '?')}</span>
+          <span class="chat-item-main">
+            <span class="chat-item-top"><b>${escapeHtml(name)}</b><span class="chat-time">${shortTime(th.lastAt)}</span></span>
+            <span class="chat-item-bottom"><span class="chat-preview">${escapeHtml(preview)}</span>${th.waiting ? '<span class="chat-unread">●</span>' : ''}</span>
+          </span>`;
+        items.appendChild(row);
+      });
+
+      // השיחה הפתוחה
+      const view = $('feedbackList');
+      const th = list.find((x) => x.uid === activeChatUid) || threads.find((x) => x.uid === activeChatUid);
+      $('chatLayout').classList.toggle('show-chat', Boolean(th) && !wide);
+      if (!th) {
+        view.innerHTML = '<div class="chat-empty">בחר שיחה מהרשימה</div>';
+        return;
+      }
+      const u = th.user;
+      const uid = escapeHtml(th.uid);
+      view.innerHTML = `
+        <div class="chat-view-head">
+          <button type="button" class="chat-back" data-chat-back>›</button>
+          <span class="chat-avatar small" style="background:${chatColor(u ? u.name : '?')}">${escapeHtml(Array.from(String(u ? u.name : '?').trim())[0] || '?')}</span>
+          <span class="thread-name ${u ? 'name-link' : ''}" ${u ? `data-thread-details="${uid}"` : ''}>${u ? escapeHtml(u.name) : 'משתמש שנמחק'}</span>
+          ${th.waiting ? '<span class="status-badge status-pending">מחכה לתשובה</span>' : ''}
+        </div>
+        <div class="bubbles chat-bubbles">${th.items.length ? renderBubbles(th) : '<div class="chat-empty">עוד אין הודעות - כתוב את הראשונה 👇</div>'}</div>
+        ${u
+          ? `<div class="thread-reply">
+               <textarea class="thread-input" data-thread-input="${uid}" rows="2" maxlength="2000" placeholder="כתוב הודעה ל${escapeHtml(u.name)}...">${escapeHtml(threadDrafts[th.uid] || '')}</textarea>
+               <div class="thread-actions">
+                 <button type="button" class="btn btn-whatsapp" data-thread-send="${uid}" data-via="app">📱 שלח באפליקציה</button>
+                 ${u.phone ? `<button type="button" class="btn btn-wa-outline" data-thread-send="${uid}" data-via="wa">🟢 וואטסאפ</button>` : ''}
+               </div>
+             </div>`
+          : ''}`;
+      const bubbles = view.querySelector('.chat-bubbles');
+      bubbles.scrollTop = bubbles.scrollHeight;
+    }
+
+    $('chatItems').addEventListener('click', (e) => {
+      const row = e.target.closest('[data-open-chat]');
+      if (!row) return;
+      activeChatUid = row.getAttribute('data-open-chat');
+      renderFeedback();
+      const input = document.querySelector(`[data-thread-input="${CSS.escape(activeChatUid)}"]`);
+      if (input && window.matchMedia('(min-width: 761px)').matches) input.focus();
+    });
+    $('chatSearch').addEventListener('input', (e) => {
+      chatQuery = e.target.value.trim();
+      renderFeedback();
+    });
+    $('feedbackList').addEventListener('click', (e) => {
+      if (e.target.closest('[data-chat-back]')) {
+        activeChatUid = null;
+        $('chatLayout').classList.remove('show-chat');
+        renderFeedback();
+      }
+    });
+    // שליחת תשובה מתוך השיחה: אם יש משוב שמחכה - התשובה נשמרת עליו, אחרת כהודעה חדשה
+    async function sendThreadReply(uid, via, btn) {
+      const user = allUsers.find((u) => u.id === uid);
+      const input = document.querySelector(`[data-thread-input="${CSS.escape(uid)}"]`);
+      const text = (input ? input.value : '').trim();
+      if (!user || !text) return toast('כתוב משהו לפני השליחה', true);
+      if (via === 'wa') {
+        window.open(`https://wa.me/${formatPhoneForWhatsapp(user.phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      }
+      const th = buildThreads().find((x) => x.uid === uid);
+      const lastThem = th && th.waiting ? [...th.items].reverse().find((it) => it.from === 'them' && it.fb) : null;
+      btn.disabled = true;
+      try {
+        if (lastThem) {
+          await Cloud.admin.replyFeedback(lastThem.fb.id, uid, text, { inApp: via === 'app' });
+          lastThem.fb.reply = text;
+          lastThem.fb.repliedAt = new Date().toISOString();
+        } else if (via === 'app') {
+          await Cloud.admin.sendMessage(uid, text);
+          allMessages.push({ uid, text, via: 'app', createdAt: new Date().toISOString() });
+        } else {
+          await Cloud.admin.logMessage(uid, text, 'wa');
+          allMessages.push({ uid, text, via: 'wa', createdAt: new Date().toISOString() });
+        }
+        delete threadDrafts[uid];
+        renderFeedback();
+        toast(via === 'app' ? `נשלח ל${user.name} ✓ יופיע לו באפליקציה` : 'נשמר בשיחה ✓');
+      } catch (err) {
+        toast('השליחה נכשלה: ' + err.message, true);
+        btn.disabled = false;
+      }
+    }
+
+    $('feedbackList').addEventListener('input', (e) => {
+      const uid = e.target.getAttribute && e.target.getAttribute('data-thread-input');
+      if (uid) threadDrafts[uid] = e.target.value;
+    });
+    $('feedbackList').addEventListener('click', (e) => {
+      const sendBtn = e.target.closest('[data-thread-send]');
+      if (sendBtn) return sendThreadReply(sendBtn.getAttribute('data-thread-send'), sendBtn.getAttribute('data-via'), sendBtn);
+      const nameEl = e.target.closest('[data-thread-details]');
+      if (nameEl) {
+        const u = allUsers.find((x) => x.id === nameEl.getAttribute('data-thread-details'));
+        if (u) openDetails(u);
+      }
+    });
+
+    async function loadMessages() {
+      try {
+        allMessages = await Cloud.admin.listMessages();
+        renderFeedback();
+      } catch (e) {}
+    }
+    async function loadFeedback() {
+      try {
+        allFeedback = await Cloud.admin.listFeedback();
+        renderFeedback();
+      } catch (e) {}
+    }
+
+    let knownPendingIds = null;
+
+    // באנר "מחכים לך": כל בקשה חדשה עם אישור/דחייה בלחיצה, בלי לחפש ברשימה
+    function renderPendingBanner(pending) {
+      const box = $('pendingBanner');
+      if (!pending.length) {
+        box.style.display = 'none';
+        return;
+      }
+      const rows = pending
+        .slice()
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+        .map((u) => {
+          const id = escapeHtml(u.id);
+          const paidOld = findPaidByPhone(u);
+          return `<div class="pending-row">
+            <span class="pending-who"><b class="name-link" data-action="details" data-id="${id}">${escapeHtml(u.name) || '—'}</b>${userFlags(u)}
+              <span class="muted"> · <span class="mono" style="color:#cbd5e1;">${escapeHtml(u.phone) || ''}</span> · ${timeAgo(u.createdAt) || formatDate(u.createdAt)}</span></span>
+            <span class="actions-cell">
+              ${paidOld ? `<button type="button" class="btn btn-whatsapp" data-action="transfer" data-id="${id}">🔁 העבר רישיון</button>` : ''}
+              <button type="button" class="btn ${paidOld ? 'btn-wa-outline' : 'btn-whatsapp'}" data-action="approve" data-id="${id}">✓ אשר ושלח וואטסאפ</button>
+              <button type="button" class="btn btn-block" data-action="reject" data-id="${id}">דחה</button>
+            </span>
+          </div>`;
+        })
+        .join('');
+      box.innerHTML = `<h3>🔔 ${pending.length === 1 ? 'בקשה אחת מחכה לך' : `${pending.length} בקשות מחכות לך`}</h3>${rows}`;
+      box.style.display = '';
+    }
+
+    function renderUsers() {
+      const pending = allUsers.filter((u) => u.status === 'pending');
+      $('statTotal').textContent = allUsers.length;
+      $('statPending').textContent = pending.length || '';
+      $('statApproved').textContent = allUsers.filter((u) => u.status === 'approved').length || '';
+      $('statBlocked').textContent = allUsers.filter((u) => u.status === 'blocked').length || '';
+      $('countVip').textContent = allUsers.filter((u) => u.vipCode).length || '';
+
+      // ממתינים: מספר על הלשונית ובכותרת הדפדפן, והתראה כשמגיעה בקשה חדשה
+      $('badgePending').textContent = pending.length;
+      $('badgePending').style.display = pending.length ? '' : 'none';
+      document.title = (pending.length ? `(${pending.length}) ` : '') + 'ניהול לקוחות - Lockscreen';
+      if (knownPendingIds) {
+        const fresh = pending.filter((u) => !knownPendingIds.has(u.id));
+        if (fresh.length) toast(`🔔 בקשה חדשה מ${fresh.map((u) => u.name).join(', ')}`);
+      }
+      knownPendingIds = new Set(pending.map((u) => u.id));
+      renderPendingBanner(pending);
+
+      const q = searchQuery.toLowerCase();
+      const order = { pending: 0, trial: 1, approved: 2, blocked: 3 };
+      $('countOutdated').textContent = allUsers.filter(isOutdated).length || '';
+      $('countInactive').textContent = allUsers.filter(isInactive).length || '';
+      $('countTrial').textContent = allUsers.filter((u) => u.status === 'trial').length || '';
+      $('countPaid').textContent = allUsers.filter((u) => u.paid).length || '';
+      $('countTrialEnded').textContent = allUsers.filter(isTrialEnded).length || '';
+      // סינוני מכירה מופיעים רק כשהמכירה פעילה (או שיש כבר מישהו בניסיון / ששילם)
+      const saleVisible = saleCfg.trial_days > 0 || allUsers.some((u) => u.status === 'trial' || u.paid);
+      $('salePills').style.display = saleVisible ? 'contents' : 'none';
+      if (!saleVisible && ['trial', 'trialEnded', 'paid'].includes(currentFilter)) currentFilter = 'all';
+      const time = (iso) => (iso ? new Date(iso).getTime() : 0);
+      const sorters = {
+        smart: (a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || time(b.createdAt) - time(a.createdAt),
+        active: (a, b) => time(b.lastSeen) - time(a.lastSeen),
+        newest: (a, b) => time(b.createdAt) - time(a.createdAt),
+        name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'he')
+      };
+      const filtered = allUsers
+        .filter((u) => {
+          if (currentFilter === 'outdated') { if (!isOutdated(u)) return false; }
+          else if (currentFilter === 'inactive') { if (!isInactive(u)) return false; }
+          else if (currentFilter === 'paid') { if (!u.paid) return false; }
+          else if (currentFilter === 'vip') { if (!u.vipCode) return false; }
+          else if (currentFilter === 'trialEnded') { if (!isTrialEnded(u)) return false; }
+          else if (currentFilter !== 'all' && u.status !== currentFilter) return false;
+          if (!q) return true;
+          return [u.name, u.phone, u.deviceId, allNotes[u.id]].some((v) => String(v || '').toLowerCase().includes(q));
+        })
+        .sort(sorters[currentSort] || sorters.smart);
+      document.querySelectorAll('#filterTabs .tab-pill').forEach((p) => p.classList.toggle('active', p.dataset.filter === currentFilter));
+
+      const tbody = $('usersTableBody');
+      tbody.innerHTML = '';
+      $('emptyState').style.display = filtered.length ? 'none' : 'block';
+
+      filtered.forEach((u) => {
+        const id = escapeHtml(u.id);
+        let statusHtml, actions;
+        // בשורה: רק הפעולה הכי שכיחה. כל השאר (וואטסאפ שוב, ביטול, מחיקה) - בכפתור "⋯"
+        if (u.status === 'trial') {
+          const left = trialDaysLeft(u);
+          statusHtml = left > 0
+            ? `<span class="status-badge status-trial">🎁 ניסיון · ${trialLeftText(u)}</span>`
+            : '<span class="status-badge status-trial-ended">⏰ הניסיון הסתיים</span>';
+          actions = `
+            <button type="button" class="btn btn-whatsapp" data-action="paid" data-id="${id}">💰 שילם</button>
+            <button type="button" class="btn btn-ghost" data-action="free" data-id="${id}">🎁 חינם</button>`;
+        } else if (u.status === 'approved') {
+          statusHtml = '<span class="status-badge status-approved">מאושר ✓</span>';
+          actions = `<button type="button" class="btn btn-ghost" data-action="message" data-id="${id}">💬 הודעה</button>`;
+        } else if (u.status === 'blocked') {
+          statusHtml = '<span class="status-badge status-blocked">גישה בוטלה ✕</span>';
+          actions = `<button type="button" class="btn btn-wa-outline" data-action="restore" data-id="${id}">החזר גישה</button>`;
+        } else {
+          statusHtml = '<span class="status-badge status-pending">ממתין לאישור</span>';
+          const paidOld = findPaidByPhone(u);
+          actions = `
+            ${paidOld ? `<button type="button" class="btn btn-whatsapp" data-action="transfer" data-id="${id}">🔁 העבר רישיון</button>` : ''}
+            <button type="button" class="btn ${paidOld ? 'btn-wa-outline' : 'btn-whatsapp'}" data-action="approve" data-id="${id}">✓ אשר</button>
+            <button type="button" class="btn btn-ghost" data-action="trial30" data-id="${id}" title="האפליקציה נפתחת עכשיו וננעלת לבד אחרי חצי שעה">⏱️ חצי שעה</button>
+            <button type="button" class="btn btn-block" data-action="reject" data-id="${id}">דחה</button>`;
+        }
+        actions += `<button type="button" class="btn btn-ghost row-more" data-action="details" data-id="${id}" title="עוד פעולות ופרטים">⋯</button>`;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="name-cell" style="font-weight:700;"><span class="name-link" data-action="details" data-id="${id}">${escapeHtml(u.name) || '—'}</span>${allNotes[u.id] ? '<span class="note-dot" title="יש הערה">📝</span>' : ''}${u.tester ? '<span class="note-dot" title="בודק בטא">🧪</span>' : ''}${u.paid ? '<span class="note-dot" title="שילם">💰</span>' : ''}${userFlags(u)} ${statusHtml}${u.deviceId ? `<div class="muted">מכשיר <span class="mono">${escapeHtml(u.deviceId)}</span></div>` : ''}</td>
+          <td data-label="טלפון"><span class="mono" style="color:#e2e8f0;">${escapeHtml(u.phone) || '—'}</span></td>
+          <td data-label="בקשה" class="muted">${formatDate(u.createdAt)}</td>
+          <td data-label="שימוש">${usageHtml(u)}</td>
+          <td class="status-col">${statusHtml}</td>
+          <td><div class="actions-cell">${actions}</div></td>`;
+        tbody.appendChild(tr);
+      });
+      renderSale();
+    }
+
+    async function loadUsers() {
+      try {
+        allUsers = await Cloud.admin.listUsers();
+        setLive(true);
+        renderUsers();
+        renderStats();
+        loadFeedback();
+        loadErrors();
+        loadNotes();
+        loadMessages();
+        loadVip();
+      } catch (err) {
+        setLive(false);
+        if (err.status === 401 || err.status === 403) {
+          toast('ההתחברות פגה, יש להתחבר מחדש', true);
+          logout();
+        }
+      }
+    }
+
+    function compareVersions(a, b) {
+      const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
+      const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+      }
+      return 0;
+    }
+
+    let publishedVersion = '';
+    let readyVersion = '';
+    let saleCfg = { price: 0, pay_phone: '', pay_note: '', trial_days: 0 };
+    const DAY_MS = 24 * 3600 * 1000;
+
+    // ניסיון: כמה ימים נשארו לקוסם (שלילי = הסתיים)
+    // ניסיון אישי לזמן קצוב: updatedAt הוא שעת הסיום
+    function trialMsLeft(u) {
+      const days = saleCfg.trial_days || 3;
+      const end = u.updatedAt ? new Date(u.updatedAt).getTime() : new Date(u.createdAt).getTime() + days * DAY_MS;
+      return end - Date.now();
+    }
+    function trialDaysLeft(u) {
+      return Math.ceil(trialMsLeft(u) / DAY_MS);
+    }
+    function trialLeftText(u) {
+      const ms = trialMsLeft(u);
+      const mins = Math.ceil(ms / 60000);
+      if (mins === 1) return 'נשארה דקה';
+      if (mins < 120) return `נשארו ${mins} דקות`;
+      if (ms < DAY_MS) return `נשארו ${Math.round(mins / 60)} שעות`;
+      const d = trialDaysLeft(u);
+      return d === 1 ? 'יום אחרון' : `נשארו ${d} ימים`;
+    }
+
+    async function loadPublishedVersion() {
+      try {
+        const cfg = await Cloud.getAppConfig();
+        publishedVersion = cfg && cfg.latest_version ? String(cfg.latest_version) : '';
+        $('currentPublished').textContent = publishedVersion ? 'v' + publishedVersion : '—';
+        $('updApkUrl').value = (cfg && cfg.apk_url) || DEFAULT_APK_URL;
+        saleCfg = {
+          price: Number(cfg && cfg.price) || 0,
+          price_was: Number(cfg && cfg.price_was) || 0,
+          pay_phone: (cfg && cfg.pay_phone) || '',
+          pay_link: (cfg && cfg.pay_link) || '',
+          pay_note: (cfg && cfg.pay_note) || '',
+          trial_days: Number(cfg && cfg.trial_days) || 0
+        };
+        if (document.activeElement !== $('salePrice')) $('salePrice').value = saleCfg.price || '';
+        if (document.activeElement !== $('salePriceWas')) $('salePriceWas').value = saleCfg.price_was || '';
+        if (document.activeElement !== $('salePayLink')) $('salePayLink').value = saleCfg.pay_link;
+        if (document.activeElement !== $('salePhone')) $('salePhone').value = saleCfg.pay_phone;
+        if (document.activeElement !== $('saleNote')) $('saleNote').value = saleCfg.pay_note;
+        $('saleTrialDays').value = String(saleCfg.trial_days || 0);
+      } catch (e) {
+        $('updApkUrl').value = DEFAULT_APK_URL;
+      }
+      // הגרסה האחרונה שהועלתה (version.json באתר) = מה שמוכן לפרסום
+      try {
+        const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const data = await res.json();
+        readyVersion = String(data.latest_version || '');
+      } catch (e) {
+        readyVersion = '';
+      }
+      $('readyVersion').textContent = readyVersion ? 'v' + readyVersion : '—';
+      const btn = $('publishReadyBtn');
+      const hasNew = readyVersion && compareVersions(readyVersion, publishedVersion) > 0;
+      btn.disabled = !hasNew;
+      btn.textContent = hasNew ? `פרסם את v${readyVersion} לכולם` : 'אין גרסה חדשה לפרסום';
+      $('readyHint').textContent = hasNew
+        ? 'יש גרסה חדשה שהועלתה ועוד לא פורסמה לקוסמים.'
+        : readyVersion
+        ? 'כל הקוסמים כבר מקבלים את הגרסה האחרונה ✓'
+        : 'לא הצלחתי לבדוק איזו גרסה הועלתה.';
+      $('badgeUpdate').style.display = hasNew ? '' : 'none';
+      if (readyVersion && !$('updVersion').value) $('updVersion').value = readyVersion;
+      if (allUsers.length) renderUsers();
+      // גרסת הבטא (רק לבודקים)
+      try {
+        const b = await fetch(`beta/version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null));
+        const testers = allUsers.filter((u) => u.tester).map((u) => u.name);
+        $('betaHint').textContent = b && b.latest_version
+          ? `🧪 בבטא עכשיו: v${b.latest_version} · בודקים: ${testers.length ? testers.join(', ') : 'אין עדיין (מסמנים בחלון פרטי הלקוח)'}`
+          : '';
+      } catch (e) {}
+    }
+
+    async function publishVersion(version, apkUrl, message, btn) {
+      if (!confirm(`לפרסם את גרסה ${version} לכל הקוסמים?\nמי שיש לו גרסה ישנה יותר יראה חלון "יש עדכון חדש".`)) return;
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'מפרסם...';
+      try {
+        await Cloud.admin.publishUpdate({ latest_version: version, apk_url: apkUrl, message });
+        toast(`גרסה ${version} פורסמה ✓`);
+        await loadPublishedVersion();
+      } catch (err) {
+        toast('הפרסום נכשל: ' + err.message, true);
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    }
+
+    $('publishReadyBtn').addEventListener('click', () => {
+      if (!readyVersion) return;
+      publishVersion(readyVersion, DEFAULT_APK_URL, $('updMessage').value.trim(), $('publishReadyBtn'));
+    });
+
+    // ---------------- לשוניות ----------------
+    const ADMIN_TAB_KEY = 'magic_admin_tab_v1';
+    function showAdminTab(tab) {
+      // לשוניות ישנות שאוחדו: "מכירה" נמצאת עכשיו בתוך "הגדרות"
+      if (tab === 'sale') tab = 'update';
+      if (!document.querySelector(`.admin-tab[data-tab="${tab}"]`)) tab = 'users';
+      document.querySelectorAll('.admin-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.admin-panel').forEach((p) => p.classList.toggle('active', p.dataset.tab === tab));
+      try { localStorage.setItem(ADMIN_TAB_KEY, tab); } catch (e) {}
+      if (tab === 'update' && $('dashboardView').style.display === 'block') loadPublishedVersion();
+    }
+    document.querySelectorAll('.admin-tab').forEach((b) => b.addEventListener('click', () => showAdminTab(b.dataset.tab)));
+    showAdminTab(localStorage.getItem(ADMIN_TAB_KEY) || 'users');
+
+    // ---------------- הזמנה ----------------
+    $('androidLink').textContent = ANDROID_LINK;
+    $('getLink').textContent = GET_LINK;
+    $('iosLink').textContent = IOS_LINK;
+    const getInvite = () => localStorage.getItem(INVITE_KEY) || DEFAULT_INVITE;
+    $('inviteTemplate').value = getInvite();
+
+    async function copyText(text, okMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(okMsg);
+      } catch (e) {
+        toast('לא הצלחתי להעתיק - סמן והעתק ידנית', true);
+      }
+    }
+    document.querySelectorAll('[data-copy]').forEach((b) =>
+      b.addEventListener('click', () => copyText($(b.dataset.copy).textContent, 'הקישור הועתק ✓'))
+    );
+    $('inviteCopyBtn').addEventListener('click', () => copyText($('inviteTemplate').value, 'ההודעה הועתקה ✓'));
+    $('inviteSaveBtn').addEventListener('click', () => {
+      localStorage.setItem(INVITE_KEY, $('inviteTemplate').value);
+      toast('נשמר ✓');
+    });
+    $('inviteResetBtn').addEventListener('click', () => {
+      localStorage.removeItem(INVITE_KEY);
+      $('inviteTemplate').value = DEFAULT_INVITE;
+      toast('הוחזר לברירת מחדל');
+    });
+    $('inviteEnCopyBtn').addEventListener('click', () => copyText(INVITE_EN, 'ההזמנה באנגלית הועתקה ✓'));
+    $('inviteEnSendBtn').addEventListener('click', () => {
+      const text = encodeURIComponent(INVITE_EN);
+      const phone = formatPhoneForWhatsapp($('invitePhone').value);
+      window.open(phone.length >= 11 ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`, '_blank', 'noopener');
+    });
+    $('inviteSendBtn').addEventListener('click', () => {
+      const text = encodeURIComponent($('inviteTemplate').value);
+      const phone = formatPhoneForWhatsapp($('invitePhone').value);
+      window.open(phone.length >= 11 ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`, '_blank', 'noopener');
+    });
+
+    // ---------------- פעולות על לקוחות ----------------
+    async function setStatus(id, status, successMsg) {
+      try {
+        await Cloud.admin.setStatus(id, status);
+        const u = allUsers.find((x) => x.id === id);
+        if (u) u.status = status;
+        renderUsers();
+        toast(successMsg);
+        return true;
+      } catch (err) {
+        toast('הפעולה נכשלה: ' + err.message, true);
+        return false;
+      }
+    }
+
+    const onUserAction = async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-id');
+      const user = allUsers.find((u) => u.id === id);
+      if (!user) return;
+      const action = btn.getAttribute('data-action');
+
+      if (action === 'approve') {
+        // פותחים את וואטסאפ מיד (בתוך הלחיצה, כדי שהדפדפן לא יחסום את החלון)
+        window.open(buildWhatsappUrl(user), '_blank', 'noopener');
+        btn.disabled = true;
+        const ok = await setStatus(id, 'approved', `${user.name} אושר ✓`);
+        if (!ok) toast('האישור נכשל - אל תשלח את ההודעה עדיין', true);
+      } else if (action === 'whatsapp') {
+        window.open(buildWhatsappUrl(user), '_blank', 'noopener');
+      } else if (action === 'message') {
+        openMessageBox(user, null);
+      } else if (action === 'details') {
+        openDetails(user);
+      } else if (action === 'paid') {
+        markPaid(user, btn);
+      } else if (action === 'free') {
+        giveFree(user, btn);
+      } else if (action === 'trial30') {
+        giveTrial(user, 30, btn);
+      } else if (action === 'remind') {
+        sendPayReminder(user);
+      } else if (action === 'transfer') {
+        transferLicense(user, btn);
+      } else if (action === 'revoke') {
+        if (!confirm(`לבטל את הגישה של ${user.name}?\nהאפליקציה תינעל אצלו בטלפון.`)) return;
+        btn.disabled = true;
+        await setStatus(id, 'blocked', `הגישה של ${user.name} בוטלה`);
+      } else if (action === 'reject') {
+        btn.disabled = true;
+        await setStatus(id, 'blocked', `הבקשה של ${user.name} נדחתה`);
+      } else if (action === 'restore') {
+        btn.disabled = true;
+        await setStatus(id, 'approved', `הגישה של ${user.name} הוחזרה`);
+      } else if (action === 'delete') {
+        if (!confirm(`למחוק את ${user.name} לגמרי?\nהאפליקציה תינעל אצלו והוא יוכל לשלוח בקשה חדשה.`)) return;
+        btn.disabled = true;
+        try {
+          await Cloud.admin.deleteUser(id);
+          allUsers = allUsers.filter((u) => u.id !== id);
+          renderUsers();
+          toast('נמחק');
+        } catch (err) {
+          toast('המחיקה נכשלה: ' + err.message, true);
+          btn.disabled = false;
+        }
+      }
+    };
+    $('usersTableBody').addEventListener('click', onUserAction);
+    $('pendingBanner').addEventListener('click', onUserAction);
+
+
+    // ---------------- הערות פרטיות ----------------
+    async function loadNotes() {
+      try {
+        allNotes = await Cloud.admin.listNotes();
+        renderUsers();
+      } catch (e) {}
+    }
+
+    // ---------------- פרטי לקוח ----------------
+    let detailsUserId = null;
+
+    function openDetails(user) {
+      detailsUserId = user.id;
+      const st = parseStats(user);
+      const thread = buildThreads().find((x) => x.uid === user.id);
+      const errs = allErrors.filter((x) => x.uid === user.id);
+      const statusText = { approved: 'מאושר ✓', blocked: 'גישה בוטלה', pending: 'ממתין לאישור', trial: '🎁 בניסיון' }[user.status] || user.status;
+      const phoneDigits = formatPhoneForWhatsapp(user.phone);
+      const used = st
+        ? Object.entries(st.e)
+            .filter(([k, v]) => !k.startsWith('show_') && k !== 'code_typed' && Number(v) > 0)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, v]) => `<span class="chip">${escapeHtml(EVENT_NAMES[k] || k)} · ${Number(v)}</span>`)
+            .join('')
+        : '';
+      const enabled = st && st.on ? st.on.map((k) => `<span class="chip">${escapeHtml(ON_NAMES[k] || k)}</span>`).join('') : '';
+      const ver = user.appVersion
+        ? `v${escapeHtml(user.appVersion)}${isOutdated(user) ? ` <span class="ver-old">(ישנה - הגרסה האחרונה v${escapeHtml(publishedVersion)})</span>` : ' ✓'}`
+        : '—';
+
+      $('drawer').innerHTML = `
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-name">${escapeHtml(user.name) || '—'}</div>
+            <div class="muted">${statusText}</div>
+          </div>
+          <button type="button" class="btn btn-ghost" id="drawerClose">✕</button>
+        </div>
+        <div class="drawer-actions">
+          ${user.phone ? `<a class="btn btn-ghost" href="tel:${escapeHtml(phoneDigits ? '+' + phoneDigits : user.phone)}">📞 התקשר</a>` : ''}
+          ${user.phone ? `<a class="btn btn-wa-outline" href="https://wa.me/${escapeHtml(phoneDigits)}" target="_blank" rel="noopener">🟢 וואטסאפ</a>` : ''}
+          ${user.status !== 'pending' ? `<button type="button" class="btn btn-ghost" id="drawerMsg">💬 הודעה באפליקציה</button>` : ''}
+        </div>
+        <div class="drawer-sec">
+          <h3>💰 תשלום</h3>
+          ${user.paid
+            ? `<div class="kv"><span>שילם</span><span>₪${Number(user.paidAmount) || 0} ✓</span><span>מתי</span><span>${formatDate(user.paidAt)}</span>${user.transferredFrom ? '<span>הערה</span><span>🔁 הועבר מטלפון קודם</span>' : ''}</div>
+               <div style="display:flex; gap:8px; margin-top:10px;">
+                 <input class="input-field" id="drawerReceipt" maxlength="40" placeholder="מספר קבלה" value="${escapeHtml(user.receiptNo || '')}" style="flex:1; min-width:0;">
+                 <button type="button" class="btn btn-ghost" id="drawerReceiptSave">🧾 שמור</button>
+               </div>
+               <button type="button" class="btn btn-delete" id="drawerRefund" style="width:100%; justify-content:center; margin-top:8px;">↩️ החזר כספי (נועל את האפליקציה)</button>`
+            : user.refundedAt ? `<div class="muted">↩️ קיבל החזר כספי ב-${formatDate(user.refundedAt)}</div>`
+            : user.transferredTo ? `<div class="muted">🔁 הרישיון הועבר לטלפון חדש</div>`
+            : `<div class="muted" style="margin-bottom:8px;">${user.status === 'trial' ? (trialDaysLeft(user) > 0 ? `🎁 בניסיון - ${trialLeftText(user)}` : '⏰ הניסיון הסתיים - מחכה לתשלום') : 'עוד לא סומן כמשלם'}</div>
+               <button type="button" class="btn btn-whatsapp" id="drawerPaid" style="width:100%; justify-content:center;">💰 סמן ששילם</button>
+               ${user.status !== 'approved' ? '<button type="button" class="btn btn-ghost" id="drawerFree" style="width:100%; justify-content:center; margin-top:8px;">🎁 תן גישה חינם לתמיד</button>' : '<div class="muted" style="margin-top:8px;">🎁 יש לו גישה חינם (מאושר בלי תשלום)</div>'}`}
+        </div>
+        ${user.status === 'approved' ? `<div class="drawer-sec"><h3>🧪 ערוץ בטא</h3><button type="button" class="btn ${user.tester ? 'btn-whatsapp' : 'btn-ghost'}" id="drawerTester" style="width:100%; justify-content:center;">${user.tester ? '✓ בודק בטא - מקבל כל גרסה חדשה לפני כולם' : 'סמן כבודק בטא'}</button><div class="muted" style="margin-top:6px; line-height:1.5;">בודק בטא מקבל כל גרסה חדשה מיד כשהיא מוכנה, לפני שאתה מפרסם לכולם. מתאים לך ולקוסם או שניים שאתה סומך עליהם.</div></div>` : ''}
+        ${user.paid ? '' : `<div class="drawer-sec"><h3>⏱️ ניסיון לזמן קצוב</h3><div class="drawer-actions" style="flex-wrap:wrap;">${TRIAL_TIMES.map(([m, l]) => `<button type="button" class="btn btn-ghost" data-trial="${m}">${l}</button>`).join('')}</div><div class="muted" style="margin-top:6px; line-height:1.5;">הזמן מתחיל ברגע הלחיצה. בסוף האפליקציה ננעלת אצלו לבד ומציגה מסך תשלום. עובד מגרסה 13.7.</div></div>`}
+        <div class="drawer-sec">
+          <h3>פרטים</h3>
+          <div class="kv">
+            <span>טלפון</span><span class="mono">${escapeHtml(user.phone) || '—'}</span>
+            <span>ביקש גישה</span><span>${formatDate(user.createdAt)}</span>
+            <span>פעיל לאחרונה</span><span>${user.lastSeen ? timeAgo(user.lastSeen) : 'עוד לא השתמש'}</span>
+            <span>פתיחות</span><span>${Number(user.openCount) || 0}</span>
+            <span>גרסה</span><span>${ver}</span>
+            <span>מכשיר</span><span>${st ? phoneLabel(st.os) + ' · ' + escapeHtml(st.model || '') : '—'}</span>
+            <span>הופעות</span><span>${st ? sumShows(st.e) : 0} · ${st ? Number(st.e.code_typed) || 0 : 0} קודים</span>
+          </div>
+        </div>
+        ${used ? `<div class="drawer-sec"><h3>במה הוא משתמש</h3><div class="chips">${used}</div></div>` : ''}
+        ${enabled ? `<div class="drawer-sec"><h3>מופעל אצלו</h3><div class="chips">${enabled}</div></div>` : ''}
+        <div class="drawer-sec">
+          <h3>📝 הערה פרטית (רק אתה רואה)</h3>
+          <textarea id="noteText" maxlength="2000" placeholder="למשל: קוסם מתל אביב, הופיע עם זה בחתונה, ביקש מצב לילה...">${escapeHtml(allNotes[user.id] || '')}</textarea>
+          <button type="button" class="btn btn-whatsapp" id="noteSave" style="margin-top:8px; width:100%; justify-content:center;">שמור הערה</button>
+        </div>
+        <div class="drawer-sec">
+          <h3>💬 שיחה (${thread ? thread.items.length : 0})</h3>
+          ${thread ? `<div class="bubbles">${renderBubbles(thread)}</div>` : '<div class="muted">עוד אין הודעות</div>'}
+        </div>
+        ${errs.length ? `<div class="drawer-sec"><h3>🐞 תקלות (${errs.length})</h3>${errs.map((x) => `<div class="mini-fb" dir="ltr" style="text-align:left;">${escapeHtml(x.msg)}</div>`).join('')}</div>` : ''}
+        <div class="drawer-sec">
+          <h3>⚙️ פעולות</h3>
+          <div class="drawer-actions" style="flex-direction:column;">
+            ${user.phone && user.status === 'approved' ? `<button type="button" class="btn btn-wa-outline" data-act="guide">🟢 שלח לו שוב את המדריך בוואטסאפ</button>` : ''}
+            ${isTrialEnded(user) && user.phone ? `<button type="button" class="btn btn-wa-outline" data-act="remind">🟢 תזכורת תשלום בוואטסאפ</button>` : ''}
+            ${user.status === 'blocked'
+              ? `<button type="button" class="btn btn-wa-outline" data-act="restore">↩️ החזר גישה</button>`
+              : user.status !== 'pending' ? `<button type="button" class="btn btn-block" data-act="revoke">🚫 בטל גישה (האפליקציה תינעל אצלו)</button>` : ''}
+            <button type="button" class="btn btn-delete" data-act="delete">🗑️ מחק לגמרי</button>
+          </div>
+        </div>`;
+
+      $('drawerOverlay').style.display = 'flex';
+      $('drawerClose').addEventListener('click', closeDetails);
+      const msgBtn = document.getElementById('drawerMsg');
+      if (msgBtn) msgBtn.addEventListener('click', () => {
+        closeDetails();
+        openMessageBox(user, null);
+      });
+      const paidBtnD = document.getElementById('drawerPaid');
+      if (paidBtnD) paidBtnD.addEventListener('click', () => markPaid(user, paidBtnD));
+      // פעולות מהחלון: משתמשות באותן פעולות של הרשימה, ואז סוגרות/מרעננות את החלון
+      $('drawer').querySelectorAll('[data-act]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const act = b.dataset.act;
+          if (act === 'guide') return window.open(buildWhatsappUrl(user), '_blank', 'noopener');
+          if (act === 'remind') return sendPayReminder(user);
+          const map = { restore: 'restore', revoke: 'revoke', delete: 'delete' };
+          const fake = document.createElement('button');
+          fake.dataset.action = map[act];
+          fake.dataset.id = user.id;
+          await onUserAction({ target: fake });
+          const still = allUsers.find((u) => u.id === user.id);
+          if (still && $('drawerOverlay').style.display === 'flex') openDetails(still);
+          else closeDetails();
+        })
+      );
+      $('drawer').querySelectorAll('[data-trial]').forEach((b) =>
+        b.addEventListener('click', () => giveTrial(user, Number(b.dataset.trial), b))
+      );
+      const freeBtn = document.getElementById('drawerFree');
+      if (freeBtn) freeBtn.addEventListener('click', () => giveFree(user, freeBtn));
+      const rcptBtn = document.getElementById('drawerReceiptSave');
+      if (rcptBtn) rcptBtn.addEventListener('click', async () => {
+        const val = $('drawerReceipt').value.trim();
+        rcptBtn.disabled = true;
+        try {
+          await Cloud.admin.setReceipt(user.id, val);
+          user.receiptNo = val;
+          renderUsers();
+          toast(val ? '🧾 מספר הקבלה נשמר ✓' : 'מספר הקבלה נמחק');
+        } catch (err) {
+          toast('השמירה נכשלה: ' + err.message, true);
+        } finally {
+          rcptBtn.disabled = false;
+        }
+      });
+      const refundBtn = document.getElementById('drawerRefund');
+      if (refundBtn) refundBtn.addEventListener('click', async () => {
+        if (!confirm(`לסמן ש${user.name} קיבל החזר של ₪${Number(user.paidAmount) || 0}?\nהאפליקציה תינעל אצלו והסכום יירד מההכנסות.\n(את הכסף עצמו מחזירים בביט בנפרד)`)) return;
+        refundBtn.disabled = true;
+        try {
+          await Cloud.admin.refund(user.id);
+          Object.assign(user, { paid: false, paidAmount: 0, refundedAt: new Date().toISOString(), status: 'blocked' });
+          renderUsers();
+          renderStats();
+          openDetails(user);
+          toast('↩️ סומן החזר');
+        } catch (err) {
+          toast('הפעולה נכשלה: ' + err.message, true);
+          refundBtn.disabled = false;
+        }
+      });
+      const testerBtn = document.getElementById('drawerTester');
+      if (testerBtn) testerBtn.addEventListener('click', async () => {
+        const next = !user.tester;
+        testerBtn.disabled = true;
+        try {
+          await Cloud.admin.setTester(user.id, next);
+          user.tester = next;
+          renderUsers();
+          openDetails(user);
+          toast(next ? `${user.name} יקבל גרסאות בטא 🧪` : `${user.name} חזר לגרסאות הרגילות`);
+        } catch (err) {
+          toast('השמירה נכשלה: ' + err.message, true);
+          testerBtn.disabled = false;
+        }
+      });
+      $('noteSave').addEventListener('click', async () => {
+        const btn = $('noteSave');
+        const text = $('noteText').value;
+        btn.disabled = true;
+        btn.textContent = 'שומר...';
+        try {
+          await Cloud.admin.saveNote(user.id, text);
+          if (text.trim()) allNotes[user.id] = text.trim();
+          else delete allNotes[user.id];
+          renderUsers();
+          toast('ההערה נשמרה ✓');
+        } catch (err) {
+          toast('השמירה נכשלה: ' + err.message, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'שמור הערה';
+        }
+      });
+    }
+
+    function closeDetails() {
+      $('drawerOverlay').style.display = 'none';
+      detailsUserId = null;
+    }
+
+    $('drawerOverlay').addEventListener('click', (e) => {
+      if (e.target === $('drawerOverlay')) closeDetails();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if ($('drawerOverlay').style.display !== 'none') closeDetails();
+        else if ($('msgOverlay').style.display !== 'none') closeMessageBox();
+      }
+    });
+
+    // ---------------- מיון ----------------
+    $('sortSelect').addEventListener('change', (e) => {
+      currentSort = e.target.value;
+      renderUsers();
+    });
+
+    // ---------------- הודעה / תשובה לקוסם ----------------
+    let msgTarget = null; // { user, feedback } או { broadcast: [users] }
+
+    // הודעה לכל הקוסמים המאושרים (מופיעה אצל כל אחד כשהוא נכנס להגדרות)
+    // ---------------- מכירה ----------------
+    // קוסם ששילם: גישה קבועה + שולחים לו את המדריך המלא בוואטסאפ
+    async function markPaid(user, btn) {
+      const def = saleCfg.price || '';
+      const raw = prompt(`כמה ${user.name} שילם? (₪)`, def);
+      if (raw === null) return;
+      const amount = Number(String(raw).replace(/[^\d.]/g, '')) || 0;
+      if (user.phone && confirm('לשלוח לו עכשיו בוואטסאפ את המדריך המלא?')) {
+        window.open(buildWhatsappUrl(user), '_blank', 'noopener');
+      }
+      if (btn) btn.disabled = true;
+      try {
+        await Cloud.admin.setPaid(user.id, { amount, method: 'bit' });
+        Object.assign(user, { paid: true, paidAmount: amount, paidAt: new Date().toISOString(), status: 'approved' });
+        renderUsers();
+        renderStats();
+        toast(`💰 ${user.name} שילם ₪${amount} - האפליקציה פתוחה לו לתמיד ✓`);
+        if ($('drawerOverlay').style.display === 'flex') openDetails(user);
+      } catch (err) {
+        toast('השמירה נכשלה: ' + err.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // ---------------- כלי מכירה ----------------
+    const phoneKey = (u) => String((u && u.phone) || '').replace(/\D/g, '').slice(-9);
+    const isTrialEnded = (u) => u.status === 'trial' && !u.paid && trialDaysLeft(u) <= 0;
+    const findPaidByPhone = (u) => (phoneKey(u).length >= 9 ? allUsers.find((x) => x.id !== u.id && x.paid && phoneKey(x) === phoneKey(u)) : null) || null;
+
+    function userFlags(u) {
+      let out = '';
+      if (u.vipCode) out += `<span class="flag flag-transfer" style="background:rgba(250,204,21,.16); color:#fde68a;" title="נכנס עם קוד ${escapeHtml(u.vipCode)}">⭐ VIP</span>`;
+      if (u.transfer && u.status === 'pending') out += '<span class="flag flag-transfer">🔁 העברה</span>';
+      if (phoneKey(u).length >= 9 && allUsers.some((x) => x.id !== u.id && phoneKey(x) === phoneKey(u))) out += '<span class="flag flag-dup" title="יש עוד רשומה עם אותו טלפון">⚠️ נרשם בעבר</span>';
+      return out;
+    }
+
+    const REMIND_KEY = 'admin_remind_template_v1';
+    const DEFAULT_REMIND = 'היי {שם} 👋\nראיתי שניסית את Lockscreen - איך היה? 🎩\nתקופת הניסיון הסתיימה. כדי להמשיך: ₪{מחיר} תשלום חד-פעמי, כולל כל העדכונים.\nתשלום בביט / פייבוקס ל-{מספר}\n{קישור}\nאחרי התשלום האפליקציה נפתחת לך לתמיד 🙂';
+    const getRemind = () => localStorage.getItem(REMIND_KEY) || DEFAULT_REMIND;
+    $('remindTemplate').value = getRemind();
+    $('remindSaveBtn').addEventListener('click', () => { localStorage.setItem(REMIND_KEY, $('remindTemplate').value); toast('נשמר ✓'); });
+    $('remindResetBtn').addEventListener('click', () => { localStorage.removeItem(REMIND_KEY); $('remindTemplate').value = DEFAULT_REMIND; });
+
+    function sendPayReminder(user) {
+      const msg = getRemind()
+        .split('{שם}').join(user.name || '')
+        .split('{מחיר}').join(String(saleCfg.price || ''))
+        .split('{מספר}').join(saleCfg.pay_phone || '')
+        .split('\n').map((l) => (l.includes('{קישור}') ? (saleCfg.pay_link ? l.split('{קישור}').join(saleCfg.pay_link) : null) : l))
+        .filter((l) => l !== null).join('\n');
+      window.open(`https://wa.me/${formatPhoneForWhatsapp(user.phone)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    }
+
+    // ---------------- קודי VIP ----------------
+    let allVip = [];
+    const VIP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // בלי 0/O ו-1/I שמתבלבלים
+
+    function newVipCode() {
+      const rnd = crypto.getRandomValues(new Uint32Array(6));
+      return 'VIP-' + Array.from(rnd, (n) => VIP_CHARS[n % VIP_CHARS.length]).join('');
+    }
+
+    // ההודעה לקוסם VIP: הקישור כולל את הקוד, כך שעמוד ההתקנה מציג לו אותו עם כפתור העתקה
+    const vipLang = () => ($('vipLang') && $('vipLang').value === 'en' ? 'en' : 'he');
+    const getVipTemplate = (lang) =>
+      lang === 'en' ? localStorage.getItem(VIP_TPL_KEY_EN) || DEFAULT_VIP_TPL_EN : localStorage.getItem(VIP_TPL_KEY) || DEFAULT_VIP_TPL;
+    function vipMessage(label, code, lang = 'he') {
+      const first = String(label || '').trim().split(/\s+/)[0] || '';
+      const link = `${GET_LINK}?c=${encodeURIComponent(code)}${lang === 'en' ? '&lang=en' : ''}`;
+      return getVipTemplate(lang)
+        .split('{שם}').join(first).split('{name}').join(first)
+        .split('{קוד}').join(code).split('{code}').join(code)
+        .split('{קישור}').join(link).split('{link}').join(link);
+    }
+    const fillVipTemplate = () => ($('vipTemplate').value = getVipTemplate(vipLang()));
+    fillVipTemplate();
+    $('vipLang').addEventListener('change', fillVipTemplate);
+    $('vipTplSave').addEventListener('click', () => { localStorage.setItem(vipLang() === 'en' ? VIP_TPL_KEY_EN : VIP_TPL_KEY, $('vipTemplate').value); toast('הנוסח נשמר ✓'); });
+    $('vipTplReset').addEventListener('click', () => { localStorage.removeItem(vipLang() === 'en' ? VIP_TPL_KEY_EN : VIP_TPL_KEY); fillVipTemplate(); toast('הוחזר לנוסח המקורי'); });
+
+    function vipUsers(code) {
+      return allUsers.filter((u) => u.vipCode === code);
+    }
+
+    function renderVip() {
+      const list = $('vipList');
+      if (!list) return;
+      if (!allVip.length) {
+        list.innerHTML = '<div class="muted">עוד אין קודים.</div>';
+        return;
+      }
+      list.innerHTML = allVip.map((v) => {
+        const used = vipUsers(v.id);
+        const who = used.length ? `✓ נכנס: ${used.map((u) => escapeHtml(u.name)).join(', ')}` : 'עוד לא נכנס';
+        return `<div class="sale-row">
+          <span><span class="mono" style="font-weight:800; color:#facc15;">${escapeHtml(v.id)}</span> <b>${escapeHtml(v.label || '')}</b>${v.lang === 'en' ? ' 🇬🇧' : ''}<br><span class="meta">${formatDate(v.createdAt)} · ${who}</span></span>
+          <span class="actions-cell">
+            <button type="button" class="btn btn-ghost" data-vip-copy="${escapeHtml(v.id)}">העתק הודעה</button>
+            <button type="button" class="btn btn-delete" data-vip-del="${escapeHtml(v.id)}">מחק קוד</button>
+          </span></div>`;
+      }).join('');
+    }
+
+    async function loadVip() {
+      try {
+        allVip = await Cloud.admin.listVipCodes();
+      } catch (e) {}
+      renderVip();
+    }
+
+    $('vipCreateBtn').addEventListener('click', async () => {
+      const label = $('vipLabel').value.trim();
+      if (label.length < 2) {
+        toast('כתוב למי הקוד (שם הקוסם)', true);
+        return;
+      }
+      const phone = formatPhoneForWhatsapp($('vipPhone').value);
+      // פותחים חלון מיד (בתוך הלחיצה) כדי שהדפדפן לא יחסום אותו, וממלאים אותו אחרי שהקוד נשמר
+      const win = window.open('', '_blank');
+      const btn = $('vipCreateBtn');
+      btn.disabled = true;
+      $('vipStatus').textContent = 'יוצר קוד...';
+      try {
+        const lang = vipLang();
+        const code = await Cloud.admin.createVipCode(newVipCode(), label, lang);
+        const text = encodeURIComponent(vipMessage(label, code, lang));
+        const url = phone.length >= 11 ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+        if (win) win.location.href = url;
+        else window.open(url, '_blank', 'noopener');
+        $('vipStatus').textContent = `✓ נוצר קוד ${code} ל${label}`;
+        $('vipLabel').value = '';
+        $('vipPhone').value = '';
+        await loadVip();
+      } catch (err) {
+        if (win) win.close();
+        $('vipStatus').textContent = 'יצירת הקוד נכשלה: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('vipList').addEventListener('click', async (e) => {
+      const copy = e.target.closest('[data-vip-copy]');
+      const del = e.target.closest('[data-vip-del]');
+      if (copy) {
+        const v = allVip.find((x) => x.id === copy.dataset.vipCopy);
+        if (v) copyText(vipMessage(v.label, v.id, v.lang === 'en' ? 'en' : 'he'), 'ההודעה עם הקוד הועתקה ✓');
+      } else if (del) {
+        const code = del.dataset.vipDel;
+        if (!confirm(`למחוק את הקוד ${code}?\nאף אחד חדש לא יוכל להיכנס איתו. מי שכבר נכנס - נשאר.`)) return;
+        del.disabled = true;
+        try {
+          await Cloud.admin.deleteVipCode(code);
+          allVip = allVip.filter((x) => x.id !== code);
+          renderVip();
+          toast('הקוד נמחק');
+        } catch (err) {
+          toast('המחיקה נכשלה: ' + err.message, true);
+          del.disabled = false;
+        }
+      }
+    });
+
+    // גישה חינם לתמיד (קוסם שהזמנת להתנסות): "מאושר" בלי תשלום = פתוח לתמיד, בלי מסך תשלום
+    // ניסיון לזמן קצוב: נפתח עכשיו, ננעל לבד בסוף ומציג מסך תשלום
+    const TRIAL_TIMES = [[15, 'רבע שעה'], [30, 'חצי שעה'], [60, 'שעה'], [180, '3 שעות'], [1440, 'יום']];
+    async function giveTrial(user, minutes, btn) {
+      const label = (TRIAL_TIMES.find((x) => x[0] === minutes) || [0, minutes + ' דקות'])[1];
+      if (user.status === 'approved' && !confirm(`ל${user.name} יש עכשיו גישה קבועה.\nלהחליף אותה בניסיון של ${label}?`)) return;
+      if (btn) btn.disabled = true;
+      try {
+        const end = await Cloud.admin.giveTrial(user.id, minutes);
+        Object.assign(user, { status: 'trial', updatedAt: end });
+        renderUsers();
+        renderStats();
+        toast(`⏱️ ${user.name} קיבל ${label} - הזמן התחיל עכשיו`);
+        if ($('drawerOverlay').style.display === 'flex') openDetails(user);
+      } catch (err) {
+        toast('הפעולה נכשלה: ' + err.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function giveFree(user, btn) {
+      if (!confirm(`לתת ל${user.name} גישה חינם לתמיד?\nהאפליקציה תיפתח לו מיד ולא יבקשו ממנו לשלם.`)) return;
+      if (user.phone && confirm('לשלוח לו עכשיו בוואטסאפ את המדריך המלא?')) window.open(buildWhatsappUrl(user), '_blank', 'noopener');
+      if (btn) btn.disabled = true;
+      const ok = await setStatus(user.id, 'approved', `🎁 ${user.name} קיבל גישה חינם לתמיד`);
+      if (ok && $('drawerOverlay').style.display === 'flex') openDetails(user);
+      if (!ok && btn) btn.disabled = false;
+    }
+
+    async function transferLicense(user, btn) {
+      const old = findPaidByPhone(user);
+      if (!old) return toast('לא נמצא קוסם משלם עם אותו טלפון', true);
+      if (!confirm(`להעביר את הרישיון של ${old.name} (₪${Number(old.paidAmount) || 0}) לטלפון החדש?\nהטלפון הישן יינעל.`)) return;
+      if (btn) btn.disabled = true;
+      try {
+        await Cloud.admin.transferLicense(old, user.id);
+        await loadUsers();
+        toast('🔁 הרישיון הועבר ✓');
+      } catch (err) {
+        toast('ההעברה נכשלה: ' + err.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    const CHECK_KEY = 'admin_sale_checklist_v1';
+    function renderSale() {
+      if (!$('saleKpiRevenue')) return;
+      const saleOn = saleCfg.trial_days > 0;
+      $('saleState').textContent = saleOn ? `פעיל · ${saleCfg.trial_days} ימי ניסיון · ₪${saleCfg.price || 0}` : 'כבוי - האפליקציה בחינם';
+      $('saleState').classList.toggle('on', saleOn);
+      const paid = allUsers.filter((u) => u.paid);
+      const ended = allUsers.filter(isTrialEnded);
+      const everTrial = allUsers.filter((u) => u.status === 'trial' || u.paid).length;
+      $('saleKpiRevenue').textContent = '₪' + paid.reduce((a, u) => a + (Number(u.paidAmount) || 0), 0).toLocaleString('he-IL');
+      $('saleKpiPaid').textContent = paid.length;
+      $('saleKpiTrial').textContent = allUsers.filter((u) => u.status === 'trial' && trialDaysLeft(u) > 0).length;
+      $('saleKpiEnded').textContent = ended.length;
+      $('saleKpiConv').textContent = everTrial ? Math.round((paid.length / everTrial) * 100) + '%' : '—';
+      $('saleKpiConvSub').textContent = everTrial ? `${paid.length} מתוך ${everTrial}` : '';
+      $('badgeSale').textContent = ended.length;
+      $('badgeSale').style.display = ended.length ? '' : 'none';
+
+      $('endedCount').textContent = ended.length;
+      $('endedList').innerHTML = ended.length
+        ? ended.map((u) => `<div class="sale-row"><span><span class="who" data-sale-open="${escapeHtml(u.id)}">${escapeHtml(u.name)}</span> <span class="meta">${escapeHtml(u.phone)}</span></span><span><button type="button" class="btn btn-wa-outline" data-sale-remind="${escapeHtml(u.id)}">🟢 תזכורת</button> <button type="button" class="btn btn-whatsapp" data-sale-paid="${escapeHtml(u.id)}">💰 שילם</button></span></div>`).join('')
+        : '<div class="muted">אין כרגע 🎉</div>';
+
+      const sales = paid.slice().sort((a, b) => String(b.paidAt || '').localeCompare(String(a.paidAt || '')));
+      $('salesCount').textContent = sales.length;
+      $('salesList').innerHTML = sales.length
+        ? sales.map((u) => `<div class="sale-row"><span><span class="who" data-sale-open="${escapeHtml(u.id)}">${escapeHtml(u.name)}</span> <span class="meta">${formatDate(u.paidAt)} · ${escapeHtml(u.payMethod || '')}</span>${u.receiptNo ? ` <span class="meta">🧾 ${escapeHtml(u.receiptNo)}</span>` : '<span class="flag flag-noreceipt">חסרה קבלה</span>'}</span><span style="font-weight:800;">₪${Number(u.paidAmount) || 0}</span></div>`).join('')
+        : '<div class="muted">עוד אין מכירות</div>';
+
+      const done = JSON.parse(localStorage.getItem(CHECK_KEY) || '{}');
+      const items = [
+        ['price', 'נקבע מחיר', '', saleCfg.price > 0],
+        ['pay', 'הוגדרה דרך תשלום (מספר ביט או קישור)', '', Boolean(saleCfg.pay_phone || saleCfg.pay_link)],
+        ['tests', 'אין רשומות בדיקה ברשימת הלקוחות', 'למחוק את "בדיקת מכירה (למחוק)"', !allUsers.some((u) => /בדיקת/.test(u.name || ''))],
+        ['father', 'אבא אישר למכור דרך העסק', 'לשאול את רואה החשבון שלו איך לרשום את ההכנסה'],
+        ['receipts', 'יש דרך להוציא קבלה על כל תשלום', 'אפליקציית חשבוניות של העסק'],
+        ['vat', 'אם העסק עוסק מורשה - המחיר כולל מע"מ', 'מחיר לצרכן מוצג כולל מע"מ'],
+        ['refund', 'הוחלט על מדיניות החזרים', 'למשל החזר מלא תוך 14 יום אם לא עובד במכשיר'],
+        ['terms', 'פרטי העסק הושלמו בתנאי השימוש ובמדיניות הפרטיות', ''],
+        ['lawyer', 'עורך דין עבר על התנאים (מומלץ)', ''],
+        ['flow', 'בדקת את כל המסלול בטלפון: הרשמה ← ניסיון ← תשלום ← אישור', '']
+      ];
+      let ok = 0;
+      $('saleChecklist').innerHTML = items.map(([k, text, sub, auto]) => {
+        const isAuto = auto !== undefined;
+        const on = isAuto ? auto : Boolean(done[k]);
+        if (on) ok += 1;
+        return `<label class="check-row ${on ? 'done' : ''}"><input type="checkbox" data-check="${k}" ${on ? 'checked' : ''} ${isAuto ? 'disabled' : ''}><span>${escapeHtml(text)}${isAuto ? '<span class="auto">(נבדק לבד)</span>' : ''}${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}</span></label>`;
+      }).join('');
+      $('saleReadySummary').textContent = ok === items.length ? '✅ הכל מוכן למכירה!' : `${ok} מתוך ${items.length} מוכנים`;
+    }
+
+    document.addEventListener('change', (e) => {
+      const k = e.target && e.target.dataset && e.target.dataset.check;
+      if (!k) return;
+      const done = JSON.parse(localStorage.getItem(CHECK_KEY) || '{}');
+      done[k] = e.target.checked;
+      localStorage.setItem(CHECK_KEY, JSON.stringify(done));
+      renderSale();
+    });
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-sale-open],[data-sale-remind],[data-sale-paid]');
+      if (!t) return;
+      const id = t.dataset.saleOpen || t.dataset.saleRemind || t.dataset.salePaid;
+      const user = allUsers.find((u) => u.id === id);
+      if (!user) return;
+      if (t.dataset.saleOpen) openDetails(user);
+      else if (t.dataset.saleRemind) sendPayReminder(user);
+      else markPaid(user, t);
+    });
+    $('salesExportBtn').addEventListener('click', () => {
+      const rows = [['תאריך', 'שם', 'טלפון', 'סכום', 'אמצעי', 'מספר קבלה', 'סטטוס']];
+      allUsers.filter((u) => u.paid || u.refundedAt).forEach((u) => rows.push([
+        formatDate(u.paidAt || u.refundedAt), u.name || '', u.phone || '', u.paid ? Number(u.paidAmount) || 0 : 0, u.payMethod || '', u.receiptNo || '', u.paid ? 'שולם' : 'הוחזר'
+      ]));
+      const csv = '﻿' + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `magic-lock-sales-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    });
+
+    $('saleSaveBtn').addEventListener('click', async () => {
+      const btn = $('saleSaveBtn');
+      btn.disabled = true;
+      $('saleStatus').textContent = 'שומר...';
+      try {
+        await Cloud.admin.saveSaleSettings({
+          price: $('salePrice').value,
+          price_was: $('salePriceWas').value,
+          pay_phone: $('salePhone').value,
+          pay_link: $('salePayLink').value,
+          pay_note: $('saleNote').value,
+          trial_days: $('saleTrialDays').value
+        });
+        await loadPublishedVersion();
+        renderSale();
+        $('saleStatus').textContent = '✓ נשמר. ' + (saleCfg.trial_days ? `קוסמים חדשים יקבלו ${saleCfg.trial_days} ימי ניסיון.` : 'בלי ניסיון - אתה מאשר כל אחד ידנית.');
+      } catch (err) {
+        $('saleStatus').textContent = 'השמירה נכשלה: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---------------- התראות לטלפון (ntfy) ----------------
+    $('ntfyTopic').textContent = (Cloud.adminNotifyTopic && Cloud.adminNotifyTopic()) || '—';
+    $('ntfyCopyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('ntfyTopic').textContent);
+        toast('הועתק ✓ הדבק אותו באפליקציית ntfy');
+      } catch (e) {
+        toast('לא הצלחתי להעתיק', true);
+      }
+    });
+    $('ntfyTestBtn').addEventListener('click', async () => {
+      const btn = $('ntfyTestBtn');
+      btn.disabled = true;
+      $('ntfyStatus').textContent = 'שולח...';
+      const ok = Cloud.notifyAdmin ? await Cloud.notifyAdmin('test') : false;
+      $('ntfyStatus').textContent = ok ? '✓ נשלח! אם נרשמת לנושא באפליקציה, ההתראה כבר אצלך בטלפון.' : 'השליחה נכשלה - בדוק חיבור לאינטרנט';
+      btn.disabled = false;
+    });
+    // ---------------- וואטסאפ לכולם (תור שליחה) ----------------
+    let waBulkAudience = 'approved';
+    let waBulkSent = new Set();
+
+    function waBulkTargets() {
+      const pick = {
+        approved: (u) => u.status === 'approved',
+        outdated: isOutdated,
+        inactive: isInactive,
+        pending: (u) => u.status === 'pending'
+      }[waBulkAudience];
+      return allUsers.filter(pick);
+    }
+
+    function waBulkNextUser() {
+      return waBulkTargets().find((u) => u.phone && !waBulkSent.has(u.id)) || null;
+    }
+
+    function renderWaBulk() {
+      const targets = waBulkTargets();
+      const next = waBulkNextUser();
+      $('waBulkList').innerHTML = targets.length
+        ? targets
+            .map((u) => {
+              const cls = !u.phone ? 'nophone' : waBulkSent.has(u.id) ? 'sent' : next && next.id === u.id ? 'next' : '';
+              return `<button type="button" class="wa-bulk-chip ${cls}" data-bulk-user="${escapeHtml(u.id)}">${waBulkSent.has(u.id) ? '✓ ' : ''}${escapeHtml(u.name)}</button>`;
+            })
+            .join('')
+        : '<span class="muted">אין קוסמים בקבוצה הזו</span>';
+      const withPhone = targets.filter((u) => u.phone).length;
+      const done = targets.filter((u) => waBulkSent.has(u.id)).length;
+      const btn = $('waBulkNext');
+      btn.disabled = !next;
+      btn.textContent = next ? `🟢 שלח ל${next.name} (${done + 1}/${withPhone})` : withPhone ? `✓ נשלח לכולם (${done}/${withPhone})` : 'אין למי לשלוח';
+    }
+
+    function openWaFor(user) {
+      const text = $('waBulkText').value.trim();
+      if (!text) return toast('כתוב הודעה קודם', true);
+      const msg = text.split('{שם}').join(user.name || '');
+      window.open(`https://wa.me/${formatPhoneForWhatsapp(user.phone)}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+      waBulkSent.add(user.id);
+      renderWaBulk();
+      // נשמר גם בשיחה עם הקוסם
+      Cloud.admin.logMessage(user.id, msg, 'wa')
+        .then(() => {
+          allMessages.push({ uid: user.id, text: msg, via: 'wa', createdAt: new Date().toISOString() });
+          renderFeedback();
+        })
+        .catch(() => {});
+    }
+
+    $('waBulkBtn').addEventListener('click', () => {
+      waBulkSent = new Set();
+      if (!$('waBulkText').value.trim()) $('waBulkText').value = updateMessageText();
+      $('waBulkOverlay').style.display = 'flex';
+      renderWaBulk();
+    });
+    $('waBulkClose').addEventListener('click', () => ($('waBulkOverlay').style.display = 'none'));
+    $('waBulkOverlay').addEventListener('click', (e) => {
+      if (e.target === $('waBulkOverlay')) $('waBulkOverlay').style.display = 'none';
+    });
+    $('waBulkAudience').addEventListener('click', (e) => {
+      const pill = e.target.closest('[data-aud]');
+      if (!pill) return;
+      $('waBulkAudience').querySelectorAll('.tab-pill').forEach((p) => p.classList.toggle('active', p === pill));
+      waBulkAudience = pill.getAttribute('data-aud');
+      renderWaBulk();
+    });
+    $('waBulkNext').addEventListener('click', () => {
+      const next = waBulkNextUser();
+      if (next) openWaFor(next);
+    });
+    // לחיצה על שם: שליחה ישירה אליו (גם שוב, אם צריך)
+    $('waBulkList').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-bulk-user]');
+      if (!chip) return;
+      const u = allUsers.find((x) => x.id === chip.getAttribute('data-bulk-user'));
+      if (u && u.phone) openWaFor(u);
+    });
+
+    function updateMessageText() {
+      const ver = publishedVersion || (waGuide && waGuide.version) || '';
+      return `היי {שם}! 🎉\nיצאה גרסה חדשה של Lockscreen (v${ver}).\n\nכדי לעדכן: פותחים את האפליקציה ← נכנסים להגדרות (לחיצה ארוכה של 3 שניות על השעון) ← "עדכן עכשיו".\nבאנדרואיד אפשר גם להוריד ישר מכאן:\n${ANDROID_LINK}\n\nכל ההגדרות שלך נשמרות בעדכון 🙂`;
+    }
+    $('waBulkUseGuide').addEventListener('click', () => ($('waBulkText').value = getTemplate()));
+    $('waBulkUseUpdate').addEventListener('click', () => ($('waBulkText').value = updateMessageText()));
+
+    $('waBulkCopyNums').addEventListener('click', async () => {
+      const nums = waBulkTargets().filter((u) => u.phone).map((u) => '+' + formatPhoneForWhatsapp(u.phone));
+      try {
+        await navigator.clipboard.writeText(nums.join('\n'));
+        toast(`הועתקו ${nums.length} מספרים ✓`);
+      } catch (e) {
+        toast('לא הצלחתי להעתיק', true);
+      }
+    });
+
+    // קובץ אנשי קשר (vCard) - לייבא לטלפון וליצור ממנו רשימת תפוצה בוואטסאפ
+    $('waBulkVcf').addEventListener('click', () => {
+      const people = waBulkTargets().filter((u) => u.phone);
+      if (!people.length) return toast('אין מספרים בקבוצה הזו', true);
+      const esc = (s) => String(s || '').replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, ' ');
+      const vcf = people
+        .map((u) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${esc(u.name)} (Lockscreen)\r\nN:${esc(u.name)};;;;\r\nTEL;TYPE=CELL:+${formatPhoneForWhatsapp(u.phone)}\r\nEND:VCARD`)
+        .join('\r\n');
+      const url = URL.createObjectURL(new Blob([vcf], { type: 'text/vcard' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'magic-lock-contacts.vcf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      toast(`קובץ עם ${people.length} אנשי קשר ירד ✓`);
+    });
+
+    $('broadcastBtn').addEventListener('click', () => {
+      const targets = allUsers.filter((u) => u.status === 'approved');
+      if (!targets.length) return toast('אין קוסמים מאושרים', true);
+      msgTarget = { broadcast: targets };
+      $('msgTitle').textContent = `📣 הודעה לכל הקוסמים (${targets.length})`;
+      $('msgQuote').style.display = 'none';
+      $('msgText').value = '';
+      $('msgSendWa').style.display = 'none';
+      $('msgOverlay').style.display = 'flex';
+      setTimeout(() => $('msgText').focus(), 50);
+    });
+
+    function openMessageBox(user, feedback) {
+      msgTarget = { user, feedback };
+      $('msgTitle').textContent = feedback ? `תשובה ל${user.name}` : `הודעה ל${user.name}`;
+      $('msgQuote').style.display = feedback ? '' : 'none';
+      $('msgQuote').textContent = feedback ? feedback.text : '';
+      $('msgText').value = feedback ? `היי ${user.name}, תודה על המשוב! ` : '';
+      $('msgSendWa').style.display = user.phone ? '' : 'none';
+      $('msgOverlay').style.display = 'flex';
+      setTimeout(() => {
+        $('msgText').focus();
+        $('msgText').setSelectionRange($('msgText').value.length, $('msgText').value.length);
+      }, 50);
+    }
+
+    function closeMessageBox() {
+      $('msgOverlay').style.display = 'none';
+      msgTarget = null;
+    }
+
+    $('msgCancel').addEventListener('click', closeMessageBox);
+    $('msgOverlay').addEventListener('click', (e) => {
+      if (e.target === $('msgOverlay')) closeMessageBox();
+    });
+
+    $('msgSendApp').addEventListener('click', async () => {
+      if (!msgTarget) return;
+      const text = $('msgText').value.trim();
+      if (!text) return toast('כתוב משהו לפני השליחה', true);
+      if (msgTarget.broadcast) {
+        const targets = msgTarget.broadcast;
+        if (!confirm(`לשלוח את ההודעה ל-${targets.length} קוסמים?`)) return;
+        const bbtn = $('msgSendApp');
+        bbtn.disabled = true;
+        let ok = 0;
+        for (const u of targets) {
+          bbtn.textContent = `שולח... ${ok}/${targets.length}`;
+          try {
+            await Cloud.admin.sendMessage(u.id, text);
+            allMessages.push({ uid: u.id, text, via: 'app', createdAt: new Date().toISOString() });
+            ok += 1;
+          } catch (e) {}
+        }
+        bbtn.disabled = false;
+        bbtn.textContent = '📱 שלח באפליקציה';
+        closeMessageBox();
+        toast(ok === targets.length ? `נשלח ל-${ok} קוסמים ✓` : `נשלח ל-${ok} מתוך ${targets.length}`, ok !== targets.length);
+        return;
+      }
+      const { user, feedback } = msgTarget;
+      const btn = $('msgSendApp');
+      btn.disabled = true;
+      btn.textContent = 'שולח...';
+      try {
+        if (feedback) {
+          await Cloud.admin.replyFeedback(feedback.id, user.id, text);
+          feedback.reply = text;
+          feedback.repliedAt = new Date().toISOString();
+          renderFeedback();
+        } else {
+          await Cloud.admin.sendMessage(user.id, text);
+          allMessages.push({ uid: user.id, text, via: 'app', createdAt: new Date().toISOString() });
+          renderFeedback();
+        }
+        closeMessageBox();
+        toast(`נשלח ל${user.name} ✓ יופיע לו באפליקציה`);
+      } catch (err) {
+        toast('השליחה נכשלה: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📱 שלח באפליקציה';
+      }
+    });
+
+    $('msgSendWa').addEventListener('click', async () => {
+      if (!msgTarget) return;
+      const text = $('msgText').value.trim();
+      if (!text) return toast('כתוב משהו לפני השליחה', true);
+      const { user, feedback } = msgTarget;
+      window.open(`https://wa.me/${formatPhoneForWhatsapp(user.phone)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+      // מסמנים שענית, כדי שהמשוב לא ייראה כמחכה לתשובה
+      if (feedback) {
+        try {
+          await Cloud.admin.replyFeedback(feedback.id, user.id, text, { inApp: false });
+          feedback.reply = text;
+          feedback.repliedAt = new Date().toISOString();
+          renderFeedback();
+        } catch (e) {}
+      } else {
+        // שומרים בשיחה שנשלחה הודעה בוואטסאפ
+        try {
+          await Cloud.admin.logMessage(user.id, text, 'wa');
+          allMessages.push({ uid: user.id, text, via: 'wa', createdAt: new Date().toISOString() });
+          renderFeedback();
+        } catch (e) {}
+      }
+      closeMessageBox();
+    });
+
+    $('feedbackList').addEventListener('click', async (e) => {
+      const replyBtn = e.target.closest('[data-fb-reply]');
+      if (replyBtn) {
+        const fb = allFeedback.find((f) => f.id === replyBtn.getAttribute('data-fb-reply'));
+        const user = fb && allUsers.find((u) => u.id === fb.uid);
+        if (fb && user) openMessageBox(user, fb);
+        return;
+      }
+      const btn = e.target.closest('[data-fb-delete]');
+      if (!btn) return;
+      if (!confirm('למחוק את המשוב הזה?')) return;
+      btn.disabled = true;
+      try {
+        await Cloud.admin.deleteFeedback(btn.getAttribute('data-fb-delete'));
+        allFeedback = allFeedback.filter((f) => f.id !== btn.getAttribute('data-fb-delete'));
+        renderFeedback();
+        toast('המשוב נמחק');
+      } catch (err) {
+        toast('המחיקה נכשלה: ' + err.message, true);
+        btn.disabled = false;
+      }
+    });
+
+    // ---------------- פרסום עדכון ----------------
+    $('publishBtn').addEventListener('click', async () => {
+      const latest_version = $('updVersion').value.trim().replace(/^v/i, '');
+      const apk_url = $('updApkUrl').value.trim() || DEFAULT_APK_URL;
+      const message = $('updMessage').value.trim();
+      if (!/^\d+(\.\d+){0,3}$/.test(latest_version)) {
+        toast('מספר גרסה לא תקין (למשל 4.3)', true);
+        return;
+      }
+      if (!/^https:\/\//.test(apk_url)) {
+        toast('קישור ה-APK חייב להתחיל ב-https://', true);
+        return;
+      }
+      await publishVersion(latest_version, apk_url, message, $('publishBtn'));
+      $('publishBtn').disabled = false;
+      $('publishBtn').textContent = 'פרסם את המספר הזה';
+    });
+
+    // ---------------- תבנית וואטסאפ ----------------
+    $('copyGuideBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(getTemplate());
+        toast('המדריך הועתק ✓');
+      } catch (e) {
+        toast('לא הצלחתי להעתיק', true);
+      }
+    });
+
+    // ---------------- סינון ----------------
+    $('filterTabs').addEventListener('click', (e) => {
+      const pill = e.target.closest('.tab-pill');
+      if (!pill) return;
+      document.querySelectorAll('.tab-pill').forEach((el) => el.classList.remove('active'));
+      pill.classList.add('active');
+      currentFilter = pill.getAttribute('data-filter') || 'all';
+      renderUsers();
+    });
+    $('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderUsers();
+    });
+    $('refreshBtn').addEventListener('click', () => {
+      loadUsers();
+      loadPublishedVersion();
+    });
+    // חוזרים לאתר (מעבר לשונית / פתיחת הטלפון) -> בודקים מיד אם יש משהו חדש
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && $('dashboardView').style.display === 'block') {
+        loadUsers();
+        loadPublishedVersion();
+      }
+    });
+
+    // ---------------- כניסה / יציאה ----------------
+    function showLogin() {
+      clearInterval(pollTimer);
+      $('dashboardView').style.display = 'none';
+      $('loginView').style.display = 'flex';
+    }
+
+    function showDashboard() {
+      $('loginView').style.display = 'none';
+      $('dashboardView').style.display = 'block';
+      $('adminEmailLabel').textContent = Cloud.admin.email();
+      loadUsers();
+      loadPublishedVersion();
+      loadWaGuide();
+      clearInterval(pollTimer);
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          loadUsers();
+          loadPublishedVersion();
+        }
+      }, 60000); // פעם בדקה, כדי להישאר בתוך המכסה החינמית של Firebase (יש גם כפתור "רענן")
+    }
+
+    function logout() {
+      Cloud.admin.signOut();
+      showLogin();
+    }
+    $('logoutBtn').addEventListener('click', logout);
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('loginBtn');
+      $('loginError').textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'מתחבר...';
+      try {
+        await Cloud.admin.signIn($('loginEmail').value.trim(), $('loginPassword').value);
+        $('loginPassword').value = '';
+        showDashboard();
+      } catch (err) {
+        $('loginError').textContent =
+          err.message === 'NOT_ADMIN'
+            ? 'המשתמש הזה אינו מוגדר כמנהל'
+            : err.network
+            ? 'אין חיבור לאינטרנט'
+            : 'אימייל או סיסמה שגויים';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'כניסה';
+      }
+    });
+
+    (async function init() {
+      if (!Cloud.isConfigured()) {
+        $('configWarning').style.display = 'block';
+        showLogin();
+        $('loginBtn').disabled = true;
+        return;
+      }
+      if (Cloud.admin.hasSession()) {
+        try {
+          if (await Cloud.admin.isAdmin()) return showDashboard();
+        } catch (e) {
+          return showDashboard(); // אין רשת כרגע - ננסה שוב בסבב הבא
+        }
+        Cloud.admin.signOut();
+      }
+      showLogin();
+    })();
+  </script>
+</body>
+</html>

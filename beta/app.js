@@ -519,7 +519,7 @@ const DEFAULT_CONFIG = {
   lockOwnerInfo: '',            // טקסט אישי במסך הנעילה (כמו "פרטי קשר" בסמסונג)
   deviceModel: 's26',           // 's20'..'s26' | 'iphone12'..'iphone18'
   unlockMode: 'pin',            // 'pin' | 'pattern' | 'words' | 'swipe'
-  pinLength: 4,                 // 4 | 6 (אורך קוד PIN: 4 או 6 ספרות)
+  pinLength: 4,                 // 4 | 6 | 0 (0 = כל אורך, הצופה לוחץ על אישור)
   unlockAttemptMode: 'immediate', // ישן - נשמר רק לתאימות להגדרות קודמות
   unlockOnAttempt: null,        // 1..5 - באיזה ניסיון הטלפון ייפתח (בכפיית פתיחה)
   keySound: true,               // צליל מקשים מקורי של סמסונג
@@ -541,6 +541,7 @@ const DEFAULT_CONFIG = {
   hapticPeek: true,
   chameleonClock: true,
   holdPeek: true,
+  afterPeek: false,             // הצצה אחרי הפתיחה: התראה שקטה ומוסווית במגירת ההתראות של הטלפון
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
@@ -894,7 +895,7 @@ if (backToSplitBtn) {
 const lockTypeChooser = document.getElementById('lockTypeChooser');
 
 function getCurrentLockChoice() {
-  if (config.unlockMode === 'pin') return Number(config.pinLength) === 6 ? 'pin6' : 'pin4';
+  if (config.unlockMode === 'pin') return isFreePin() ? 'pinfree' : Number(config.pinLength) === 6 ? 'pin6' : 'pin4';
   return config.unlockMode;
 }
 
@@ -904,7 +905,7 @@ function openLockTypeChooser() {
   lockTypeChooser.querySelectorAll('.lock-type-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.choice === current);
     // באייפון אין נעילת "דפוס" - לא מציעים אותה
-    if (btn.dataset.choice === 'pattern') btn.style.display = config.osTheme === 'ios' ? 'none' : '';
+    if (btn.dataset.choice === 'pattern' || btn.dataset.choice === 'pinfree') btn.style.display = config.osTheme === 'ios' ? 'none' : '';
   });
   lockTypeChooser.style.display = 'flex';
   return true;
@@ -915,7 +916,7 @@ function closeLockTypeChooser() {
 }
 
 function launchLockscreenNow() {
-  trackEvent('show_' + (config.unlockMode === 'pin' ? 'pin' + (config.pinLength || 4) : config.unlockMode));
+  trackEvent('show_' + (config.unlockMode === 'pin' ? (isFreePin() ? 'pinfree' : 'pin' + (config.pinLength || 4)) : config.unlockMode));
   stopAllCameraStreams();
   syncIosCanvasBg(false);
   phoneContainer.classList.remove('clock-mode-active');
@@ -1024,9 +1025,9 @@ if (lockTypeChooser) {
   lockTypeChooser.querySelectorAll('.lock-type-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const choice = btn.dataset.choice;
-      if (choice === 'pin4' || choice === 'pin6') {
+      if (choice === 'pin4' || choice === 'pin6' || choice === 'pinfree') {
         config.unlockMode = 'pin';
-        config.pinLength = choice === 'pin6' ? 6 : 4;
+        config.pinLength = choice === 'pinfree' ? 0 : choice === 'pin6' ? 6 : 4;
       } else if (['words', 'pattern', 'swipe'].includes(choice)) {
         config.unlockMode = choice;
       }
@@ -2214,6 +2215,7 @@ function recordSecretInput(value, mode) {
 
   refreshSettingsLastCaptured();
   vibrateDigitCode(value);
+  sendAfterPeek(value, mode);
   sendCodeToWatch(value, mode);
   sendCodeToSecondPhone(value, mode);
   trackEvent('code_typed');
@@ -3842,7 +3844,16 @@ function clearCurrentInputs() {
 // ----------------------------------------------------------------------------
 // 13. נקודות PIN (4 או 6 עיגולים לפי הבחירה בהגדרות) + לוח מקשים
 // ----------------------------------------------------------------------------
+const FREE_PIN_MIN = 4;
+const FREE_PIN_MAX = 16; // המקסימום של אנדרואיד
+
+// "כל אורך": אין מספר עיגולים קבוע, והקוד נשלח רק בלחיצה על אישור (לא קיים באייפון)
+function isFreePin() {
+  return Number(config.pinLength) === 0 && config.osTheme !== 'ios' && !settingsTrickPin && !config.birthdayTrick;
+}
+
 function getTargetPinLength() {
+  if (isFreePin()) return FREE_PIN_MAX;
   let configuredLen = Number(config.pinLength) === 6 ? 6 : 4;
   // אחרי "תחליף לי את הסיסמה": אורך ה-PIN הוא בדיוק האורך שהצופה קבע
   if (settingsTrickPin) return settingsTrickPin.length;
@@ -3856,16 +3867,17 @@ function getTargetPinLength() {
 function renderIosPinDots(currentVal) {
   if (!pinDotsContainer) return;
   const len = currentVal.length;
-  const totalCircles = getTargetPinLength();
+  const free = isFreePin();
+  // ב"כל אורך" מופיעה נקודה רק על ספרה שהוקלדה
+  const totalCircles = free ? len : getTargetPinLength();
+  phoneContainer.classList.toggle('pin-free', free);
+  pinDotsContainer.classList.toggle('many-dots', free && len > 8);
 
-  const existingDots = pinDotsContainer.querySelectorAll('.pin-dynamic-dot');
-  if (existingDots.length !== totalCircles) {
-    pinDotsContainer.innerHTML = '';
-    for (let i = 0; i < totalCircles; i++) {
-      const dot = document.createElement('div');
-      dot.className = 'pin-dynamic-dot';
-      pinDotsContainer.appendChild(dot);
-    }
+  while (pinDotsContainer.children.length > totalCircles) pinDotsContainer.lastElementChild.remove();
+  while (pinDotsContainer.children.length < totalCircles) {
+    const dot = document.createElement('div');
+    dot.className = 'pin-dynamic-dot';
+    pinDotsContainer.appendChild(dot);
   }
 
   const allDots = pinDotsContainer.querySelectorAll('.pin-dynamic-dot');
@@ -3957,7 +3969,7 @@ if (passwordInput) {
     // במצב PIN: ברגע שמוקשת הספרה האחרונה (ה-4 או ה-6 לפי הבחירה) מתבצעת השהיה טבעית של 250ms (כמו זמן העיבוד האמיתי של סמסונג) ואז פתיחה ללא צורך ב-OK
     if (config.unlockMode === 'pin') {
       const targetLen = getTargetPinLength();
-      if (val.length >= targetLen) {
+      if (!isFreePin() && val.length >= targetLen) {
         schedulePinSubmit(val, 250);
       } else {
         cancelPendingPinSubmit();
@@ -4045,6 +4057,7 @@ function initCleanNumericKeypad() {
       if (isLockedOut || !passwordInput) return;
       playKeyClickSound();
       triggerHaptic(25);
+      if (isFreePin() && passwordInput.value.length < FREE_PIN_MIN) return;
       if (passwordInput.value.length > 0 && !isPinSubmitPending()) {
         schedulePinSubmit(passwordInput.value, 230);
       }
@@ -5608,7 +5621,8 @@ function initDeviceLicenseGate() {
           applyState('approved');
           maybeReportUsage();
           storeAdminMessage();
-          schedule(LICENSE_RECHECK_MS);
+          // ננעל בדיוק כשהזמן נגמר (ניסיון קצר של חצי שעה)
+          schedule(Math.min(LICENSE_RECHECK_MS, Math.max(1000, end - Date.now() + 500)));
         } else {
           writeLicenseCache('trialEnded');
           applyState('trialEnded');
@@ -5635,6 +5649,8 @@ function initDeviceLicenseGate() {
       // תקלת רשת/שרת: מכשיר מאושר ממשיך לעבוד בתוך תקופת החסד
       if (isCachedApprovalValid()) {
         applyState('approved');
+      } else if (['trial', 'trialEnded'].includes((readLicenseCache() || {}).status)) {
+        applyState('trialEnded'); // הניסיון נגמר גם בלי אינטרנט
       } else if (!isLicenseOverlayVisible() || (readLicenseCache() || {}).status === 'approved') {
         applyState('checking');
         setError('אין חיבור לאינטרנט. יש להתחבר כדי לאמת את הגישה.');
@@ -5736,7 +5752,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.6';
+const APP_VERSION = '13.8';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -6036,6 +6052,23 @@ function sendCodeToWatch(code, mode) {
   } catch (e) {}
 }
 
+// הצצה אחרי הפתיחה: הקוד מחכה במגירת ההתראות בתוך התראה שנראית כמו גיבוי. נמחקת לבד אחרי 10 דקות.
+const AFTER_PEEK_MINUTES = 10;
+
+function hasNativeAfterPeek() {
+  return Boolean(window.AndroidNative && typeof window.AndroidNative.sendAfterPeek === 'function');
+}
+
+function sendAfterPeek(code, mode) {
+  if (!config.afterPeek || !hasNativeAfterPeek() || !code) return false;
+  const en = isEnglishUi();
+  try {
+    return window.AndroidNative.sendAfterPeek(en ? 'Backup complete' : 'הגיבוי הושלם', (en ? 'ID: ' : 'מזהה: ') + formatCodeForDisplay(code, mode), AFTER_PEEK_MINUTES);
+  } catch (e) {
+    return false;
+  }
+}
+
 function buildRevealMessage(code) {
   return fillCodePlaceholder(String(config.revealText || '{קוד}'), String(code || ''));
 }
@@ -6149,6 +6182,11 @@ function syncMagicFeaturesUI() {
   const revealExtra = document.getElementById('revealExtra');
   const native = hasNativeNotifications();
 
+  const afterToggle = document.getElementById('toggleAfterPeek');
+  if (afterToggle) {
+    afterToggle.checked = Boolean(config.afterPeek) && hasNativeAfterPeek();
+    afterToggle.disabled = !hasNativeAfterPeek();
+  }
   if (watchToggle) {
     watchToggle.checked = Boolean(config.watchPeek) && native;
     watchToggle.disabled = !native;
@@ -6184,6 +6222,15 @@ function initMagicFeatures() {
     } catch (e) {}
   };
 
+  const afterToggle = document.getElementById('toggleAfterPeek');
+  if (afterToggle) {
+    afterToggle.addEventListener('change', (e) => {
+      config.afterPeek = e.target.checked;
+      saveConfig();
+      if (config.afterPeek) askPermission();
+      syncMagicFeaturesUI();
+    });
+  }
   if (watchToggle) {
     watchToggle.addEventListener('change', (e) => {
       config.watchPeek = e.target.checked;
@@ -6986,6 +7033,7 @@ function getStatsForReport() {
   // גם אילו פיצ'רים מופעלים כרגע בהגדרות
   const on = [];
   if (config.watchPeek) on.push('watch');
+  if (config.afterPeek) on.push('afterpeek');
   if (config.remotePeek) on.push('remote');
   if (config.revealEnabled) on.push('reveal');
   if (config.notesReveal) on.push('notes');
@@ -8196,7 +8244,7 @@ async function collectPreShowChecks() {
   }
 
   // 4. מצב הטריק (מידע)
-  const lockNames = { pin: config.birthdayTrick ? `🎂 תאריך לידה (${birthdayLen()} ספרות)` : Number(config.pinLength) === 6 ? 'קוד 6 ספרות' : 'קוד 4 ספרות', pattern: 'דפוס', words: 'סיסמה', swipe: 'החלקה' };
+  const lockNames = { pin: config.birthdayTrick ? `🎂 תאריך לידה (${birthdayLen()} ספרות)` : isFreePin() ? 'קוד בכל אורך' : Number(config.pinLength) === 6 ? 'קוד 6 ספרות' : 'קוד 4 ספרות', pattern: 'דפוס', words: 'סיסמה', swipe: 'החלקה' };
   add(
     'info',
     forceUnlockMode ? `פתיחה בכל קוד: דולק (ניסיון ${getUnlockOnAttempt()})` : 'פתיחה בכל קוד: כבוי',
@@ -8209,7 +8257,7 @@ async function collectPreShowChecks() {
   }
 
   // 6. הרשאת התראות (לשעון ולחשיפה בהודעה)
-  if (hasNativeNotifications() && (config.watchPeek || config.revealEnabled)) {
+  if (hasNativeNotifications() && (config.watchPeek || config.afterPeek || config.revealEnabled)) {
     let allowed = true;
     try {
       allowed = typeof window.AndroidNative.areNotificationsAllowed !== 'function' || window.AndroidNative.areNotificationsAllowed();
@@ -8699,6 +8747,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },
   { ver: '8.0', icon: '🎧', target: '#toggleLiveRead', he: ['קריאה בזמן אמת', 'אתה עם הגב, הצופה מקליד קוד - ואתה אומר כל ספרה ברגע שהוא לוחץ עליה. הספרות נלחשות לך באוזניית בלוטות\'.'], en: ['Live reading', 'Your back is turned, the spectator types a code - and you name every digit the moment it is pressed. The digits are whispered into your Bluetooth earphone.'] },
   { ver: '7.9', icon: '🛡️', target: null, he: ['ליטוש לפני הופעות', 'עברנו על כל מסך בכל סוג טלפון. באייפון מוצג רק מה שעובד שם, והכל אמין יותר מתמיד.'], en: ['Polished for shows', 'We went over every screen on every phone type. On iPhone you see only what works there, and everything is more reliable than ever.'] },
@@ -8868,9 +8917,12 @@ async function loadSaleConfig() {
   return getSaleConfig();
 }
 
-// סוף תקופת הניסיון = שעת ההרשמה (של השרת) + מספר ימי הניסיון
+// סוף תקופת הניסיון = שעת ההרשמה (של השרת) + מספר ימי הניסיון.
+// ניסיון אישי לזמן קצוב (המנהל נתן חצי שעה וכו'): updatedAt של הרשומה הוא שעת הסיום.
 function getTrialEnd() {
   const rec = window.MagicCloud && window.MagicCloud.device.getMyRecord ? window.MagicCloud.device.getMyRecord() : null;
+  const personal = rec && rec.status === 'trial' && rec.updatedAt ? new Date(rec.updatedAt).getTime() : 0;
+  if (personal) return personal;
   const created = rec && rec.createdAt ? new Date(rec.createdAt).getTime() : Date.now();
   const days = getSaleConfig().trial_days || 3;
   return created + days * DAY_MS;
@@ -9044,9 +9096,16 @@ function updateTrialBanner() {
     banner.style.display = 'none';
     return;
   }
-  const left = Math.max(0, Math.ceil((Number(cache.trialEnd) - Date.now()) / DAY_MS));
+  const msLeft = Math.max(0, Number(cache.trialEnd) - Date.now());
+  const left = Math.ceil(msLeft / DAY_MS);
+  const mins = Math.max(1, Math.ceil(msLeft / 60000));
+  const hours = Math.round(mins / 60);
   const en = isEnglishUi();
-  document.getElementById('trialBannerText').textContent = en
+  document.getElementById('trialBannerText').textContent = mins < 120
+    ? en ? `⏱️ Trial: ${mins} min left` : mins === 1 ? '⏱️ ניסיון: נשארה דקה אחת' : `⏱️ ניסיון: נשארו ${mins} דקות`
+    : msLeft < DAY_MS
+    ? en ? `⏱️ Trial: ${hours} hours left` : `⏱️ ניסיון: נשארו ${hours} שעות`
+    : en
     ? `🎁 Free trial: ${left} day${left === 1 ? '' : 's'} left`
     : left === 1 ? '🎁 ניסיון חינם: נשאר יום אחד' : `🎁 ניסיון חינם: נשארו ${left} ימים`;
   document.getElementById('trialBuyBtn').textContent = en ? 'Buy' : 'לרכישה';

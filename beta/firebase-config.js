@@ -686,6 +686,13 @@ window.MagicCloud = (function () {
     return true;
   }
 
+  // ניסיון אישי לזמן קצוב: updatedAt = שעת הסיום (האפליקציה ננעלת אז לבד)
+  async function adminGiveTrial(uid, minutes) {
+    const end = new Date(Date.now() + Number(minutes) * 60000);
+    await adminPatchUser(uid, { status: 'trial', updatedAt: end });
+    return end.toISOString();
+  }
+
   async function adminSetPaid(uid, { amount = 0, method = 'bit', receipt = '' } = {}) {
     return adminPatchUser(uid, {
       paid: true,
@@ -824,6 +831,7 @@ window.MagicCloud = (function () {
       setStatus: adminSetStatus,
       setTester: adminSetTester,
       setPaid: adminSetPaid,
+      giveTrial: adminGiveTrial,
       setReceipt: adminSetReceipt,
       refund: adminRefund,
       transferLicense: adminTransferLicense,

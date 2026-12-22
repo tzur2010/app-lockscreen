@@ -1343,7 +1343,7 @@
         if (u.status === 'trial') {
           const left = trialDaysLeft(u);
           statusHtml = left > 0
-            ? `<span class="status-badge status-trial">🎁 ניסיון · ${left === 1 ? 'יום אחרון' : `נשארו ${left} ימים`}</span>`
+            ? `<span class="status-badge status-trial">🎁 ניסיון · ${trialLeftText(u)}</span>`
             : '<span class="status-badge status-trial-ended">⏰ הניסיון הסתיים</span>';
           actions = `
             <button type="button" class="btn btn-whatsapp" data-action="paid" data-id="${id}">💰 שילם</button>
@@ -1360,6 +1360,7 @@
           actions = `
             ${paidOld ? `<button type="button" class="btn btn-whatsapp" data-action="transfer" data-id="${id}">🔁 העבר רישיון</button>` : ''}
             <button type="button" class="btn ${paidOld ? 'btn-wa-outline' : 'btn-whatsapp'}" data-action="approve" data-id="${id}">✓ אשר</button>
+            <button type="button" class="btn btn-ghost" data-action="trial30" data-id="${id}" title="האפליקציה נפתחת עכשיו וננעלת לבד אחרי חצי שעה">⏱️ חצי שעה</button>
             <button type="button" class="btn btn-block" data-action="reject" data-id="${id}">דחה</button>`;
         }
         actions += `<button type="button" class="btn btn-ghost row-more" data-action="details" data-id="${id}" title="עוד פעולות ופרטים">⋯</button>`;
@@ -1411,10 +1412,23 @@
     const DAY_MS = 24 * 3600 * 1000;
 
     // ניסיון: כמה ימים נשארו לקוסם (שלילי = הסתיים)
-    function trialDaysLeft(u) {
+    // ניסיון אישי לזמן קצוב: updatedAt הוא שעת הסיום
+    function trialMsLeft(u) {
       const days = saleCfg.trial_days || 3;
-      const end = new Date(u.createdAt).getTime() + days * DAY_MS;
-      return Math.ceil((end - Date.now()) / DAY_MS);
+      const end = u.updatedAt ? new Date(u.updatedAt).getTime() : new Date(u.createdAt).getTime() + days * DAY_MS;
+      return end - Date.now();
+    }
+    function trialDaysLeft(u) {
+      return Math.ceil(trialMsLeft(u) / DAY_MS);
+    }
+    function trialLeftText(u) {
+      const ms = trialMsLeft(u);
+      const mins = Math.ceil(ms / 60000);
+      if (mins === 1) return 'נשארה דקה';
+      if (mins < 120) return `נשארו ${mins} דקות`;
+      if (ms < DAY_MS) return `נשארו ${Math.round(mins / 60)} שעות`;
+      const d = trialDaysLeft(u);
+      return d === 1 ? 'יום אחרון' : `נשארו ${d} ימים`;
     }
 
     async function loadPublishedVersion() {
@@ -1585,6 +1599,8 @@
         markPaid(user, btn);
       } else if (action === 'free') {
         giveFree(user, btn);
+      } else if (action === 'trial30') {
+        giveTrial(user, 30, btn);
       } else if (action === 'remind') {
         sendPayReminder(user);
       } else if (action === 'transfer') {
@@ -1671,11 +1687,12 @@
                <button type="button" class="btn btn-delete" id="drawerRefund" style="width:100%; justify-content:center; margin-top:8px;">↩️ החזר כספי (נועל את האפליקציה)</button>`
             : user.refundedAt ? `<div class="muted">↩️ קיבל החזר כספי ב-${formatDate(user.refundedAt)}</div>`
             : user.transferredTo ? `<div class="muted">🔁 הרישיון הועבר לטלפון חדש</div>`
-            : `<div class="muted" style="margin-bottom:8px;">${user.status === 'trial' ? (trialDaysLeft(user) > 0 ? `🎁 בניסיון - נשארו ${trialDaysLeft(user)} ימים` : '⏰ הניסיון הסתיים - מחכה לתשלום') : 'עוד לא סומן כמשלם'}</div>
+            : `<div class="muted" style="margin-bottom:8px;">${user.status === 'trial' ? (trialDaysLeft(user) > 0 ? `🎁 בניסיון - ${trialLeftText(user)}` : '⏰ הניסיון הסתיים - מחכה לתשלום') : 'עוד לא סומן כמשלם'}</div>
                <button type="button" class="btn btn-whatsapp" id="drawerPaid" style="width:100%; justify-content:center;">💰 סמן ששילם</button>
                ${user.status !== 'approved' ? '<button type="button" class="btn btn-ghost" id="drawerFree" style="width:100%; justify-content:center; margin-top:8px;">🎁 תן גישה חינם לתמיד</button>' : '<div class="muted" style="margin-top:8px;">🎁 יש לו גישה חינם (מאושר בלי תשלום)</div>'}`}
         </div>
         ${user.status === 'approved' ? `<div class="drawer-sec"><h3>🧪 ערוץ בטא</h3><button type="button" class="btn ${user.tester ? 'btn-whatsapp' : 'btn-ghost'}" id="drawerTester" style="width:100%; justify-content:center;">${user.tester ? '✓ בודק בטא - מקבל כל גרסה חדשה לפני כולם' : 'סמן כבודק בטא'}</button><div class="muted" style="margin-top:6px; line-height:1.5;">בודק בטא מקבל כל גרסה חדשה מיד כשהיא מוכנה, לפני שאתה מפרסם לכולם. מתאים לך ולקוסם או שניים שאתה סומך עליהם.</div></div>` : ''}
+        ${user.paid ? '' : `<div class="drawer-sec"><h3>⏱️ ניסיון לזמן קצוב</h3><div class="drawer-actions" style="flex-wrap:wrap;">${TRIAL_TIMES.map(([m, l]) => `<button type="button" class="btn btn-ghost" data-trial="${m}">${l}</button>`).join('')}</div><div class="muted" style="margin-top:6px; line-height:1.5;">הזמן מתחיל ברגע הלחיצה. בסוף האפליקציה ננעלת אצלו לבד ומציגה מסך תשלום. עובד מגרסה 13.7.</div></div>`}
         <div class="drawer-sec">
           <h3>פרטים</h3>
           <div class="kv">
@@ -1736,6 +1753,9 @@
           if (still && $('drawerOverlay').style.display === 'flex') openDetails(still);
           else closeDetails();
         })
+      );
+      $('drawer').querySelectorAll('[data-trial]').forEach((b) =>
+        b.addEventListener('click', () => giveTrial(user, Number(b.dataset.trial), b))
       );
       const freeBtn = document.getElementById('drawerFree');
       if (freeBtn) freeBtn.addEventListener('click', () => giveFree(user, freeBtn));
@@ -1995,6 +2015,25 @@
     });
 
     // גישה חינם לתמיד (קוסם שהזמנת להתנסות): "מאושר" בלי תשלום = פתוח לתמיד, בלי מסך תשלום
+    // ניסיון לזמן קצוב: נפתח עכשיו, ננעל לבד בסוף ומציג מסך תשלום
+    const TRIAL_TIMES = [[15, 'רבע שעה'], [30, 'חצי שעה'], [60, 'שעה'], [180, '3 שעות'], [1440, 'יום']];
+    async function giveTrial(user, minutes, btn) {
+      const label = (TRIAL_TIMES.find((x) => x[0] === minutes) || [0, minutes + ' דקות'])[1];
+      if (user.status === 'approved' && !confirm(`ל${user.name} יש עכשיו גישה קבועה.\nלהחליף אותה בניסיון של ${label}?`)) return;
+      if (btn) btn.disabled = true;
+      try {
+        const end = await Cloud.admin.giveTrial(user.id, minutes);
+        Object.assign(user, { status: 'trial', updatedAt: end });
+        renderUsers();
+        renderStats();
+        toast(`⏱️ ${user.name} קיבל ${label} - הזמן התחיל עכשיו`);
+        if ($('drawerOverlay').style.display === 'flex') openDetails(user);
+      } catch (err) {
+        toast('הפעולה נכשלה: ' + err.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
     async function giveFree(user, btn) {
       if (!confirm(`לתת ל${user.name} גישה חינם לתמיד?\nהאפליקציה תיפתח לו מיד ולא יבקשו ממנו לשלם.`)) return;
       if (user.phone && confirm('לשלוח לו עכשיו בוואטסאפ את המדריך המלא?')) window.open(buildWhatsappUrl(user), '_blank', 'noopener');

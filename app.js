@@ -5608,7 +5608,8 @@ function initDeviceLicenseGate() {
           applyState('approved');
           maybeReportUsage();
           storeAdminMessage();
-          schedule(LICENSE_RECHECK_MS);
+          // ננעל בדיוק כשהזמן נגמר (ניסיון קצר של חצי שעה)
+          schedule(Math.min(LICENSE_RECHECK_MS, Math.max(1000, end - Date.now() + 500)));
         } else {
           writeLicenseCache('trialEnded');
           applyState('trialEnded');
@@ -5635,6 +5636,8 @@ function initDeviceLicenseGate() {
       // תקלת רשת/שרת: מכשיר מאושר ממשיך לעבוד בתוך תקופת החסד
       if (isCachedApprovalValid()) {
         applyState('approved');
+      } else if (['trial', 'trialEnded'].includes((readLicenseCache() || {}).status)) {
+        applyState('trialEnded'); // הניסיון נגמר גם בלי אינטרנט
       } else if (!isLicenseOverlayVisible() || (readLicenseCache() || {}).status === 'approved') {
         applyState('checking');
         setError('אין חיבור לאינטרנט. יש להתחבר כדי לאמת את הגישה.');
@@ -5736,7 +5739,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.6';
+const APP_VERSION = '13.7';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8868,9 +8871,12 @@ async function loadSaleConfig() {
   return getSaleConfig();
 }
 
-// סוף תקופת הניסיון = שעת ההרשמה (של השרת) + מספר ימי הניסיון
+// סוף תקופת הניסיון = שעת ההרשמה (של השרת) + מספר ימי הניסיון.
+// ניסיון אישי לזמן קצוב (המנהל נתן חצי שעה וכו'): updatedAt של הרשומה הוא שעת הסיום.
 function getTrialEnd() {
   const rec = window.MagicCloud && window.MagicCloud.device.getMyRecord ? window.MagicCloud.device.getMyRecord() : null;
+  const personal = rec && rec.status === 'trial' && rec.updatedAt ? new Date(rec.updatedAt).getTime() : 0;
+  if (personal) return personal;
   const created = rec && rec.createdAt ? new Date(rec.createdAt).getTime() : Date.now();
   const days = getSaleConfig().trial_days || 3;
   return created + days * DAY_MS;
@@ -9044,9 +9050,16 @@ function updateTrialBanner() {
     banner.style.display = 'none';
     return;
   }
-  const left = Math.max(0, Math.ceil((Number(cache.trialEnd) - Date.now()) / DAY_MS));
+  const msLeft = Math.max(0, Number(cache.trialEnd) - Date.now());
+  const left = Math.ceil(msLeft / DAY_MS);
+  const mins = Math.max(1, Math.ceil(msLeft / 60000));
+  const hours = Math.round(mins / 60);
   const en = isEnglishUi();
-  document.getElementById('trialBannerText').textContent = en
+  document.getElementById('trialBannerText').textContent = mins < 120
+    ? en ? `⏱️ Trial: ${mins} min left` : mins === 1 ? '⏱️ ניסיון: נשארה דקה אחת' : `⏱️ ניסיון: נשארו ${mins} דקות`
+    : msLeft < DAY_MS
+    ? en ? `⏱️ Trial: ${hours} hours left` : `⏱️ ניסיון: נשארו ${hours} שעות`
+    : en
     ? `🎁 Free trial: ${left} day${left === 1 ? '' : 's'} left`
     : left === 1 ? '🎁 ניסיון חינם: נשאר יום אחד' : `🎁 ניסיון חינם: נשארו ${left} ימים`;
   document.getElementById('trialBuyBtn').textContent = en ? 'Buy' : 'לרכישה';

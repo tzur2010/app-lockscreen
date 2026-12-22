@@ -1104,6 +1104,9 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <div class="oneui-section-header">✨ בדיוק כמו הטלפון שלי</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
+            <button type="button" class="own-photo-btn look-main-btn" id="lookPhotoBtn">📷 בנה את המסך שלי מתמונה</button>
+            <input type="file" id="lookPhotoInput" accept="image/*" style="display: none;">
+            <div class="toggle-sub-desc" style="margin: 6px 0 12px;">צלם מטלפון אחר את המסך שבו מקלידים קוד: ישר מלפנים, כל המסך בתמונה, בלי להקליד כלום. התמונה לא נשלחת לשום מקום.</div>
             <button type="button" class="own-photo-btn look-main-btn" id="lookMatchBtn">✨ התאם לטלפון שלי</button>
             <button type="button" class="own-photo-btn look-main-btn" id="lookHyperBtn" style="margin-top: 8px;">📱 מראה HyperOS (שיאומי · רדמי · פוקו)</button>
             <div class="toggle-sub-desc" id="lookStatus" style="margin-top: 8px;"></div>
@@ -1852,6 +1855,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
   <script src="i18n.js"></script>
   <script src="firebase-config.js"></script>
   <script src="fake-settings.js"></script>
+  <script src="look-photo.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

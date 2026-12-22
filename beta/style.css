@@ -4412,6 +4412,43 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 #hyperFace { pointer-events: none; }
 #hyperFace svg { display: block; width: 100%; height: 100%; }
 #hyperBack { font-family: inherit; cursor: pointer; }
-.look-hyper #mainTitle.marquee { text-align: left; -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent); mask-image: linear-gradient(90deg, #000 93%, transparent); animation: hyperMarquee var(--dur) linear infinite; }
-.look-hyper #mainTitle.marquee::after { content: attr(data-t); display: inline-block; text-indent: 0; margin-left: var(--gap); }
+.look-on #mainTitle.marquee { text-align: left; -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent); mask-image: linear-gradient(90deg, #000 93%, transparent); animation: hyperMarquee var(--dur) linear infinite; }
+.look-on #mainTitle.marquee::after { content: attr(data-t); display: inline-block; text-indent: 0; margin-left: var(--gap); }
 @keyframes hyperMarquee { 0%, 9% { text-indent: 0; } 100% { text-indent: var(--run); } }
+
+/* מסך מתמונה (look-photo.js) */
+#photoLayer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.photo-item { position: absolute; padding: 0; border: none; background: center / contain no-repeat transparent; direction: ltr; }
+.photo-item.live { pointer-events: auto; cursor: pointer; }
+.photo-item.live:active { opacity: .55; }
+.photo-shot { position: fixed; inset: 0; width: 100%; height: 100%; }
+.photo-wizard { position: fixed; inset: 0; z-index: 100000; background: #10131c; color: #f1f5f9; display: flex; flex-direction: column; direction: rtl; font-family: system-ui, sans-serif; font-size: 14px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 calc(env(safe-area-inset-bottom, 0px) + 12px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.pw-head { padding: 0 16px 8px; line-height: 1.45; }
+.pw-head b { display: block; font-size: 18px; }
+.pw-head span { color: #cbd5e1; }
+.pw-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.pw-stage.scroll { overflow-y: auto; display: block; touch-action: pan-y; }
+.pw-photo { position: absolute; }
+.pw-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pw-lines polygon { fill: rgba(34,211,238,.10); stroke: #22d3ee; stroke-width: 1.5; }
+.pw-corner { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; touch-action: none; }
+.pw-corner::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 2px solid #22d3ee; background: rgba(34,211,238,.2); }
+.pw-loupe { display: none; position: absolute; top: 6px; left: 6px; width: 130px; height: 130px; border-radius: 50%; border: 2px solid #22d3ee; pointer-events: none; z-index: 2; }
+.pw-loupe.right { left: auto; right: 6px; }
+.pw-flat { position: relative; direction: ltr; }
+.pw-flat canvas { width: 100%; height: 100%; display: block; border-radius: 10px; }
+.pw-key { position: absolute; translate: -50% -50%; box-sizing: border-box; border: 2px solid #22c55e; border-radius: 50%; pointer-events: none; }
+.pw-foot { display: flex; gap: 8px; padding: 10px 16px 0; }
+.pw-foot button { border: none; border-radius: 12px; min-height: 46px; padding: 0 14px; font: inherit; }
+.pw-main { flex: 1; background: #22c55e; color: #052e12; font-weight: 700 !important; }
+.pw-side { background: #27304a; color: inherit; }
+.pw-list { padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.pw-item { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; background: #1a2030; border-radius: 14px; padding: 10px; }
+.pw-crop { display: flex; justify-content: center; }
+.pw-crop canvas { max-width: 110px; max-height: 80px; border-radius: 6px; }
+.pw-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pw-role { width: 100%; box-sizing: border-box; border: 1px solid #475569; border-radius: 10px; background: #1e2433; color: inherit; padding: 9px; font: inherit; }
+.pw-x { width: 40px; height: 40px; border: none; border-radius: 10px; background: #27304a; color: #fca5a5; font-size: 16px; }
+.pw-field { display: grid; gap: 6px; }
+.photo-wizard .look-text { user-select: text; -webkit-user-select: text; }
+.look-text.miss { border-color: #f87171; }

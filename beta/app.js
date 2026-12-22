@@ -646,11 +646,13 @@ function buildLookCss() {
   const out = [];
   // system-ui = הגופן שמוגדר בטלפון עצמו
   const hyper = hyperActive();
+  const photo = photoActive();
+  if (photo) out.push(buildPhotoCss());
   if (hyper) out.push(buildHyperCss()); // קודם המקומות שנמדדו, ואחריהם תיקונים ידניים
   if (config.look.font) out.push(`${base}{font-family:system-ui,sans-serif}`);
   Object.keys(LOOK_PARTS).forEach((p) => {
     const part = LOOK_PARTS[p];
-    if (!part.sel) return;
+    if (!part.sel || (photo && p === 'fp')) return; // בתמונה הסמל נפרד מאזור הלחיצה
     const css = [];
     if (has(p, 's')) css.push(`scale:${lookVal(p, 's') / 100}`);
     if (has(p, 'y')) css.push(`translate:0 ${lookVal(p, 'y')}px`);
@@ -661,8 +663,8 @@ function buildLookCss() {
   });
   const brand = currentAndroidBrand();
   const grid = { samsung: [290, 11], pixel: [300, 14], xiaomi: [300, 8] }[brand];
-  if (!hyper && has('keys', 'gx')) out.push(`${pin} #numericKeypad{max-width:${grid[0] + lookVal('keys', 'gx')}px}`);
-  if (!hyper && has('keys', 'gy')) out.push(`${pin} #numericKeypad{row-gap:${Math.max(0, grid[1] + lookVal('keys', 'gy'))}px}`);
+  if (!hyper && !photo && has('keys', 'gx')) out.push(`${pin} #numericKeypad{max-width:${grid[0] + lookVal('keys', 'gx')}px}`);
+  if (!hyper && !photo && has('keys', 'gy')) out.push(`${pin} #numericKeypad{row-gap:${Math.max(0, grid[1] + lookVal('keys', 'gy'))}px}`);
   // בפיקסל כפתורי המחיקה והאישור צבועים אחרת - לא נוגעים בהם
   const keySel = brand === 'samsung' ? '.key-btn' : '.key-btn[data-digit]';
   if (has('keys', 'fill')) out.push(`${pin} ${keySel}:not(.is-pressed){background:rgba(255,255,255,${lookVal('keys', 'fill') / 100})}`);
@@ -686,6 +688,8 @@ function applyLook() {
   const hyper = hyperActive();
   if (hyper) ensureHyperDom();
   phoneContainer.classList.toggle('look-hyper', hyper);
+  phoneContainer.classList.toggle('look-photo', photoActive());
+  syncPhotoLayer();
   st.textContent = on ? buildLookCss() : '';
   syncHyperBack();
   if (on && currentAndroidBrand() === 'samsung' && typeof config.look.pill === 'boolean') {
@@ -714,6 +718,7 @@ function applyLookTexts() {
 function lookWrongText(fallback) {
   const w = lookActive() && config.look.wrong;
   if (!w || !/שגוי/.test(fallback)) return fallback;
+  if (photoActive() && config.unlockMode === 'pin' && config.look.photo.wrong) return config.look.photo.wrong;
   // במראה באנגלית גם השגיאה באנגלית, אלא אם הטלפון עצמו נתן נוסח באנגלית
   if (hyperActive() && config.unlockMode === 'pin') return w.pin && !/[\u0590-\u05FF]/.test(w.pin) ? w.pin : 'Wrong PIN';
   return w[config.unlockMode] || fallback;
@@ -837,9 +842,10 @@ function ensureHyperDom() {
 }
 
 function syncHyperBack() {
+  const typed = Boolean(passwordInput && passwordInput.value);
+  syncPhotoBack(typed);
   const back = document.getElementById('hyperBack');
   if (!back) return;
-  const typed = Boolean(passwordInput && passwordInput.value);
   back.textContent = typed ? HYPER.texts.del : HYPER.texts.back;
 }
 
@@ -848,7 +854,7 @@ function syncHyperTitle() {
   const t = mainTitle.textContent;
   mainTitle.dataset.t = t;
   mainTitle.classList.remove('marquee');
-  if (!hyperActive() || !mainTitle.clientWidth) return;
+  if (!(hyperActive() || (photoActive() && config.unlockMode === 'pin')) || !mainTitle.clientWidth) return;
   const cs = getComputedStyle(mainTitle);
   const g = document.createElement('canvas').getContext('2d');
   g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -934,6 +940,8 @@ let lookPrevMode = null;
 function openLookMatcher(ready) {
   // התאמה לטלפון עצמו לא יורשת את המילים של מראה מוכן שכבר כובה
   if (!lookActive() && config.look && config.look.style) config.look = null;
+  const peek = document.getElementById('photoPeek');
+  if (peek) peek.remove();
   const d = readLookFromPhone();
   if (!ready) trackEvent('look_match');
   if (!lookPrevMode) lookPrevMode = config.unlockMode;
@@ -944,7 +952,7 @@ function openLookMatcher(ready) {
   renderIosPinDots('12');
   document.getElementById('lookMatcher').style.display = 'block';
   document.getElementById('lookPanel').classList.remove('at-top');
-  document.getElementById('lookTitle').textContent = hyperActive() ? 'ככה זה ייראה. משהו שונה? לחץ עליו' : 'לחץ על מה ששונה מהטלפון שלך';
+  document.getElementById('lookTitle').textContent = hyperActive() || photoActive() ? 'ככה זה ייראה. משהו שונה? לחץ עליו' : 'לחץ על מה ששונה מהטלפון שלך';
   document.getElementById('lookFound').textContent = hyperActive() ? 'HyperOS' : d && d.maker ? `זוהה: ${config.look.phone}` : 'כיוון ידני';
   selectLookPart('title');
 }
@@ -1021,7 +1029,7 @@ function renderLookControls() {
   const box = document.getElementById('lookControls');
   box.innerHTML = '';
   // במראה מוכן המרווחים כבר מדויקים, ואין מה לכוון בהם
-  const hyper = hyperActive();
+  const hyper = hyperActive() || photoActive();
   LOOK_PARTS[lookPart].ctl.filter((key) => !(hyper && (key === 'gx' || key === 'gy'))).forEach((key) => {
     const row = document.createElement('div');
     row.className = 'look-row';
@@ -1111,10 +1119,12 @@ function syncLookUI() {
   document.getElementById('lookReportBtn').style.display = hasNativeLook() ? '' : 'none';
   const hyper = hyperActive();
   document.getElementById('lookHyperBtn').style.display = hyper ? 'none' : '';
-  document.getElementById('lookMatchBtn').textContent = hyper ? 'כיוון ידני' : '✨ התאם לטלפון שלי';
+  document.getElementById('lookMatchBtn').textContent = hyper || photoActive() ? 'כיוון ידני' : '✨ התאם לטלפון שלי';
   st.textContent = on
     ? hyper
       ? '✓ מראה HyperOS פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
+      : photoActive()
+      ? '✓ המסך מהתמונה שלך פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
       : `✓ מותאם${config.look.phone ? ' ל-' + config.look.phone : ''}. עכשיו בחר למטה את הטפט שלך מהגלריה.`
     : 'מזהה את הטלפון ולוקח ממנו את הגופן והכיתובים. לפני שמתחילים: צלם מטלפון אחר את המסך שבו אתה מקליד קוד, כדי להשוות ולתקן מה ששונה.';
 }
@@ -1127,6 +1137,7 @@ function initLook() {
   q('lookDoneBtn').addEventListener('click', closeLookMatcher);
   q('lookResetBtn').addEventListener('click', () => {
     if (hyperActive()) applyHyperStyle();
+    else if (photoActive()) config.look.adj = {};
     else {
       config.look = null;
       readLookFromPhone();
@@ -1186,7 +1197,7 @@ function initLook() {
   ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((n) => q('lookMatcher').addEventListener(n, (e) => e.stopPropagation()));
   syncLookUI();
   window.addEventListener('resize', () => {
-    if (!hyperActive()) return;
+    if (!hyperActive() && !photoActive()) return;
     applyLook();
     syncHyperTitle();
   });
@@ -4460,7 +4471,7 @@ const FREE_PIN_MAX = 16; // המקסימום של אנדרואיד
 // "כל אורך": אין מספר עיגולים קבוע, והקוד נשלח רק בלחיצה על אישור (לא קיים באייפון)
 function fixedPinLength() {
   const n = Number(config.pinLength);
-  return n === 6 || n === 8 ? n : 4;
+  return n >= 4 && n <= 12 ? n : 4;
 }
 
 function isFreePin() {
@@ -6368,7 +6379,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '14.1';
+const APP_VERSION = '15.0';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9363,6 +9374,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '15.0', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, מסמנים 4 פינות, והאפליקציה בונה ממנו מסך שעובד: מקשים, מחיקה, קוד שגוי והכול. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, mark 4 corners, and the app builds a working screen from it: keys, delete, wrong code and all. The photo stays on your phone. (Android)'] },
   { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },

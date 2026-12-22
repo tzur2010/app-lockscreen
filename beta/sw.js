@@ -1,5 +1,5 @@
 // להעלות את המספר בכל עדכון כדי לנקות מטמון ישן
-const CACHE_NAME = 'magic-lockscreen-v14.1';
+const CACHE_NAME = 'magic-lockscreen-v15.0';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './i18n.js',
   './app.js',
   './fake-settings.js',
+  './look-photo.js',
   './fake-settings.css',
   './firebase-config.js',
   './manifest.json',

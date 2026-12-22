@@ -257,7 +257,8 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
       <div class="lock-type-grid" id="lockTypeGrid">
         <button type="button" class="lock-type-btn" data-choice="pin4">קוד PIN<span>4 ספרות</span></button>
         <button type="button" class="lock-type-btn" data-choice="pin6">קוד PIN<span>6 ספרות</span></button>
-        <button type="button" class="lock-type-btn lock-type-wide" data-choice="pinfree">קוד PIN<span>כל אורך (4-16), עם לחיצה על אישור</span></button>
+        <button type="button" class="lock-type-btn" data-choice="pin8">קוד PIN<span>8 ספרות</span></button>
+        <button type="button" class="lock-type-btn" data-choice="pinfree">קוד PIN<span>כל אורך (4-16), עם לחיצה על אישור</span></button>
         <button type="button" class="lock-type-btn" data-choice="words">סיסמה<span>אותיות ומספרים</span></button>
         <button type="button" class="lock-type-btn" data-choice="pattern">דפוס<span>ציור 3×3</span></button>
         <button type="button" class="lock-type-btn lock-type-wide" data-choice="swipe">החלקה<span>בלי קוד</span></button>
@@ -1103,11 +1104,10 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <div class="oneui-section-header">✨ בדיוק כמו הטלפון שלי</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
-            <button type="button" class="own-photo-btn look-main-btn" id="lookScanBtn" style="display: none;">📡 סרוק את מסך הנעילה שלי</button>
             <button type="button" class="own-photo-btn look-main-btn" id="lookMatchBtn">✨ התאם לטלפון שלי</button>
+            <button type="button" class="own-photo-btn look-main-btn" id="lookHyperBtn" style="margin-top: 8px;">📱 מראה HyperOS (שיאומי · רדמי · פוקו)</button>
             <div class="toggle-sub-desc" id="lookStatus" style="margin-top: 8px;"></div>
             <div class="look-links">
-              <button type="button" class="reg-link-btn" id="lookRemoveBtn" style="display: none;">הסר את אפליקציית הסריקה</button>
               <button type="button" class="reg-link-btn" id="lookOffBtn" style="display: none;">חזרה למראה הרגיל</button>
               <button type="button" class="reg-link-btn" id="lookReportBtn" style="display: none;">לא יצא מדויק? שלח דוח מראה</button>
             </div>

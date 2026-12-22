@@ -4397,3 +4397,21 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 .look-foot button { min-height: 42px; border: none; border-radius: 12px; font: inherit; font-weight: 700; }
 .look-reset { background: #27304a; color: inherit; padding: 0 18px; }
 .look-done { flex: 1; background: #22c55e; color: #052e16; }
+
+/* מראה HyperOS: חלקים שקיימים רק בו (המידות מגיעות מ-buildHyperCss) */
+#hyperBar, #hyperFace, #hyperBack { display: none; }
+.phone-container.clock-mode-active #hyperFace, .phone-container.clock-mode-active #hyperBack { display: none !important; }
+#hyperBar { direction: ltr; justify-content: space-between; align-items: center; color: #e4e6ea; pointer-events: none; }
+#hyperBar > div { display: flex; align-items: center; gap: 4px; height: 100%; }
+#hyperBar b { font-weight: inherit; }
+#hyperPct { font-size: .88em; }
+#hyperBar svg { height: 100%; width: auto; fill: currentColor; }
+#hyperBar i { position: relative; width: 21px; height: 12px; border-radius: 4.5px; background: rgba(255,255,255,.38); overflow: hidden; }
+#hyperBar i u { position: absolute; inset: 0 auto 0 0; background: #fff; }
+#hyperBar i.charging u { background: #34c759; }
+#hyperFace { pointer-events: none; }
+#hyperFace svg { display: block; width: 100%; height: 100%; }
+#hyperBack { font-family: inherit; cursor: pointer; }
+.look-hyper #mainTitle.marquee { text-align: left; -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent); mask-image: linear-gradient(90deg, #000 93%, transparent); animation: hyperMarquee var(--dur) linear infinite; }
+.look-hyper #mainTitle.marquee::after { content: attr(data-t); display: inline-block; text-indent: 0; margin-left: var(--gap); }
+@keyframes hyperMarquee { 0%, 9% { text-indent: 0; } 100% { text-indent: var(--run); } }

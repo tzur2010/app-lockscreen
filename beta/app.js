@@ -940,8 +940,11 @@ let lookPrevMode = null;
 function openLookMatcher(ready) {
   // התאמה לטלפון עצמו לא יורשת את המילים של מראה מוכן שכבר כובה
   if (!lookActive() && config.look && config.look.style) config.look = null;
-  const peek = document.getElementById('photoPeek');
-  if (peek) peek.remove();
+  document.getElementById('lookMatcher').classList.remove('simple');
+  ['photoPeek', 'photoFix'].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) b.remove();
+  });
   const d = readLookFromPhone();
   if (!ready) trackEvent('look_match');
   if (!lookPrevMode) lookPrevMode = config.unlockMode;
@@ -1124,7 +1127,7 @@ function syncLookUI() {
     ? hyper
       ? '✓ מראה HyperOS פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
       : photoActive()
-      ? '✓ המסך מהתמונה שלך פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
+      ? '✓ המסך מהתמונה שלך פעיל, כולל הרקע. אם תבחר למטה טפט מהגלריה, הוא יחליף את הרקע מהתמונה.'
       : `✓ מותאם${config.look.phone ? ' ל-' + config.look.phone : ''}. עכשיו בחר למטה את הטפט שלך מהגלריה.`
     : 'מזהה את הטלפון ולוקח ממנו את הגופן והכיתובים. לפני שמתחילים: צלם מטלפון אחר את המסך שבו אתה מקליד קוד, כדי להשוות ולתקן מה ששונה.';
 }
@@ -1749,6 +1752,7 @@ function renderWallpaperGallery() {
     card.innerHTML = `<span class="wp-thumb-label">${item.label}</span>`;
     card.addEventListener('click', () => {
       localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, item.id);
+      photoOwnWallpaper();
       applyWallpaperToContainer();
       renderWallpaperGallery();
     });
@@ -1807,6 +1811,7 @@ if (cycleWallpaperBtn) {
     const currentId = localStorage.getItem(SELECTED_WALLPAPER_ID_KEY) || 'model_default';
     const nextIndex = (ids.indexOf(currentId) + 1) % ids.length;
     localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, ids[nextIndex]);
+    photoOwnWallpaper();
     applyWallpaperToContainer();
     renderWallpaperGallery();
   });
@@ -5983,6 +5988,7 @@ if (wallpaperFileInput) {
     const file = e.target.files[0];
     compressAndStoreImage(file, WALLPAPER_STORAGE_KEY, () => {
       localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, 'custom');
+      photoOwnWallpaper();
       loadCustomMedia();
       renderWallpaperGallery();
     });
@@ -6379,7 +6385,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.0';
+const APP_VERSION = '15.1';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -6963,7 +6969,7 @@ function initMagicFeatures() {
 const ROUTINES_KEY = 'magic_routines_v1';
 const ACTIVE_ROUTINE_KEY = 'magic_active_routine_v1';
 // הגדרות שלא שייכות לרוטינה (אישיות למכשיר / למראה תפריט ההגדרות)
-const ROUTINE_EXCLUDED_KEYS = ['settingsColorScheme', 'faceSignature', 'faceDescriptor', 'faceIdEnrolled', 'fingerprintEnrolled', 'fingerprintHoldMs', 'fingerprintZoneX', 'fingerprintZoneY', 'fingerprintProfile'];
+const ROUTINE_EXCLUDED_KEYS = ['look', 'settingsColorScheme', 'faceSignature', 'faceDescriptor', 'faceIdEnrolled', 'fingerprintEnrolled', 'fingerprintHoldMs', 'fingerprintZoneX', 'fingerprintZoneY', 'fingerprintProfile'];
 
 function getRoutines() {
   try {
@@ -7124,6 +7130,12 @@ function buildBackupPayload() {
   delete cfg.faceSignature;
   delete cfg.faceDescriptor;
   delete cfg.faceIdEnrolled;
+  // גם מה שנגזר מצילום מסך הנעילה (רקע, סמלים) נשאר רק בטלפון
+  if (cfg.look && cfg.look.photo) {
+    cfg.look = { ...cfg.look };
+    delete cfg.look.photo;
+    if (cfg.look.style === 'photo') cfg.look.on = false;
+  }
   let avatar = '';
   try {
     avatar = localStorage.getItem(REVEAL_AVATAR_KEY) || '';
@@ -7132,7 +7144,11 @@ function buildBackupPayload() {
     v: 1,
     config: cfg,
     force: Boolean(forceUnlockMode),
-    routines: getRoutines(),
+    routines: getRoutines().map((r) => {
+      const c = { ...r.config };
+      delete c.look;
+      return { ...r, config: c };
+    }),
     activeRoutine: localStorage.getItem(ACTIVE_ROUTINE_KEY) || '',
     avatar
   });
@@ -7194,6 +7210,7 @@ function applyBackupPayload(payload) {
   const data = JSON.parse(payload);
   if (!data || !data.config) throw new Error('bad backup');
   const keep = { faceSignature: config.faceSignature, faceDescriptor: config.faceDescriptor, faceIdEnrolled: config.faceIdEnrolled };
+  if (config.look && config.look.photo) keep.look = config.look;
   config = { ...DEFAULT_CONFIG, ...data.config, ...keep };
   localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
   setForceModeState(data.force !== false);
@@ -9374,7 +9391,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
-  { ver: '15.0', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, מסמנים 4 פינות, והאפליקציה בונה ממנו מסך שעובד: מקשים, מחיקה, קוד שגוי והכול. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, mark 4 corners, and the app builds a working screen from it: keys, delete, wrong code and all. The photo stays on your phone. (Android)'] },
+  { ver: '15.1', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, מקשים, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, keys, delete and wrong code. The photo stays on your phone. (Android)'] },
   { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },

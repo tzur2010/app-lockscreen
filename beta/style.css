@@ -4452,3 +4452,9 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 .pw-field { display: grid; gap: 6px; }
 .photo-wizard .look-text { user-select: text; -webkit-user-select: text; }
 .look-text.miss { border-color: #f87171; }
+.pw-busy { margin: auto; padding: 0 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; font-size: 15px; line-height: 1.5; }
+.pw-busy b { font-size: 19px; }
+.pw-busy button { flex: none; width: 240px; min-height: 48px; border: none; border-radius: 12px; font: inherit; }
+.pw-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #27304a; border-top-color: #22d3ee; animation: pwSpin .8s linear infinite; }
+@keyframes pwSpin { to { rotate: 360deg; } }
+.look-matcher.simple .look-chips, .look-matcher.simple .look-controls, .look-matcher.simple .look-frame, .look-matcher.simple #lookFound, .look-matcher.simple #lookResetBtn, .look-matcher.simple .look-touch { display: none !important; }

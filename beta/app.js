@@ -6385,7 +6385,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.1';
+const APP_VERSION = '15.2';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9391,7 +9391,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
-  { ver: '15.1', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, מקשים, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, keys, delete and wrong code. The photo stays on your phone. (Android)'] },
+  { ver: '15.2', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, צורת המקשים והצבעים, השורה העליונה, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, key shapes and colours, status bar, delete and wrong code. The photo stays on your phone. (Android)'] },
   { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },

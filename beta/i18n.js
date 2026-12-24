@@ -535,6 +535,7 @@
     'שפה': 'Language',
 
     // מסך הנעילה המזויף
+    'נסה עכשיו, בלי הרשמה': 'Try it now, no sign-up',
     'החלק למעלה כדי לפתוח': 'Swipe up to unlock',
     'הזן קוד גישה': 'Enter Passcode',
     'הזן קוד PIN': 'Enter PIN',

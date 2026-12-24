@@ -73,7 +73,7 @@ function triggerHaptic(msOrPattern) {
 
 let pinAudioCtx = null;
 function playKeyClickSound() {
-  if (typeof config !== 'undefined' && config && config.keySound === false) return;
+  if (typeof config !== 'undefined' && config && !config.keySound) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -519,10 +519,12 @@ const DEFAULT_CONFIG = {
   lockOwnerInfo: '',            // טקסט אישי במסך הנעילה (כמו "פרטי קשר" בסמסונג)
   deviceModel: 's26',           // 's20'..'s26' | 'iphone12'..'iphone18'
   unlockMode: 'pin',            // 'pin' | 'pattern' | 'words' | 'swipe'
-  pinLength: 4,                 // 4 | 6 (אורך קוד PIN: 4 או 6 ספרות)
+  look: null,                   // "התאם לטלפון שלי": גופן, כיתובים וכיוונים (ראה applyLook)
+  pinLength: 4,                 // 4 | 6 | 0 (0 = כל אורך, הצופה לוחץ על אישור)
   unlockAttemptMode: 'immediate', // ישן - נשמר רק לתאימות להגדרות קודמות
   unlockOnAttempt: null,        // 1..5 - באיזה ניסיון הטלפון ייפתח (בכפיית פתיחה)
-  keySound: true,               // צליל מקשים מקורי של סמסונג
+  keySound: false,              // צליל מקשים: כבוי, כמו ברוב הטלפונים
+  keySoundV: 2,                 // סימון: הצליל שנדלק לבד בגרסאות ישנות כבר כובה פעם אחת
   unlockTargetScreen: 'homescreen', // 'homescreen' | 'notes'
   registeredPasscode: '1234',   // הסיסמה האישית שנרשמה ב-Setup (עבור PIN / מקלדת)
   registeredPattern: '12369',   // הדפוס האישי שנרשם ב-Setup (עבור Pattern בלבד)
@@ -541,6 +543,7 @@ const DEFAULT_CONFIG = {
   hapticPeek: true,
   chameleonClock: true,
   holdPeek: true,
+  afterPeek: false,             // הצצה אחרי הפתיחה: התראה שקטה ומוסווית במגירת ההתראות של הטלפון
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
@@ -586,6 +589,629 @@ const DEFAULT_CONFIG = {
 };
 
 let config = loadConfig();
+
+// ============================================================================
+// ✨ "התאם לטלפון שלי": קוראים מהטלפון את מה שאפשר (יצרן, גופן, נוסח הכיתובים, חור המצלמה),
+// ואת השאר הקוסם מכוון פעם אחת מול הטלפון האמיתי שלו. הכול נשמר ב-config.look.
+// ============================================================================
+const LOOK_PARTS = {
+  title: { he: 'הכותרת', sel: '#mainTitle', ctl: ['text', 's', 'y', 'hide'] },
+  sub: { he: 'השורה השנייה', sel: '#subTitle', ctl: ['text', 's', 'y', 'hide'] },
+  dots: { he: 'הנקודות', sel: '#pinDots', ctl: ['s', 'y', 'gap'] },
+  keys: { he: 'המקשים', sel: '#numericKeypad', ctl: ['s', 'y', 'gx', 'gy', 'fill', 'frame'] },
+  digits: { he: 'הספרות', sel: '.key-number', ctl: ['s', 'w', 'letters'] },
+  emer: { he: 'שיחת חירום', sel: '#samsungEmergencyBtn', ctl: ['text', 's', 'y', 'hide', 'frame'] },
+  fp: { he: 'טביעת אצבע', sel: '#fingerprintContainer', ctl: ['s', 'y', 'hide'] },
+  bg: { he: 'הרקע', sel: '', ctl: ['blur', 'dark'] }
+};
+// כל כיוון: שם, ערך התחלתי, קפיצה, מינימום, מקסימום
+const LOOK_CTL = {
+  s: ['גודל', 100, 2, 40, 220],
+  y: ['גובה במסך', 0, 2, -400, 400],
+  gap: ['רווח', 14, 1, 2, 50],
+  gx: ['רווח לרוחב', 0, 4, -120, 160],
+  gy: ['רווח לגובה', 0, 1, -12, 50],
+  fill: ['בהירות העיגול', 16, 2, 0, 80],
+  w: ['עובי', 400, 100, 100, 900],
+  blur: ['טשטוש', 14, 2, 0, 60],
+  dark: ['כהות', 45, 3, 0, 95]
+};
+const LOOK_FLAGS = { hide: 'להסתיר', frame: 'בלי מסגרת', letters: 'בלי אותיות מתחת לספרות' };
+
+function lookActive() {
+  return Boolean(config.look && config.look.on) && config.osTheme !== 'ios';
+}
+
+function lookAdj(part) {
+  return (config.look && config.look.adj && config.look.adj[part]) || {};
+}
+
+// עוצמת העיגול ורווח הנקודות מתחילים מהערך של העיצוב הנוכחי, כדי שהלחיצה הראשונה לא תקפיץ את המראה
+function lookDefault(part, key) {
+  const brand = currentAndroidBrand();
+  if (part === 'dots' && key === 'gap') return { samsung: 14, pixel: 12, xiaomi: 18 }[brand];
+  if (part === 'keys' && key === 'fill' && brand === 'xiaomi') return 0;
+  if (part === 'digits' && key === 'w' && brand === 'xiaomi') return 300;
+  return LOOK_CTL[key][1];
+}
+
+function lookVal(part, key) {
+  const v = lookAdj(part)[key];
+  return Number.isFinite(v) ? v : lookDefault(part, key);
+}
+
+function buildLookCss() {
+  const base = '.phone-container.look-on';
+  const pin = base + '.mode-pin-active';
+  const has = (p, k) => Number.isFinite(lookAdj(p)[k]);
+  const out = [];
+  // system-ui = הגופן שמוגדר בטלפון עצמו
+  const hyper = hyperActive();
+  const photo = photoActive();
+  if (photo) out.push(buildPhotoCss());
+  if (hyper) out.push(buildHyperCss()); // קודם המקומות שנמדדו, ואחריהם תיקונים ידניים
+  if (config.look.font) out.push(`${base}{font-family:system-ui,sans-serif}`);
+  Object.keys(LOOK_PARTS).forEach((p) => {
+    const part = LOOK_PARTS[p];
+    if (!part.sel || (photo && p === 'fp')) return; // בתמונה הסמל נפרד מאזור הלחיצה
+    const css = [];
+    if (has(p, 's')) css.push(`scale:${lookVal(p, 's') / 100}`);
+    if (has(p, 'y')) css.push(`translate:0 ${lookVal(p, 'y')}px`);
+    if (p === 'dots' && has(p, 'gap')) css.push(`gap:${lookVal(p, 'gap')}px`);
+    if (p === 'digits' && has(p, 'w')) css.push(`font-weight:${lookVal(p, 'w')}`);
+    if (lookAdj(p).hide) css.push('visibility:hidden!important');
+    if (css.length) out.push(`${pin} ${part.sel}{${css.join(';')}}`);
+  });
+  const brand = currentAndroidBrand();
+  const grid = { samsung: [290, 11], pixel: [300, 14], xiaomi: [300, 8] }[brand];
+  if (!hyper && !photo && has('keys', 'gx')) out.push(`${pin} #numericKeypad{max-width:${grid[0] + lookVal('keys', 'gx')}px}`);
+  if (!hyper && !photo && has('keys', 'gy')) out.push(`${pin} #numericKeypad{row-gap:${Math.max(0, grid[1] + lookVal('keys', 'gy'))}px}`);
+  // בפיקסל כפתורי המחיקה והאישור צבועים אחרת - לא נוגעים בהם
+  const keySel = brand === 'samsung' ? '.key-btn' : '.key-btn[data-digit]';
+  if (has('keys', 'fill')) out.push(`${pin} ${keySel}:not(.is-pressed){background:rgba(255,255,255,${lookVal('keys', 'fill') / 100})}`);
+  if (lookAdj('keys').frame) out.push(`${pin} .key-btn{border-color:transparent}`);
+  if (lookAdj('digits').letters) out.push(`${pin} .key-letters{display:none}`);
+  if (lookAdj('emer').frame) out.push(`${pin} #samsungEmergencyBtn{background:transparent;border-color:transparent}`);
+  const blur = lookVal('bg', 'blur');
+  out.push(`${base}:not(.clock-mode-active) .lockscreen-dim-backdrop{background:rgba(0,0,0,${lookVal('bg', 'dark') / 100});-webkit-backdrop-filter:blur(${blur}px);backdrop-filter:blur(${blur}px)}`);
+  return out.join('\n');
+}
+
+function applyLook() {
+  let st = document.getElementById('lookStyle');
+  if (!st) {
+    st = document.createElement('style');
+    st.id = 'lookStyle';
+    document.head.appendChild(st);
+  }
+  const on = lookActive();
+  phoneContainer.classList.toggle('look-on', on);
+  const hyper = hyperActive();
+  if (hyper) ensureHyperDom();
+  phoneContainer.classList.toggle('look-hyper', hyper);
+  phoneContainer.classList.toggle('look-photo', photoActive());
+  syncPhotoLayer();
+  st.textContent = on ? buildLookCss() : '';
+  syncHyperBack();
+  if (on && currentAndroidBrand() === 'samsung' && typeof config.look.pill === 'boolean') {
+    phoneContainer.classList.toggle('oneui-pill', config.look.pill);
+  }
+  // הטלפון האמיתי כבר מגיע עם חור במסך - לא מציירים עוד אחד
+  if (on && config.look.realHole && cameraPunchHole) cameraPunchHole.style.display = 'none';
+  const emer = document.getElementById('samsungEmergencyBtn');
+  if (emer) {
+    if (!emer.dataset.orig) emer.dataset.orig = emer.textContent;
+    const text = on && config.look.texts ? config.look.texts.emer : undefined;
+    emer.textContent = typeof text === 'string' ? text : emer.dataset.orig;
+  }
+  syncLookUI();
+}
+
+// הנוסח שנקרא מהטלפון או שהקוסם כתב, במקום הנוסח המובנה
+function applyLookTexts() {
+  const t = lookActive() && config.look.texts && config.look.texts[config.unlockMode];
+  if (!t) return;
+  if (typeof t.title === 'string') mainTitle.textContent = t.title;
+  if (typeof t.sub === 'string') subTitle.textContent = t.sub;
+  syncHyperTitle();
+}
+
+function lookWrongText(fallback) {
+  const w = lookActive() && config.look.wrong;
+  if (!w || !/שגוי/.test(fallback)) return fallback;
+  if (photoActive() && config.unlockMode === 'pin' && config.look.photo.wrong) return config.look.photo.wrong;
+  // במראה באנגלית גם השגיאה באנגלית, אלא אם הטלפון עצמו נתן נוסח באנגלית
+  if (hyperActive() && config.unlockMode === 'pin') return w.pin && !/[\u0590-\u05FF]/.test(w.pin) ? w.pin : 'Wrong PIN';
+  return w[config.unlockMode] || fallback;
+}
+
+function hasNativeLook() {
+  return Boolean(window.AndroidNative && typeof window.AndroidNative.readDeviceLook === 'function');
+}
+
+function lookBrandFor(maker) {
+  const m = String(maker || '').toLowerCase();
+  if (m.includes('samsung')) return 'samsung';
+  if (/xiaomi|redmi|poco/.test(m)) return 'xiaomi';
+  return 'pixel'; // גוגל, מוטורולה, וואן-פלוס ואחרים: הכי קרוב לאנדרואיד הנקי
+}
+
+function lookModelFor(brand, model, sdk) {
+  const m = String(model || '').toUpperCase();
+  if (brand === 'samsung') {
+    const s = m.match(/^SM-(G98|G99|S90|S91|S92|S93|S94)/);
+    const map = { G98: 's20', G99: 's21', S90: 's22', S91: 's23', S92: 's24', S93: 's25', S94: 's26' };
+    return s ? map[s[1]] : sdk >= 35 ? 's25' : 's24';
+  }
+  if (brand === 'xiaomi') return 'xiaomi15';
+  const p = m.match(/PIXEL (\d+)/);
+  return 'pixel' + Math.min(10, Math.max(7, p ? Number(p[1]) : 9));
+}
+
+// קורא מהטלפון וממלא את ההתאמה. כיוונים ידניים שכבר נעשו נשמרים.
+function readLookFromPhone() {
+  const look = { on: true, font: false, adj: {}, texts: {}, wrong: {}, ...(config.look || {}) };
+  look.on = true;
+  let d = null;
+  if (hasNativeLook()) {
+    try {
+      d = JSON.parse(window.AndroidNative.readDeviceLook(false));
+    } catch (e) {}
+  }
+  if (d && d.maker) {
+    const brand = lookBrandFor(d.maker);
+    config.osTheme = 'samsung'; // = משפחת האנדרואיד
+    if (look.style !== 'hyper') {
+      config.androidBrand = brand;
+      config.deviceModel = lookModelFor(brand, d.model, d.sdk);
+    }
+    look.font = true;
+    look.realHole = true;
+    look.pill = d.sdk >= 35;
+    look.fontScale = d.fontScale > 0 ? d.fontScale : 1;
+    look.phone = `${d.maker} ${d.model}`.trim();
+    const s = d.strings || {};
+    const put = (mode, text) => {
+      if (text && !(look.texts[mode] && typeof look.texts[mode].title === 'string')) look.texts[mode] = { ...(look.texts[mode] || {}), title: text };
+    };
+    put('pin', s.pin);
+    put('words', s.password);
+    put('pattern', s.pattern);
+    if (s.emergency && typeof look.texts.emer !== 'string') look.texts.emer = s.emergency;
+    look.wrong = { pin: s.wrongPin || '', words: s.wrongPassword || '', pattern: s.wrongPattern || '' };
+    if (d.carrier && !config.carrierText) config.carrierText = String(d.carrier).slice(0, 40);
+  }
+  config.look = look;
+  saveConfig();
+  return d;
+}
+
+// ----------------------------------------------------------------------------
+// מראה "HyperOS" (שיאומי / רדמי / פוקו, באנגלית): נמדד מצילום של טלפון אמיתי, על מסך של 393x873
+// ----------------------------------------------------------------------------
+const HYPER = {
+  W: 393, H: 873,
+  cols: [89, 196.5, 304], rows: [472, 541.5, 611, 680.5],
+  texts: { title: 'Enter PIN or use fingerprint to unlock', sub: 'Tap above to use Face unlock', emer: 'EMERGENCY', back: 'BACK', del: 'DELETE' }
+};
+const HYPER_ICONS = {
+  alarm: '<path d="M12 6a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zm3.6 11.1L11.2 14V9h1.6v4.2l3.8 2.6zM3 6.6 7 3.2l1.1 1.3-4 3.4zM21 6.6l-4-3.4-1.1 1.3 4 3.4z"/>',
+  bt: '<path d="M12.6 2v7.9L8 5.6 6.7 7l5 5-5 5L8 18.4l4.6-4.3V22h.8l5.2-5.2-4.8-4.8 4.8-4.8L13.4 2zm1.8 4.6 1.3 1.3-1.3 1.3zm0 8.2 1.3 1.3-1.3 1.3z"/>',
+  mute: '<path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6.2V11c0-3-1.7-5.6-4.6-6.3V4a1.4 1.4 0 0 0-2.8 0v.7c-.8.2-1.5.5-2.1 1zM4 3.3 2.7 4.6l4 4A7 7 0 0 0 6 11v5l-2 2v1h13.2l2.6 2.6 1.3-1.3z"/>',
+  plane: '<path d="M22 12c0-.9-.8-1.6-1.7-1.6h-5L10.6 3H8.5l2.3 7.4H6L4.4 8.3H2.8L4 12l-1.2 3.7h1.6L6 13.6h4.8L8.500 21h2.100l4.700-7.400h5c.900 0 1.700-.700 1.700-1.600z"/>'
+};
+
+function hyperActive() {
+  return lookActive() && config.look.style === 'hyper';
+}
+
+function ensureHyperDom() {
+  if (document.getElementById('hyperBar')) return;
+  const icon = (n) => `<svg viewBox="0 0 24 24" data-ic="${n}">${HYPER_ICONS[n]}</svg>`;
+  const bar = document.createElement('div');
+  bar.id = 'hyperBar';
+  bar.innerHTML = `<div>${icon('alarm')}<b id="hyperTime"></b></div><div>${icon('bt')}${icon('mute')}${icon('plane')}<i id="hyperBat"><u></u></i><b id="hyperPct"></b></div>`;
+  const face = document.createElement('div');
+  face.id = 'hyperFace';
+  face.innerHTML = '<svg viewBox="0 0 29 29" fill="none" stroke="#e4e6ea" stroke-linecap="round"><circle cx="14.500" cy="14.500" r="13" stroke-width="2.600"/><path d="M10.200 10.600v2.200M18.800 10.600v2.200" stroke-width="2.200"/><path d="M10.600 18.200c2.200 2 5.600 2 7.800 0" stroke-width="2"/></svg>';
+  const back = document.createElement('button');
+  back.type = 'button';
+  back.id = 'hyperBack';
+  back.addEventListener('click', () => {
+    if (passwordInput && passwordInput.value) keypadBackspaceBtn.click();
+    else if (samsungBackBtn) samsungBackBtn.click();
+  });
+  phoneContainer.append(bar, face, back);
+  // השעה והסוללה מגיעות מהשורה הרגילה (כולל ההצצה בשעון), כאן רק מציירים אותן אחרת
+  const time = document.getElementById('statusTime');
+  const pct = document.getElementById('samsungBatteryText');
+  const sync = () => {
+    document.getElementById('hyperTime').textContent = time.textContent;
+    document.getElementById('hyperPct').textContent = pct.textContent;
+    bar.querySelector('u').style.width = (parseInt(pct.textContent, 10) || 0) + '%';
+  };
+  const mo = new MutationObserver(sync);
+  [time, pct].forEach((el) => mo.observe(el, { childList: true, characterData: true, subtree: true }));
+  sync();
+  if (navigator.getBattery) {
+    navigator.getBattery().then((b) => {
+      const ch = () => document.getElementById('hyperBat').classList.toggle('charging', b.charging);
+      b.addEventListener('chargingchange', ch);
+      ch();
+    }).catch(() => {});
+  }
+}
+
+function syncHyperBack() {
+  const typed = Boolean(passwordInput && passwordInput.value);
+  syncPhotoBack(typed);
+  const back = document.getElementById('hyperBack');
+  if (!back) return;
+  back.textContent = typed ? HYPER.texts.del : HYPER.texts.back;
+}
+
+// כותרת ארוכה מהמסך נגללת כמו באנדרואיד: הפסקה קצרה, ואז 30 נקודות בשנייה
+function syncHyperTitle() {
+  const t = mainTitle.textContent;
+  mainTitle.dataset.t = t;
+  mainTitle.classList.remove('marquee');
+  if (!(hyperActive() || (photoActive() && config.unlockMode === 'pin')) || !mainTitle.clientWidth) return;
+  const cs = getComputedStyle(mainTitle);
+  const g = document.createElement('canvas').getContext('2d');
+  g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const w = g.measureText(t).width;
+  if (w <= mainTitle.clientWidth) return;
+  const gap = mainTitle.clientWidth / 3;
+  mainTitle.style.setProperty('--gap', gap + 'px');
+  mainTitle.style.setProperty('--run', -(w + gap) + 'px');
+  mainTitle.style.setProperty('--dur', (w + gap) / 30 + 1.2 + 's');
+  mainTitle.classList.add('marquee');
+}
+
+function buildHyperCss() {
+  const all = '.phone-container.look-hyper';
+  const pin = all + '.mode-pin-active';
+  const fx = (phoneContainer.clientWidth || window.innerWidth) / HYPER.W;
+  const fy = (phoneContainer.clientHeight || window.innerHeight) / HYPER.H;
+  const k = fx / (config.look.fontScale || 1);
+  const n = (v) => Math.round(v * 100) / 100 + 'px';
+  const at = (cx, cy, w, h) => `left:${n((cx - w / 2) * fx)};top:${n(cy * fy - (h * fx) / 2)};width:${n(w * fx)};height:${n(h * fx)};`;
+  const f = (size, weight) => `font-size:${n(size * k)};font-weight:${weight};`;
+  const out = [];
+  const put = (sel, css, scope = pin) => out.push(`${scope} ${sel}{${css}}`);
+  out.push(`${all},${all} *{font-family:Roboto,sans-serif!important}`);
+  put('.status-left,.phone-container.look-hyper .status-right,.phone-container.look-hyper .lock-icon', 'opacity:0!important', all);
+  put('#hyperBar', `position:absolute!important;display:flex;left:${n(29 * fx)};right:${n(27 * fx)};top:${n(15 * fy)};height:${n(16 * fx)};${f(14.300, 600)}`, all);
+  put('#hyperFace', `position:absolute!important;display:block;${at(196.500, 70.500, 29, 29)}`);
+  put('#viewPin', 'position:absolute!important;inset:0;display:block;pointer-events:none');
+  put('#numericKeypad', 'position:absolute;display:block;inset:0;max-width:none;margin:0');
+  const S = 72;
+  put('.key-btn', 'position:absolute;pointer-events:auto;background:transparent;border:none;display:block');
+  put('.key-btn.is-pressed', 'background:rgba(255,255,255,.16)');
+  '1234567890'.split('').forEach((d, i) => {
+    const cx = d === '0' ? HYPER.cols[1] : HYPER.cols[i % 3];
+    const cy = d === '0' ? HYPER.rows[3] : HYPER.rows[Math.floor(i / 3)];
+    put(`.key-btn[data-digit="${d}"]`, at(cx, cy + 8, S, S - 6));
+  });
+  put('#keypadBackspaceBtn', 'display:none');
+  put('#keypadOkBtn', `visibility:hidden;${at(HYPER.cols[2], HYPER.rows[3], S, S - 6)}`);
+  out.push(`${pin}.pin-free #keypadOkBtn{visibility:visible}`);
+  put('.key-number', `position:absolute;left:0;right:0;text-align:center;top:${n((S / 2 - 11 - 16.500) * fx)};line-height:${n(33 * fx)};color:#fff;${f(33, 500)}`);
+  put('.key-letters', `position:absolute;left:0;right:0;text-align:center;top:${n((S / 2 + 5.300) * fx)};line-height:${n(12 * fx)};letter-spacing:0;opacity:1;color:rgba(255,255,255,.86);${f(9.800, 400)}`);
+  put('.key-btn[data-digit="0"] .key-letters', 'font-size:0');
+  put('.key-btn[data-digit="0"] .key-letters::after', `content:"+";${f(9.800, 400)}`);
+  put('#lockHeaderArea', 'position:absolute!important;inset:0;margin:0;display:block;pointer-events:none;direction:ltr');
+  put('#titleGroup', 'position:absolute;inset:0');
+  put('#mainTitle', `position:absolute;margin:0;white-space:nowrap;overflow:hidden;text-align:center;line-height:${n(28 * fx)};${at(216.500, 120, 277, 28)}${f(20.600, 600)}`);
+  put('#subTitle', `display:block!important;position:absolute;margin:0;max-width:none;white-space:nowrap;text-align:center;color:rgba(255,255,255,.58);line-height:${n(20 * fx)};${at(196.500, 150.500, 340, 20)}${f(14.900, 400)}`);
+  put('#errorMsg', `position:absolute;left:0;right:0;margin:0;text-align:center;line-height:${n(28 * fx)};top:${n(120 * fy - 14 * fx)};${f(20.600, 600)}`);
+  put('#pinDots', `position:absolute!important;margin:0;min-height:0;gap:${n(19.300 * fx)};${at(197.500, 378, 393, 14)}`);
+  put('.pin-dynamic-dot', `width:${n(13.700 * fx)};height:${n(13.700 * fx)};border:${n(2.500 * fx)} solid #f2f3f5;background:transparent;box-sizing:border-box;box-shadow:none`);
+  put('.pin-dynamic-dot.filled', 'background:#f2f3f5');
+  const foot = `position:absolute!important;margin:0;padding:0;background:transparent;border:none;color:#e6e8ee;direction:ltr;white-space:nowrap;${f(16.700, 500)}`;
+  put('#samsungEmergencyBtn', foot + at(88, 784, 130, 44));
+  put('#hyperBack', 'display:block;' + foot + at(302.500, 784, 100, 44));
+  put('#samsungFooter', 'position:absolute!important;inset:0;margin:0;pointer-events:none');
+  put('#samsungBackBtn', 'visibility:hidden');
+  put('#fingerprintContainer', `display:block!important;position:absolute;margin:0;pointer-events:auto;border-radius:50%;box-sizing:border-box;border:${n(5.200 * fx)} solid #d3d7e2;${at(195.500, 782.500, 57.500, 57.500)}`, pin + ":not(.clock-mode-active)");
+  put('#fingerprintContainer > *', 'display:none!important', pin + ':not(.clock-mode-active)');
+  return out.join('\n');
+}
+
+// מתחיל את המראה המוכן מאפס: אותם מקומות, אותן מילים, בלי כיוונים קודמים
+function applyHyperStyle() {
+  config.osTheme = 'samsung'; // = משפחת האנדרואיד
+  config.androidBrand = 'xiaomi';
+  config.deviceModel = 'xiaomi15';
+  config.look = { on: true, style: 'hyper', adj: {}, wrong: {}, texts: { pin: { title: HYPER.texts.title, sub: HYPER.texts.sub }, emer: HYPER.texts.emer } };
+  readLookFromPhone();
+}
+
+function chooseHyperLook() {
+  trackEvent('look_hyper');
+  applyHyperStyle();
+  config.unlockMode = 'pin';
+  config.pinLength = 8; // כמו בצילום. אפשר לשנות ב"איזו נעילה להציג?"
+  openLookMatcher(true);
+}
+
+let lookPart = 'title';
+let lookPrevMode = null;
+
+function openLookMatcher(ready) {
+  // התאמה לטלפון עצמו לא יורשת את המילים של מראה מוכן שכבר כובה
+  if (!lookActive() && config.look && config.look.style) config.look = null;
+  document.getElementById('lookMatcher').classList.remove('simple');
+  if (typeof photoEditStop === 'function') photoEditStop();
+  ['photoPeek', 'photoFix', 'photoWall'].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b) b.remove();
+  });
+  const d = readLookFromPhone();
+  if (!ready) trackEvent('look_match');
+  if (!lookPrevMode) lookPrevMode = config.unlockMode;
+  config.unlockMode = 'pin'; // רק למסך הכיוון, לא נשמר
+  applyConfigToUI();
+  phoneContainer.classList.remove('clock-mode-active');
+  closeSettingsSheet();
+  renderIosPinDots('12');
+  document.getElementById('lookMatcher').style.display = 'block';
+  document.getElementById('lookPanel').classList.remove('at-top');
+  document.getElementById('lookTitle').textContent = hyperActive() || photoActive() ? 'ככה זה ייראה. משהו שונה? לחץ עליו' : 'לחץ על מה ששונה מהטלפון שלך';
+  document.getElementById('lookFound').textContent = hyperActive() ? 'HyperOS' : d && d.maker ? `זוהה: ${config.look.phone}` : 'כיוון ידני';
+  selectLookPart('title');
+}
+
+function closeLookMatcher() {
+  if (typeof photoEditStop === 'function') photoEditStop();
+  document.getElementById('lookMatcher').style.display = 'none';
+  if (lookPrevMode) config.unlockMode = lookPrevMode;
+  lookPrevMode = null;
+  saveConfig();
+  applyConfigToUI();
+  openSettingsSheet();
+  syncLookUI();
+}
+
+function saveLook() {
+  const mode = config.unlockMode;
+  if (lookPrevMode) config.unlockMode = lookPrevMode;
+  saveConfig();
+  config.unlockMode = mode;
+}
+
+function refreshLook() {
+  applyLook();
+  updateHeaderTitles();
+  saveLook();
+  drawLookFrame();
+}
+
+function setLookAdj(part, key, value) {
+  if (!config.look.adj[part]) config.look.adj[part] = {};
+  config.look.adj[part][key] = value;
+  refreshLook();
+}
+
+function lookRect(part) {
+  if (part === 'digits') part = 'keys';
+  const el = LOOK_PARTS[part].sel && document.querySelector(LOOK_PARTS[part].sel);
+  const r = el && el.getBoundingClientRect();
+  return r && r.width && r.height ? r : null;
+}
+
+function drawLookFrame() {
+  const f = document.getElementById('lookFrame');
+  const r = lookRect(lookPart);
+  f.style.display = r ? 'block' : 'none';
+  if (!r) return;
+  f.style.left = r.left - 6 + 'px';
+  f.style.top = r.top - 6 + 'px';
+  f.style.width = r.width + 12 + 'px';
+  f.style.height = r.height + 12 + 'px';
+}
+
+function selectLookPart(part) {
+  lookPart = part;
+  const chips = document.getElementById('lookChips');
+  chips.innerHTML = '';
+  Object.keys(LOOK_PARTS).forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'look-chip' + (p === part ? ' active' : '');
+    b.textContent = LOOK_PARTS[p].he;
+    b.addEventListener('click', () => selectLookPart(p));
+    chips.appendChild(b);
+    if (p === part) setTimeout(() => b.scrollIntoView({ block: 'nearest', inline: 'center' }), 0);
+  });
+  // הפאנל עובר לצד השני כשהוא מסתיר את מה שמכוונים
+  const r = lookRect(part);
+  if (r) document.getElementById('lookPanel').classList.toggle('at-top', r.top + r.height / 2 > window.innerHeight * 0.55);
+  renderLookControls();
+  drawLookFrame();
+}
+
+function renderLookControls() {
+  const box = document.getElementById('lookControls');
+  box.innerHTML = '';
+  // במראה מוכן המרווחים כבר מדויקים, ואין מה לכוון בהם
+  const hyper = hyperActive() || photoActive();
+  LOOK_PARTS[lookPart].ctl.filter((key) => !(hyper && (key === 'gx' || key === 'gy'))).forEach((key) => {
+    const row = document.createElement('div');
+    row.className = 'look-row';
+    if (key === 'text') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 90;
+      input.className = 'look-text';
+      input.dataset.look = 'text';
+      const el = document.querySelector(LOOK_PARTS[lookPart].sel);
+      input.value = el ? el.textContent : '';
+      input.placeholder = 'מה כתוב שם בטלפון שלך?';
+      // המקלדת עולה מלמטה - בזמן הכתיבה הפאנל למעלה
+      const panel = document.getElementById('lookPanel');
+      const wasTop = panel.classList.contains('at-top');
+      input.addEventListener('focus', () => panel.classList.add('at-top'));
+      input.addEventListener('blur', () => panel.classList.toggle('at-top', wasTop));
+      input.addEventListener('input', () => {
+        const t = config.look.texts;
+        if (lookPart === 'emer') t.emer = input.value;
+        else t.pin = { ...(t.pin || {}), [lookPart]: input.value };
+        refreshLook();
+      });
+      row.appendChild(input);
+    } else if (LOOK_FLAGS[key]) {
+      const label = document.createElement('label');
+      label.className = 'look-flag';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.dataset.look = key;
+      cb.checked = Boolean(lookAdj(lookPart)[key]);
+      cb.addEventListener('change', () => setLookAdj(lookPart, key, cb.checked));
+      const txt = document.createElement('span');
+      txt.textContent = LOOK_FLAGS[key];
+      label.append(cb, txt);
+      row.appendChild(label);
+    } else {
+      const name = document.createElement('span');
+      name.textContent = LOOK_CTL[key][0];
+      const mk = (sign, dir) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'look-step';
+        b.textContent = sign;
+        b.dataset.look = key + sign;
+        let hold = null;
+        // לחיצה ארוכה ממשיכה לזוז לבד
+        const stop = () => clearInterval(hold);
+        b.addEventListener('pointerdown', () => {
+          clearInterval(hold);
+          const part = lookPart;
+          const t0 = Date.now();
+          hold = setInterval(() => {
+            if (!b.matches(':active') && Date.now() - t0 > 300) return stop();
+            if (Date.now() - t0 > 400) {
+              const [, , step, min, max] = LOOK_CTL[key];
+              setLookAdj(part, key, Math.min(max, Math.max(min, lookVal(part, key) + dir * step)));
+              val.textContent = lookVal(part, key);
+            }
+          }, 70);
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => b.addEventListener(n, stop));
+        b.addEventListener('click', () => {
+          stop();
+          const [, , step, min, max] = LOOK_CTL[key];
+          setLookAdj(lookPart, key, Math.min(max, Math.max(min, lookVal(lookPart, key) + dir * step)));
+          val.textContent = lookVal(lookPart, key);
+        });
+        return b;
+      };
+      const val = document.createElement('b');
+      val.textContent = lookVal(lookPart, key);
+      const up = key === 'y';
+      row.append(name, mk(up ? '▲' : '−', -1), val, mk(up ? '▼' : '+', 1));
+    }
+    box.appendChild(row);
+  });
+}
+
+function syncLookUI() {
+  const st = document.getElementById('lookStatus');
+  if (!st) return;
+  const card = document.getElementById('lookCard');
+  if (card) card.style.display = config.osTheme === 'ios' ? 'none' : '';
+  const on = lookActive();
+  document.getElementById('lookOffBtn').style.display = on ? '' : 'none';
+  document.getElementById('lookEditBtn').style.display = photoActive() ? '' : 'none';
+  document.getElementById('lookReportBtn').style.display = hasNativeLook() ? '' : 'none';
+  const hyper = hyperActive();
+  document.getElementById('lookHyperBtn').style.display = hyper ? 'none' : '';
+  document.getElementById('lookMatchBtn').textContent = hyper || photoActive() ? 'כיוון ידני' : 'התאם לטלפון שלי';
+  st.textContent = on
+    ? hyper
+      ? '✓ מראה HyperOS פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
+      : photoActive()
+      ? '✓ המסך מהתמונה שלך פעיל, כולל הרקע. אם תבחר למטה טפט מהגלריה, הוא יחליף את הרקע מהתמונה.'
+      : `✓ מותאם${config.look.phone ? ' ל-' + config.look.phone : ''}. עכשיו בחר למטה את הטפט שלך מהגלריה.`
+    : '';
+}
+
+function initLook() {
+  const q = (id) => document.getElementById(id);
+  if (!q('lookMatchBtn')) return;
+  q('lookMatchBtn').addEventListener('click', () => openLookMatcher());
+  q('lookHyperBtn').addEventListener('click', chooseHyperLook);
+  q('lookDoneBtn').addEventListener('click', closeLookMatcher);
+  q('lookResetBtn').addEventListener('click', () => {
+    if (hyperActive()) applyHyperStyle();
+    else if (photoActive()) config.look.adj = {};
+    else {
+      config.look = null;
+      readLookFromPhone();
+    }
+    config.unlockMode = 'pin';
+    refreshLook();
+    selectLookPart(lookPart);
+  });
+  q('lookOffBtn').addEventListener('click', () => {
+    config.look.on = false;
+    saveConfig();
+    applyConfigToUI();
+    syncLookUI();
+  });
+  q('lookReportBtn').addEventListener('click', () => {
+    try {
+      const d = JSON.parse(window.AndroidNative.readDeviceLook(true));
+      window.AndroidNative.shareText('LOOK 1\n' + JSON.stringify({ phone: d,  style: (config.look && config.look.style) || '', adj: config.look && config.look.adj, texts: config.look && config.look.texts }));
+    } catch (e) {
+      q('lookStatus').textContent = 'הדוח לא נוצר. נסה שוב.';
+    }
+  });
+  // נגיעה בחלק במסך בוחרת אותו, וגרירה מזיזה אותו למעלה ולמטה
+  const layer = q('lookTouch');
+  let drag = null;
+  layer.addEventListener('pointerdown', (e) => {
+    // כששני חלקים קרובים נבחר הקטן מביניהם
+    const area = (p) => lookRect(p).width * lookRect(p).height;
+    const hit = ['title', 'sub', 'dots', 'keys', 'emer', 'fp'].filter((p) => {
+      const r = lookRect(p);
+      const el = document.querySelector(LOOK_PARTS[p].sel);
+      if (p === 'fp' && el && getComputedStyle(el).visibility === 'hidden') return false;
+      return r && e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 8 && e.clientY < r.bottom + 8;
+    }).sort((a, b) => area(a) - area(b))[0];
+    if (!hit) return;
+    if (hit !== lookPart && !(hit === 'keys' && lookPart === 'digits')) selectLookPart(hit);
+    drag = { part: hit, y: e.clientY, from: lookVal(hit, 'y'), moved: false };
+    try {
+      layer.setPointerCapture(e.pointerId);
+    } catch (err) {}
+  });
+  layer.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dy = Math.round(e.clientY - drag.y);
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    drag.moved = true;
+    const [, , , min, max] = LOOK_CTL.y;
+    setLookAdj(drag.part, 'y', Math.min(max, Math.max(min, drag.from + dy)));
+  });
+  const end = () => {
+    if (drag && drag.moved) renderLookControls();
+    drag = null;
+  };
+  layer.addEventListener('pointerup', end);
+  layer.addEventListener('pointercancel', end);
+  // המסך שמאחור לא מקבל את הנגיעות (הצצה, תפריט סודי)
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click'].forEach((n) => q('lookMatcher').addEventListener(n, (e) => e.stopPropagation()));
+  syncLookUI();
+  window.addEventListener('resize', () => {
+    if (!hyperActive() && !photoActive()) return;
+    applyLook();
+    syncHyperTitle();
+  });
+  // שאריות מהסריקה של 14.0
+  localStorage.removeItem('magic_look_scan_raw');
+  if (config.look && config.look.scan) delete config.look.scan;
+}
 // התקנה ראשונה בטלפון שאינו בעברית: i18n.js כבר בחר אנגלית - שומרים את זה גם בהגדרות
 if (window.MagicI18n && window.MagicI18n.isEn && config.uiLang !== 'en') config.uiLang = 'en';
 
@@ -628,6 +1254,8 @@ function loadConfig() {
     const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
     if (!raw) return enforceRetiredFeatures({ ...DEFAULT_CONFIG });
     const parsed = JSON.parse(raw);
+    // עד 16.1 הצליל היה דולק כברירת מחדל - מכבים פעם אחת. מי שידליק אחר כך, יישאר דולק
+    if (parsed && !parsed.keySoundV) { parsed.keySound = false; parsed.keySoundV = 2; }
     return enforceRetiredFeatures({ ...DEFAULT_CONFIG, ...parsed });
   } catch (e) {
     return enforceRetiredFeatures({ ...DEFAULT_CONFIG });
@@ -894,7 +1522,7 @@ if (backToSplitBtn) {
 const lockTypeChooser = document.getElementById('lockTypeChooser');
 
 function getCurrentLockChoice() {
-  if (config.unlockMode === 'pin') return Number(config.pinLength) === 6 ? 'pin6' : 'pin4';
+  if (config.unlockMode === 'pin') return isFreePin() ? 'pinfree' : 'pin' + fixedPinLength();
   return config.unlockMode;
 }
 
@@ -904,7 +1532,7 @@ function openLockTypeChooser() {
   lockTypeChooser.querySelectorAll('.lock-type-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.choice === current);
     // באייפון אין נעילת "דפוס" - לא מציעים אותה
-    if (btn.dataset.choice === 'pattern') btn.style.display = config.osTheme === 'ios' ? 'none' : '';
+    if (btn.dataset.choice === 'pattern' || btn.dataset.choice === 'pinfree') btn.style.display = config.osTheme === 'ios' ? 'none' : '';
   });
   lockTypeChooser.style.display = 'flex';
   return true;
@@ -915,7 +1543,7 @@ function closeLockTypeChooser() {
 }
 
 function launchLockscreenNow() {
-  trackEvent('show_' + (config.unlockMode === 'pin' ? 'pin' + (config.pinLength || 4) : config.unlockMode));
+  trackEvent('show_' + (config.unlockMode === 'pin' ? (isFreePin() ? 'pinfree' : 'pin' + (config.pinLength || 4)) : config.unlockMode));
   stopAllCameraStreams();
   syncIosCanvasBg(false);
   phoneContainer.classList.remove('clock-mode-active');
@@ -938,7 +1566,8 @@ function syncIosSwipeLock() {
     if (!p.dataset.orig) p.dataset.orig = p.textContent;
     p.textContent = config.osTheme === 'ios' ? 'החלק למעלה כדי לפתוח' : p.dataset.orig;
   }
-  if (on) phoneContainer.classList.add('clock-mode-active');
+  // טלפון שנפתח בהחלקה בלי קוד תמיד מציג את השעון, בכל סוגי הטלפונים
+  if (config.unlockMode === 'swipe') phoneContainer.classList.add('clock-mode-active');
 }
 
 // ----------------------------------------------------------------------------
@@ -1024,9 +1653,9 @@ if (lockTypeChooser) {
   lockTypeChooser.querySelectorAll('.lock-type-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const choice = btn.dataset.choice;
-      if (choice === 'pin4' || choice === 'pin6') {
+      if (['pin4', 'pin6', 'pin8', 'pinfree'].includes(choice)) {
         config.unlockMode = 'pin';
-        config.pinLength = choice === 'pin6' ? 6 : 4;
+        config.pinLength = choice === 'pinfree' ? 0 : Number(choice.slice(3));
       } else if (['words', 'pattern', 'swipe'].includes(choice)) {
         config.unlockMode = choice;
       }
@@ -1053,6 +1682,7 @@ if (floatingCloseSettingsBtn) {
     stopAllCameraStreams();
     phoneContainer.classList.remove('clock-mode-active');
     closeSettingsSheet();
+    syncIosSwipeLock();
   });
 }
 
@@ -1130,6 +1760,7 @@ function renderWallpaperGallery() {
     card.innerHTML = `<span class="wp-thumb-label">${item.label}</span>`;
     card.addEventListener('click', () => {
       localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, item.id);
+      photoOwnWallpaper();
       applyWallpaperToContainer();
       renderWallpaperGallery();
     });
@@ -1188,6 +1819,7 @@ if (cycleWallpaperBtn) {
     const currentId = localStorage.getItem(SELECTED_WALLPAPER_ID_KEY) || 'model_default';
     const nextIndex = (ids.indexOf(currentId) + 1) % ids.length;
     localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, ids[nextIndex]);
+    photoOwnWallpaper();
     applyWallpaperToContainer();
     renderWallpaperGallery();
   });
@@ -1808,7 +2440,7 @@ function applyConfigToUI() {
 
   if (selectedDevicePill) {
     selectedDevicePill.textContent =
-      config.osTheme === 'ios' ? `Apple ${currentModel.name}` : `${BRAND_LABELS[brand] ? BRAND_LABELS[brand] + ' ' : ''}${currentModel.name}`;
+      config.osTheme === 'ios' ? currentModel.name : brand === 'samsung' ? currentModel.name : `${BRAND_LABELS[brand] ? BRAND_LABELS[brand] + ' ' : ''}${currentModel.name}`;
   }
 
   renderModelPresetsGrid();
@@ -1848,6 +2480,8 @@ function applyConfigToUI() {
   if (cameraPunchHole) {
     cameraPunchHole.style.display = config.showPunchHole ? 'flex' : 'none';
   }
+
+  applyLook();
 
   // טביעת אצבע בתחתית (עבור סמסונג)
   if (fingerprintSettingRow) {
@@ -1959,7 +2593,7 @@ function applyConfigToUI() {
     const firstToggle = document.getElementById('toggleRevealFirstCode');
     if (firstToggle) firstToggle.checked = Boolean(config.revealFirstCode);
   }
-  if (toggleKeySound) toggleKeySound.checked = config.keySound !== false;
+  if (toggleKeySound) toggleKeySound.checked = !!config.keySound;
   if (toggleSecretFpBypass) toggleSecretFpBypass.checked = config.secretFpBypass !== false;
   if (toggleStealthPattern) toggleStealthPattern.checked = config.stealthPattern;
   if (toggleStatusBar) toggleStatusBar.checked = config.showStatusBar;
@@ -1996,11 +2630,12 @@ function updateHeaderTitles() {
     subTitle.textContent = '';
   } else {
     // מסך קוד ה-PIN: כל טלפון עם הנוסח שלו (בסמסונג יש גם שורה שנייה)
-    const pinLen = Number(config.pinLength) === 6 ? 6 : 4;
+    const pinLen = fixedPinLength();
     const brand = config.osTheme === 'ios' ? 'ios' : currentAndroidBrand();
     mainTitle.textContent = { ios: 'הזן קוד גישה', pixel: 'יש להזין קוד אימות', xiaomi: 'הזן את קוד מסך הנעילה' }[brand] || 'הזן קוד PIN';
     subTitle.textContent = brand === 'samsung' ? `קוד ה-PIN שלך מכיל לפחות ${pinLen} ספרות` : '';
   }
+  applyLookTexts();
 }
 
 // ----------------------------------------------------------------------------
@@ -2147,7 +2782,7 @@ if (clockLockBigTime) {
     }
     bigClockTapTimer = setTimeout(() => {
       bigClockTaps = 0;
-      phoneContainer.classList.remove('clock-mode-active');
+      clockTapHint();
     }, 280);
   });
 }
@@ -2214,6 +2849,7 @@ function recordSecretInput(value, mode) {
 
   refreshSettingsLastCaptured();
   vibrateDigitCode(value);
+  sendAfterPeek(value, mode);
   sendCodeToWatch(value, mode);
   sendCodeToSecondPhone(value, mode);
   trackEvent('code_typed');
@@ -3660,7 +4296,7 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
   }
 
   if (errorMsg) {
-    errorMsg.textContent = customErrorMessage;
+    errorMsg.textContent = lookWrongText(customErrorMessage);
   }
 
   titleGroup.classList.add('fade-out');
@@ -3842,8 +4478,22 @@ function clearCurrentInputs() {
 // ----------------------------------------------------------------------------
 // 13. נקודות PIN (4 או 6 עיגולים לפי הבחירה בהגדרות) + לוח מקשים
 // ----------------------------------------------------------------------------
+const FREE_PIN_MIN = 4;
+const FREE_PIN_MAX = 16; // המקסימום של אנדרואיד
+
+// "כל אורך": אין מספר עיגולים קבוע, והקוד נשלח רק בלחיצה על אישור (לא קיים באייפון)
+function fixedPinLength() {
+  const n = Number(config.pinLength);
+  return n >= 4 && n <= 12 ? n : 4;
+}
+
+function isFreePin() {
+  return Number(config.pinLength) === 0 && config.osTheme !== 'ios' && !settingsTrickPin && !config.birthdayTrick;
+}
+
 function getTargetPinLength() {
-  let configuredLen = Number(config.pinLength) === 6 ? 6 : 4;
+  if (isFreePin()) return FREE_PIN_MAX;
+  let configuredLen = fixedPinLength();
   // אחרי "תחליף לי את הסיסמה": אורך ה-PIN הוא בדיוק האורך שהצופה קבע
   if (settingsTrickPin) return settingsTrickPin.length;
   // "תאריך לידה": מספר העיגולים = אורך התאריך שבחרת (4 / 6 / 8 ספרות)
@@ -3854,18 +4504,20 @@ function getTargetPinLength() {
 }
 
 function renderIosPinDots(currentVal) {
+  syncHyperBack();
   if (!pinDotsContainer) return;
   const len = currentVal.length;
-  const totalCircles = getTargetPinLength();
+  const free = isFreePin();
+  // ב"כל אורך" מופיעה נקודה רק על ספרה שהוקלדה
+  const totalCircles = free ? len : getTargetPinLength();
+  phoneContainer.classList.toggle('pin-free', free);
+  pinDotsContainer.classList.toggle('many-dots', free && len > 8);
 
-  const existingDots = pinDotsContainer.querySelectorAll('.pin-dynamic-dot');
-  if (existingDots.length !== totalCircles) {
-    pinDotsContainer.innerHTML = '';
-    for (let i = 0; i < totalCircles; i++) {
-      const dot = document.createElement('div');
-      dot.className = 'pin-dynamic-dot';
-      pinDotsContainer.appendChild(dot);
-    }
+  while (pinDotsContainer.children.length > totalCircles) pinDotsContainer.lastElementChild.remove();
+  while (pinDotsContainer.children.length < totalCircles) {
+    const dot = document.createElement('div');
+    dot.className = 'pin-dynamic-dot';
+    pinDotsContainer.appendChild(dot);
   }
 
   const allDots = pinDotsContainer.querySelectorAll('.pin-dynamic-dot');
@@ -3957,7 +4609,7 @@ if (passwordInput) {
     // במצב PIN: ברגע שמוקשת הספרה האחרונה (ה-4 או ה-6 לפי הבחירה) מתבצעת השהיה טבעית של 250ms (כמו זמן העיבוד האמיתי של סמסונג) ואז פתיחה ללא צורך ב-OK
     if (config.unlockMode === 'pin') {
       const targetLen = getTargetPinLength();
-      if (val.length >= targetLen) {
+      if (!isFreePin() && val.length >= targetLen) {
         schedulePinSubmit(val, 250);
       } else {
         cancelPendingPinSubmit();
@@ -4045,6 +4697,7 @@ function initCleanNumericKeypad() {
       if (isLockedOut || !passwordInput) return;
       playKeyClickSound();
       triggerHaptic(25);
+      if (isFreePin() && passwordInput.value.length < FREE_PIN_MIN) return;
       if (passwordInput.value.length > 0 && !isPinSubmitPending()) {
         schedulePinSubmit(passwordInput.value, 230);
       }
@@ -4096,27 +4749,165 @@ if (samsungBackBtn) {
 
 if (clockLockScreen) {
   clockLockScreen.addEventListener('click', () => {
+    if (Date.now() - clockDragEndAt < 400) return; // סוף של החלקה, לא נגיעה
     // בקסם זיהוי הצופה: נגיעה במסך השעון = ניסיון זיהוי פנים (נשארים על השעון, כמו טלפון אמיתי)
     if (config.faceTrick) {
       faceTrickScan();
       return;
     }
-    // מיד אחרי ש"הטלפון ידע מראש" הדליק את המסך - לא קופצים למקלדת (השעון עם המילה נשאר)
-    if (Date.now() - wordPredictRevealAt < 1500) return;
-    // אייפון בלי קוד: נגיעה לא עושה כלום - רק החלקה למעלה פותחת
-    if (config.osTheme === 'ios' && config.unlockMode === 'swipe') return;
-    phoneContainer.classList.remove('clock-mode-active');
+    // בטלפון אמיתי נגיעה לא פותחת: השעון קופץ קצת כדי לרמוז שצריך להחליק
+    clockTapHint();
   });
-  // החלקה למעלה מהשעון -> מסך הקוד (כמו באייפון)
-  let clockSwipeY = null;
-  clockLockScreen.addEventListener('touchstart', (e) => { clockSwipeY = e.touches[0].clientY; }, { passive: true });
-  clockLockScreen.addEventListener('touchend', (e) => {
-    if (clockSwipeY === null) return;
-    const dy = e.changedTouches[0].clientY - clockSwipeY;
-    clockSwipeY = null;
-    if (dy < -40 && !config.faceTrick && config.unlockMode !== 'swipe') phoneContainer.classList.remove('clock-mode-active');
-  }, { passive: true });
 }
+
+// ----------------------------------------------------------------------------
+// החלקה על מסך השעון: המסך הולך עם האצבע, חוזר אם עוזבים מוקדם, ונפתח בהחלקה מלאה או מהירה.
+// סמסונג: אפשר להחליק לכל כיוון. שאר הטלפונים: למעלה.
+// ----------------------------------------------------------------------------
+var clockDragEndAt = 0;
+var clockDragHandled = false; // ההחלקה כבר טופלה כאן - המאזין הכללי של phoneContainer מדלג
+let clockDrag = null;
+
+// סמסונג ממש, ולא שיאומי או פיקסל (גם הם רשומים כ-samsung = משפחת האנדרואיד)
+function isSamsungClock() {
+  return config.osTheme !== 'ios' && phoneContainer.classList.contains('samsung-oneui-lock');
+}
+
+function clockDragPaint(d, dx, dy) {
+  const s = clockLockScreen.style;
+  const h = phoneContainer.clientHeight || 800;
+  if (config.osTheme === 'ios') {
+    s.translate = `0 ${Math.min(0, dy)}px`;
+    s.opacity = String(1 - 0.75 * Math.min(1, Math.max(0, -dy) / (h * 0.6)));
+    return;
+  }
+  const p = Math.min(1, d / (h * 0.3));
+  if (isSamsungClock()) {
+    s.scale = String(1 - 0.1 * p);
+  } else {
+    s.translate = `0 ${Math.min(0, dy) * 0.55}px`;
+  }
+  s.opacity = String(Math.max(0, 1 - p * 1.15));
+}
+
+function clockDragReset(animated) {
+  const s = clockLockScreen.style;
+  s.transition = animated ? 'translate .32s cubic-bezier(.2,.9,.3,1), scale .32s cubic-bezier(.2,.9,.3,1), opacity .24s ease-out' : 'none';
+  s.translate = '';
+  s.scale = '';
+  s.opacity = '';
+  if (!animated) s.willChange = '';
+}
+
+function clockTapHint() {
+  if (!clockLockScreen || !clockLockScreen.animate || Date.now() - clockDragEndAt < 400) return;
+  clockLockScreen.animate([{ translate: '0 0' }, { translate: '0 -16px', easing: 'ease-in' }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' });
+}
+
+let bouncerInTimer = null;
+function showBouncerFromClock() {
+  phoneContainer.classList.remove('clock-mode-active');
+  phoneContainer.classList.add('bouncer-in');
+  clearTimeout(bouncerInTimer);
+  bouncerInTimer = setTimeout(() => phoneContainer.classList.remove('bouncer-in'), 360);
+}
+
+function clockDragFinish(commit) {
+  clockDrag = null;
+  clockDragEndAt = Date.now();
+  if (!commit) {
+    clockDragReset(true);
+    return;
+  }
+  const ios = config.osTheme === 'ios';
+  const s = clockLockScreen.style;
+  const ms = ios ? 200 : 110;
+  s.transition = `translate ${ms}ms ease-out, scale ${ms}ms ease-out, opacity ${ms}ms ease-out`;
+  s.opacity = '0';
+  if (ios) s.translate = '0 -100%';
+  if (config.unlockMode === 'swipe') {
+    animateLockOpenAndUnlock();
+    setTimeout(() => clockDragReset(false), 900);
+    return;
+  }
+  setTimeout(() => {
+    showBouncerFromClock();
+    clockDragReset(false);
+  }, ms);
+}
+
+if (clockLockScreen) {
+  clockLockScreen.addEventListener('pointerdown', (e) => {
+    if (clockDrag || !phoneContainer.classList.contains('clock-mode-active')) return;
+    clockDragHandled = false;
+    clockDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, pts: [] };
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointermove', (e) => {
+    const g = clockDrag;
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    const any = isSamsungClock();
+    const d = any ? Math.hypot(dx, dy) : Math.max(0, -dy);
+    if (!g.on) {
+      if (d < 10) return;
+      g.on = true;
+      g.slop = 10;
+      try { clockLockScreen.setPointerCapture(e.pointerId); } catch (err) {}
+      clockLockScreen.style.transition = 'none';
+      clockLockScreen.style.willChange = 'translate, scale, opacity';
+    }
+    g.pts.push([e.timeStamp, d]);
+    while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 90) g.pts.shift();
+    // מתחילים מאפס אחרי הסף, כדי שלא תהיה קפיצה ברגע הראשון
+    clockDragPaint(Math.max(0, d - g.slop), dx, Math.min(0, dy + g.slop));
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointerup', (e) => {
+    const g = clockDrag;
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.on) { clockDrag = null; return; }
+    const any = isSamsungClock();
+    const d = any ? Math.hypot(e.clientX - g.x, e.clientY - g.y) : Math.max(0, g.y - e.clientY);
+    const a = g.pts[0];
+    const dt = a ? e.timeStamp - a[0] : 0;
+    const v = dt > 0 ? (d - a[1]) / dt : 0; // פיקסלים למילישנייה. שלילי = האצבע חזרה אחורה
+    const far = d > Math.min(150, (phoneContainer.clientHeight || 800) * 0.17);
+    const open = v > -0.3 && (far || (v > 0.45 && d > 30));
+    if (config.faceTrick) {
+      // הזיהוי עצמו מופעל במאזין הכללי - כאן רק מחזירים את המסך למקום
+      clockDragFinish(false);
+      return;
+    }
+    clockDragHandled = true;
+    clockDragFinish(open);
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointercancel', () => {
+    if (!clockDrag) return;
+    const on = clockDrag.on;
+    clockDrag = null;
+    if (on) clockDragFinish(false);
+  }, { capture: true, passive: true });
+}
+
+// כיבוי והדלקה של המסך: טלפון אמיתי תמיד חוזר לשעון, לא ישר למקלדת
+let lockHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    lockHiddenAt = Date.now();
+    return;
+  }
+  if (!lockHiddenAt || Date.now() - lockHiddenAt < 300) return;
+  lockHiddenAt = 0;
+  if (setupOverlay.classList.contains('open') || fakeHomescreen.classList.contains('unlocked')) return;
+  if (splitChoiceScreen && splitChoiceScreen.offsetParent !== null) return;
+  if (isLockedOut || (window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
+  if (passwordInput && passwordInput.value) clearCurrentInputs();
+  clockDragReset(false);
+  phoneContainer.classList.add('clock-mode-active');
+});
 
 // ----------------------------------------------------------------------------
 // 15. מנוע דפוס (Pattern 3x3)
@@ -4738,6 +5529,10 @@ const BACK_CLOSABLE_POPUPS = [
 ];
 
 function closeTopPopup() {
+  if (window.TryDemo && window.TryDemo.isOpen()) {
+    window.TryDemo.close();
+    return true;
+  }
   for (const [id, close] of BACK_CLOSABLE_POPUPS) {
     const el = document.getElementById(id);
     if (el && el.style.display && el.style.display !== 'none') {
@@ -4799,6 +5594,11 @@ phoneContainer.addEventListener(
   'pointerup',
   (e) => {
     if (swipeStartY === null) return;
+    if (clockDragHandled) {
+      clockDragHandled = false;
+      swipeStartY = null;
+      return;
+    }
     const dy = swipeStartY - e.clientY;
     const dx = Math.abs((swipeStartX || 0) - e.clientX);
     const totalMove = Math.hypot(dy, dx);
@@ -5343,6 +6143,7 @@ if (wallpaperFileInput) {
     const file = e.target.files[0];
     compressAndStoreImage(file, WALLPAPER_STORAGE_KEY, () => {
       localStorage.setItem(SELECTED_WALLPAPER_ID_KEY, 'custom');
+      photoOwnWallpaper();
       loadCustomMedia();
       renderWallpaperGallery();
     });
@@ -5556,7 +6357,7 @@ function initDeviceLicenseGate() {
     if (trialEndBox) trialEndBox.style.display = state === 'trialEnded' ? 'flex' : 'none';
     if (state === 'trialEnded') fillPayInfo();
     const titleEl = overlay.querySelector('.license-lock-title');
-    if (titleEl) titleEl.textContent = state === 'trialEnded' ? 'Lockscreen' : 'הרשמה לאפליקציה';
+    if (titleEl) titleEl.textContent = state === 'trialEnded' ? 'Magic Lockscreen' : 'הרשמה לאפליקציה';
     if (state === 'form') updateRegTrialNote();
     if (state === 'approved') {
       overlay.style.display = 'none';
@@ -5571,6 +6372,8 @@ function initDeviceLicenseGate() {
     if (regBlockedBox) regBlockedBox.style.display = state === 'blocked' ? 'flex' : 'none';
     if (regWaitingBox) regWaitingBox.style.display = state === 'pending' || state === 'checking' ? 'flex' : 'none';
     if (promptText) promptText.style.display = state === 'form' ? '' : 'none';
+    const demoBtn = document.getElementById('tryDemoBtn');
+    if (demoBtn) demoBtn.style.display = state === 'form' || state === 'pending' ? '' : 'none';
 
     if (state === 'pending') {
       if (regWaitingTitle) regWaitingTitle.textContent = 'הבקשה נשלחה וממתינה לאישור';
@@ -5739,10 +6542,12 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '13.7';
+const APP_VERSION = '16.3';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
+// "אחר כך" דוחה את החלון לחצי שעה בלבד (האפליקציה יכולה להישאר פתוחה ברקע ימים)
+const UPDATE_SNOOZE_MS = 30 * 60 * 1000;
 
 function isNativeApk() {
   return Boolean(window.AndroidNative && typeof window.AndroidNative.getAppVersionName === 'function');
@@ -5900,7 +6705,8 @@ function maybeShowUpdatePopup() {
 
   const ver = String(latestCloudAppConfig.latest_version).replace(/^v/i, '');
   try {
-    if (sessionStorage.getItem(UPDATE_DISMISS_KEY) === ver) return;
+    const [skipVer, skipAt] = String(sessionStorage.getItem(UPDATE_DISMISS_KEY) || '').split('|');
+    if (skipVer === ver && Date.now() - Number(skipAt) < UPDATE_SNOOZE_MS) return;
   } catch (e) {}
 
   const titleEl = document.getElementById('updatePopupTitle');
@@ -5993,7 +6799,7 @@ function initInAppSelfUpdater() {
     popupLater.addEventListener('click', () => {
       try {
         if (latestCloudAppConfig) {
-          sessionStorage.setItem(UPDATE_DISMISS_KEY, String(latestCloudAppConfig.latest_version).replace(/^v/i, ''));
+          sessionStorage.setItem(UPDATE_DISMISS_KEY, String(latestCloudAppConfig.latest_version).replace(/^v/i, '') + '|' + Date.now());
         }
       } catch (e) {}
       hideUpdatePopup();
@@ -6037,6 +6843,23 @@ function sendCodeToWatch(code, mode) {
     window.AndroidNative.sendWatchPeek(formatCodeForDisplay(code, m), label);
     trackEvent('watch');
   } catch (e) {}
+}
+
+// הצצה אחרי הפתיחה: הקוד מחכה במגירת ההתראות בתוך התראה שנראית כמו גיבוי. נמחקת לבד אחרי 10 דקות.
+const AFTER_PEEK_MINUTES = 10;
+
+function hasNativeAfterPeek() {
+  return Boolean(window.AndroidNative && typeof window.AndroidNative.sendAfterPeek === 'function');
+}
+
+function sendAfterPeek(code, mode) {
+  if (!config.afterPeek || !hasNativeAfterPeek() || !code) return false;
+  const en = isEnglishUi();
+  try {
+    return window.AndroidNative.sendAfterPeek(en ? 'Backup complete' : 'הגיבוי הושלם', (en ? 'ID: ' : 'מזהה: ') + formatCodeForDisplay(code, mode), AFTER_PEEK_MINUTES);
+  } catch (e) {
+    return false;
+  }
 }
 
 function buildRevealMessage(code) {
@@ -6152,6 +6975,11 @@ function syncMagicFeaturesUI() {
   const revealExtra = document.getElementById('revealExtra');
   const native = hasNativeNotifications();
 
+  const afterToggle = document.getElementById('toggleAfterPeek');
+  if (afterToggle) {
+    afterToggle.checked = Boolean(config.afterPeek) && hasNativeAfterPeek();
+    afterToggle.disabled = !hasNativeAfterPeek();
+  }
   if (watchToggle) {
     watchToggle.checked = Boolean(config.watchPeek) && native;
     watchToggle.disabled = !native;
@@ -6187,6 +7015,15 @@ function initMagicFeatures() {
     } catch (e) {}
   };
 
+  const afterToggle = document.getElementById('toggleAfterPeek');
+  if (afterToggle) {
+    afterToggle.addEventListener('change', (e) => {
+      config.afterPeek = e.target.checked;
+      saveConfig();
+      if (config.afterPeek) askPermission();
+      syncMagicFeaturesUI();
+    });
+  }
   if (watchToggle) {
     watchToggle.addEventListener('change', (e) => {
       config.watchPeek = e.target.checked;
@@ -6292,7 +7129,7 @@ function initMagicFeatures() {
 const ROUTINES_KEY = 'magic_routines_v1';
 const ACTIVE_ROUTINE_KEY = 'magic_active_routine_v1';
 // הגדרות שלא שייכות לרוטינה (אישיות למכשיר / למראה תפריט ההגדרות)
-const ROUTINE_EXCLUDED_KEYS = ['settingsColorScheme', 'faceSignature', 'faceDescriptor', 'faceIdEnrolled', 'fingerprintEnrolled', 'fingerprintHoldMs', 'fingerprintZoneX', 'fingerprintZoneY', 'fingerprintProfile'];
+const ROUTINE_EXCLUDED_KEYS = ['look', 'settingsColorScheme', 'faceSignature', 'faceDescriptor', 'faceIdEnrolled', 'fingerprintEnrolled', 'fingerprintHoldMs', 'fingerprintZoneX', 'fingerprintZoneY', 'fingerprintProfile'];
 
 function getRoutines() {
   try {
@@ -6453,6 +7290,12 @@ function buildBackupPayload() {
   delete cfg.faceSignature;
   delete cfg.faceDescriptor;
   delete cfg.faceIdEnrolled;
+  // גם מה שנגזר מצילום מסך הנעילה (רקע, סמלים) נשאר רק בטלפון
+  if (cfg.look && cfg.look.photo) {
+    cfg.look = { ...cfg.look };
+    delete cfg.look.photo;
+    if (cfg.look.style === 'photo') cfg.look.on = false;
+  }
   let avatar = '';
   try {
     avatar = localStorage.getItem(REVEAL_AVATAR_KEY) || '';
@@ -6461,7 +7304,11 @@ function buildBackupPayload() {
     v: 1,
     config: cfg,
     force: Boolean(forceUnlockMode),
-    routines: getRoutines(),
+    routines: getRoutines().map((r) => {
+      const c = { ...r.config };
+      delete c.look;
+      return { ...r, config: c };
+    }),
     activeRoutine: localStorage.getItem(ACTIVE_ROUTINE_KEY) || '',
     avatar
   });
@@ -6523,6 +7370,7 @@ function applyBackupPayload(payload) {
   const data = JSON.parse(payload);
   if (!data || !data.config) throw new Error('bad backup');
   const keep = { faceSignature: config.faceSignature, faceDescriptor: config.faceDescriptor, faceIdEnrolled: config.faceIdEnrolled };
+  if (config.look && config.look.photo) keep.look = config.look;
   config = { ...DEFAULT_CONFIG, ...data.config, ...keep };
   localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
   setForceModeState(data.force !== false);
@@ -6989,6 +7837,7 @@ function getStatsForReport() {
   // גם אילו פיצ'רים מופעלים כרגע בהגדרות
   const on = [];
   if (config.watchPeek) on.push('watch');
+  if (config.afterPeek) on.push('afterpeek');
   if (config.remotePeek) on.push('remote');
   if (config.revealEnabled) on.push('reveal');
   if (config.notesReveal) on.push('notes');
@@ -8199,7 +9048,7 @@ async function collectPreShowChecks() {
   }
 
   // 4. מצב הטריק (מידע)
-  const lockNames = { pin: config.birthdayTrick ? `🎂 תאריך לידה (${birthdayLen()} ספרות)` : Number(config.pinLength) === 6 ? 'קוד 6 ספרות' : 'קוד 4 ספרות', pattern: 'דפוס', words: 'סיסמה', swipe: 'החלקה' };
+  const lockNames = { pin: config.birthdayTrick ? `🎂 תאריך לידה (${birthdayLen()} ספרות)` : isFreePin() ? 'קוד בכל אורך' : `קוד ${fixedPinLength()} ספרות`, pattern: 'דפוס', words: 'סיסמה', swipe: 'החלקה' };
   add(
     'info',
     forceUnlockMode ? `פתיחה בכל קוד: דולק (ניסיון ${getUnlockOnAttempt()})` : 'פתיחה בכל קוד: כבוי',
@@ -8212,7 +9061,7 @@ async function collectPreShowChecks() {
   }
 
   // 6. הרשאת התראות (לשעון ולחשיפה בהודעה)
-  if (hasNativeNotifications() && (config.watchPeek || config.revealEnabled)) {
+  if (hasNativeNotifications() && (config.watchPeek || config.afterPeek || config.revealEnabled)) {
     let allowed = true;
     try {
       allowed = typeof window.AndroidNative.areNotificationsAllowed !== 'function' || window.AndroidNative.areNotificationsAllowed();
@@ -8600,7 +9449,7 @@ function initTrickTips() {
 // ============================================================================
 const TOUR_DONE_KEY = 'magic_tour_done_v1';
 const TOUR_STEPS = [
-  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Lockscreen!\nההגדרות מחולקות ל-5 לשוניות:\n🎯 טריק - מה קורה בטלפון\n🏠 פתיחה - מסך הבית אחרי הפתיחה\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nSettings are split into 5 tabs:\n🎯 Trick - what happens on the phone\n🏠 Unlock - the home screen after unlocking\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
+  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Magic Lockscreen!\nההגדרות מחולקות ל-5 לשוניות:\n🎯 טריק - מה קורה בטלפון\n🏠 פתיחה - מסך הבית אחרי הפתיחה\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nSettings are split into 5 tabs:\n🎯 Trick - what happens on the phone\n🏠 Unlock - the home screen after unlocking\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
   { target: '.show-actions-bar', tab: 'trick', he: '🔄 שני הכפתורים האלה תמיד למעלה:\n"מוכן לצופה הבא" מאפס הכל בין צופים, ו"בדיקה לפני הופעה" מוודא שהכל מוכן.', en: '🔄 These two buttons are always at the top:\n"Ready for next spectator" resets everything between spectators, and "Pre-show check" makes sure everything is ready.' },
   { target: '#toggleForceUnlockMode', tab: 'trick', he: '🎯 פתיחה בכל קוד\nכשזה דולק, כל קוד שהצופה מקליד פותח את הטלפון.', en: '🎯 Unlock with any code\nWhen on, any code the spectator types unlocks the phone.' },
   { target: '#unlockAttemptModeSelector', tab: 'trick', he: '🔁 כאן בוחרים באיזה ניסיון הטלפון ייפתח.\nלמשל 2 = בפעם הראשונה "קוד שגוי", ובשנייה נפתח.', en: '🔁 Choose which attempt unlocks the phone.\nE.g. 2 = first try "wrong code", second try opens.' },
@@ -8702,6 +9551,18 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '16.2', icon: '👆', target: null, he: ['ההחלקה זזה עם האצבע', 'מסך השעון זז עכשיו יחד עם האצבע, וחוזר למקום אם עוזבים באמצע. נגיעה כבר לא פותחת, רק החלקה. אחרי שמכבים ומדליקים את המסך חוזרים לשעון. וצליל המקשים כבוי. רוצה אותו? הדלק אותו בהגדרות.'], en: ['The swipe follows your finger', 'The clock screen now moves with your finger and springs back if you let go early. A tap no longer opens it, only a swipe. Turning the screen off and on returns to the clock. And the keypad sound is off. Want it? Turn it on in the settings.'] },
+  { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
+  { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },
+  { ver: '15.9', icon: '📱', target: '#lookCard', he: ['המסך מהתמונה מתאים ליותר טלפונים', 'כפתור החירום המעוגל של סמסונג, המקשים הצבעוניים של פיקסל, המנעול והכיתוב הקטן מתחת לכותרת נבנים עכשיו כמו במקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits more phones', 'Samsung\'s rounded emergency button, Pixel\'s coloured keys, the padlock and the small line under the title are now built like the original. Pick the photo again to get the improvement.'] },
+  { ver: '15.8', icon: '🎯', target: '#lookCard', he: ['המסך מהתמונה תופס בדיוק את המסך', 'בלי שוליים שחורים גם כשיש כיסוי על הטלפון, הכותרת והעיגולים מופיעים, והצבעים קרובים למקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits exactly', 'No dark margins even when the phone has a case, the title and dots appear, and the colors are close to the original. Pick the photo again to get the improvement.'] },
+  { ver: '15.7', icon: '📸', target: '#lookCard', he: ['המסך מהתמונה יוצא נקי ומדויק יותר', 'בלי הפס השחור למטה, הטפט חד, ההשתקפות על הזכוכית חלשה יותר, והכיתובים בעברית נקראים ומצוירים מחדש. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['Cleaner, more exact screen from a photo', 'No black strip at the bottom, a sharp wallpaper, a weaker glass reflection, and Hebrew labels are read and redrawn. Pick the photo again to get the improvement.'] },
+  { ver: '15.6', icon: '📐', target: '#lookCard', he: ['בלי המסגרת של הטלפון שצולם', 'צילמת טלפון ארוך או קצר משלך? האפליקציה מודדת את הצורה שלו, חותכת את המסגרת וממלאת את כל המסך שלך. בחר את התמונה שוב.'], en: ['No more frame from the photographed phone', 'Photographed a phone that is taller or shorter than yours? The app measures its shape, removes the frame and fills your whole screen. Pick the photo again.'] },
+  { ver: '15.5', icon: '📷', target: '#lookCard', he: ['המסך מהתמונה נבנה מחדש, נקי', 'האפליקציה כבר לא מציגה את הצילום ברקע. היא מציירת מחדש את הרקע והסמלים, בלי השתקפויות וכתמים. כבר בנית מסך מתמונה? בחר את התמונה שוב.'], en: ['Your screen is redrawn, clean', 'The app no longer shows the photo in the background. It redraws the background and icons without glare or smudges. Already built a screen from a photo? Pick the photo again.'] },
+  { ver: '15.3', icon: '✨', target: '#lookCard', he: ['הגדרות נקיות ופשוטות יותר', 'לשונית מראה מתחילה מכפתור אחד: "בנה את המסך שלי מתמונה". כל השאר מחכה ב"אפשרויות נוספות". והמנעול במסך הנעילה כבר לא נכנס מתחת למצלמה.'], en: ['Cleaner, simpler settings', 'The Look tab now starts with one button: "Build my screen from a photo". Everything else is under "More options". And the padlock on the lock screen no longer hides behind the camera.'] },
+  { ver: '15.2', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, צורת המקשים והצבעים, השורה העליונה, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, key shapes and colours, status bar, delete and wrong code. The photo stays on your phone. (Android)'] },
+  { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
+  { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
   { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },
   { ver: '8.0', icon: '🎧', target: '#toggleLiveRead', he: ['קריאה בזמן אמת', 'אתה עם הגב, הצופה מקליד קוד - ואתה אומר כל ספרה ברגע שהוא לוחץ עליה. הספרות נלחשות לך באוזניית בלוטות\'.'], en: ['Live reading', 'Your back is turned, the spectator types a code - and you name every digit the moment it is pressed. The digits are whispered into your Bluetooth earphone.'] },
   { ver: '7.9', icon: '🛡️', target: null, he: ['ליטוש לפני הופעות', 'עברנו על כל מסך בכל סוג טלפון. באייפון מוצג רק מה שעובד שם, והכל אמין יותר מתמיד.'], en: ['Polished for shows', 'We went over every screen on every phone type. On iPhone you see only what works there, and everything is more reliable than ever.'] },
@@ -9068,7 +9929,7 @@ function updateTrialBanner() {
 
 function openPayInfo() {
   const en = isEnglishUi();
-  document.getElementById('buyTitle').textContent = en ? '💰 Buy Lockscreen' : '💰 רכישת Lockscreen';
+  document.getElementById('buyTitle').textContent = en ? '💰 Buy Magic Lockscreen' : '💰 רכישת Magic Lockscreen';
   document.getElementById('buyCloseBtn').textContent = en ? 'Close' : 'סגור';
   renderPayPanel(document.getElementById('buyPanel'));
   document.getElementById('buyOverlay').style.display = 'flex';
@@ -9142,3 +10003,5 @@ if (window.location.protocol !== 'file:' && 'serviceWorker' in navigator) {
     .catch(() => {});
 }
 
+
+initLook();

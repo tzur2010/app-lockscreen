@@ -4365,3 +4365,175 @@ html.real-ios .phone-container .fake-homescreen {
 html.real-ios.ios-band body { background-color: transparent; }
 html.real-ios.ios-band .phone-container .fake-homescreen { height: var(--ios-h); }
 html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { background-size: 100% 100%; background-position: top left; }
+
+/* קוד PIN בכל אורך: הנקודות מופיעות תוך כדי הקלדה, וכפתור האישור תמיד גלוי */
+.phone-container.pin-free .pin-dots.many-dots { gap: 8px; }
+.phone-container.theme-xiaomi.pin-free #keypadOkBtn { visibility: visible; pointer-events: auto; }
+
+/* "התאם לטלפון שלי" */
+.look-main-btn { width: 100%; border: none; font-family: inherit; cursor: pointer; }
+.look-links { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; }
+.look-matcher { position: fixed; inset: 0; z-index: 9000; }
+.look-touch { position: absolute; inset: 0; touch-action: none; }
+.look-frame { position: absolute; border: 2px dashed #38bdf8; border-radius: 14px; pointer-events: none; }
+.look-panel { position: absolute; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); max-width: 420px; margin: 0 auto; background: #10131c; color: #f1f5f9; border: 1px solid #334155; border-radius: 18px; padding: 10px 12px; direction: rtl; font-family: system-ui, sans-serif; font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+.look-panel.at-top { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+.look-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 700; }
+.look-head small { font-weight: 400; font-size: 11.5px; color: #94a3b8; }
+.look-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; scrollbar-width: none; }
+.look-chip { flex: none; border: 1px solid #475569; background: transparent; color: inherit; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 13px; }
+.look-chip.active { background: #0ea5e9; border-color: #0ea5e9; color: #04121c; font-weight: 700; }
+.look-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.look-row { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 12.5px; }
+.look-row > span { flex: 1; }
+.look-row > b { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.look-row:has(.look-text) { grid-column: 1 / -1; }
+.look-text { width: 100%; box-sizing: border-box; border: 1px solid #475569; border-radius: 10px; background: #1e2433; color: inherit; padding: 9px 11px; font: inherit; }
+.look-step { width: 36px; height: 38px; border: none; border-radius: 10px; background: #27304a; color: inherit; font-size: 17px; touch-action: none; }
+.look-step:active { background: #0ea5e9; }
+.look-flag { display: flex; align-items: center; gap: 8px; }
+.look-flag input { width: 20px; height: 20px; }
+.look-foot { display: flex; gap: 8px; margin-top: 8px; }
+.look-foot button { min-height: 42px; border: none; border-radius: 12px; font: inherit; font-weight: 700; }
+.look-reset { background: #27304a; color: inherit; padding: 0 18px; }
+.look-done { flex: 1; background: #22c55e; color: #052e16; }
+
+/* מראה HyperOS: חלקים שקיימים רק בו (המידות מגיעות מ-buildHyperCss) */
+#hyperBar, #hyperFace, #hyperBack { display: none; }
+.phone-container.clock-mode-active #hyperFace, .phone-container.clock-mode-active #hyperBack { display: none !important; }
+#hyperBar { direction: ltr; justify-content: space-between; align-items: center; color: #e4e6ea; pointer-events: none; }
+#hyperBar > div { display: flex; align-items: center; gap: 4px; height: 100%; }
+#hyperBar b { font-weight: inherit; }
+#hyperPct { font-size: .88em; }
+#hyperBar svg { height: 100%; width: auto; fill: currentColor; }
+#hyperBar i { position: relative; width: 21px; height: 12px; border-radius: 4.5px; background: rgba(255,255,255,.38); overflow: hidden; }
+#hyperBar i u { position: absolute; inset: 0 auto 0 0; background: #fff; }
+#hyperBar i.charging u { background: #34c759; }
+#hyperFace { pointer-events: none; }
+#hyperFace svg { display: block; width: 100%; height: 100%; }
+#hyperBack { font-family: inherit; cursor: pointer; }
+.look-on #mainTitle.marquee { text-align: left; -webkit-mask-image: linear-gradient(90deg, #000 93%, transparent); mask-image: linear-gradient(90deg, #000 93%, transparent); animation: hyperMarquee var(--dur) linear infinite; }
+.look-on #mainTitle.marquee::after { content: attr(data-t); display: inline-block; text-indent: 0; margin-left: var(--gap); }
+@keyframes hyperMarquee { 0%, 9% { text-indent: 0; } 100% { text-indent: var(--run); } }
+
+/* מסך מתמונה (look-photo.js) */
+#photoLayer { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.photo-item { position: absolute; padding: 0; border: none; background: center / contain no-repeat transparent; direction: ltr; }
+.photo-item.live { pointer-events: auto; cursor: pointer; }
+.photo-item.live:active { opacity: .55; }
+.photo-shot { position: fixed; inset: 0; width: 100%; height: 100%; }
+.photo-wizard { position: fixed; inset: 0; z-index: 100000; background: #10131c; color: #f1f5f9; display: flex; flex-direction: column; direction: rtl; font-family: system-ui, sans-serif; font-size: 14px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 0 calc(env(safe-area-inset-bottom, 0px) + 12px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.pw-head { padding: 0 16px 8px; line-height: 1.45; }
+.pw-head b { display: block; font-size: 18px; }
+.pw-head span { color: #cbd5e1; }
+.pw-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.pw-stage.scroll { overflow-y: auto; display: block; touch-action: pan-y; }
+.pw-photo { position: absolute; }
+.pw-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pw-lines polygon { fill: rgba(34,211,238,.10); stroke: #22d3ee; stroke-width: 1.5; }
+.pw-corner { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; touch-action: none; }
+.pw-corner::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; border: 2px solid #22d3ee; background: rgba(34,211,238,.2); }
+.pw-loupe { display: none; position: absolute; top: 6px; left: 6px; width: 130px; height: 130px; border-radius: 50%; border: 2px solid #22d3ee; pointer-events: none; z-index: 2; }
+.pw-loupe.right { left: auto; right: 6px; }
+.pw-flat { position: relative; direction: ltr; }
+.pw-flat canvas { width: 100%; height: 100%; display: block; border-radius: 10px; }
+.pw-key { position: absolute; translate: -50% -50%; box-sizing: border-box; border: 2px solid #22c55e; border-radius: 50%; pointer-events: none; }
+.pw-foot { display: flex; gap: 8px; padding: 10px 16px 0; }
+.pw-foot button { border: none; border-radius: 12px; min-height: 46px; padding: 0 14px; font: inherit; }
+.pw-main { flex: 1; background: #22c55e; color: #052e12; font-weight: 700 !important; }
+.pw-side { background: #27304a; color: inherit; }
+.pw-list { padding: 4px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.pw-item { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; background: #1a2030; border-radius: 14px; padding: 10px; }
+.pw-crop { display: flex; justify-content: center; }
+.pw-crop canvas { max-width: 110px; max-height: 80px; border-radius: 6px; }
+.pw-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pw-role { width: 100%; box-sizing: border-box; border: 1px solid #475569; border-radius: 10px; background: #1e2433; color: inherit; padding: 9px; font: inherit; }
+.pw-x { width: 40px; height: 40px; border: none; border-radius: 10px; background: #27304a; color: #fca5a5; font-size: 16px; }
+.pw-field { display: grid; gap: 6px; }
+.photo-wizard .look-text { user-select: text; -webkit-user-select: text; }
+.look-text.miss { border-color: #f87171; }
+.pw-busy { margin: auto; padding: 0 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; font-size: 15px; line-height: 1.5; }
+.pw-busy b { font-size: 19px; }
+.pw-busy button { flex: none; width: 240px; min-height: 48px; border: none; border-radius: 12px; font: inherit; }
+.pw-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #27304a; border-top-color: #22d3ee; animation: pwSpin .8s linear infinite; }
+@keyframes pwSpin { to { rotate: 360deg; } }
+#photoEdit { position: absolute; inset: 0; touch-action: manipulation; }
+#photoEditFrame { display: none; position: fixed; box-sizing: border-box; border: 2px solid #22d3ee; box-shadow: 0 0 0 2px rgba(2,6,23,.65); pointer-events: none; }
+#photoTools { display: grid; gap: 8px; margin: 8px 0 2px; }
+.pt-hint { color: #cbd5e1; font-size: 14px; }
+.pt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pt-hint.grow { flex: 1; }
+.pt-hint.grow ~ .pt-btn { flex-grow: 0; }
+.pt-btn { flex: 1 0 auto; min-height: 44px; border: none; border-radius: 12px; padding: 0 14px; background: #27304a; color: #f1f5f9; font: inherit; }
+.pt-btn.sq { flex: 0 0 44px; padding: 0; font-size: 18px; }
+.pt-btn.del { background: #4c1d24; color: #fecaca; }
+.pt-btn[hidden] { display: none; }
+.pt-btn.go { background: #0e7490; }
+.pw-guide { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px; text-align: center; }
+.pw-guide h2 { margin: 4px 0 6px; font-size: 22px; }
+.pw-guide p { margin: 0 0 14px; color: #cbd5e1; font-size: 15px; line-height: 1.5; }
+.pw-guide .pg-no { margin: 18px 0 8px; color: #fca5a5; font-weight: 700; }
+.pg-card { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; }
+.pg-card svg { display: block; width: 100%; border-radius: 12px; }
+.pg-card.good { font-size: 16px; color: #86efac; }
+.pg-card.good svg { width: 170px; }
+.pg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.look-matcher.simple .look-chips, .look-matcher.simple .look-controls, .look-matcher.simple .look-frame, .look-matcher.simple #lookFound, .look-matcher.simple #lookResetBtn, .look-matcher.simple .look-touch { display: none !important; }
+
+/* ==========================================================================
+   15.3 - הגדרות נקיות: צבע אחד לפעולה הראשית, סמלים אחידים, והמנעול מתחת לחור המצלמה
+   ========================================================================== */
+.phone-container:not(.theme-ios).mode-pin-active .lock-icon,
+.phone-container:not(.theme-ios).mode-words-active .lock-icon,
+.phone-container:not(.theme-ios) .lock-icon { top: max(36px, calc(env(safe-area-inset-top, 0px) + 6px)); }
+.phone-container.samsung-oneui-lock.clock-mode-active:not(.theme-ios) .lock-icon { top: max(44px, calc(env(safe-area-inset-top, 0px) + 10px)); }
+
+.device-config-sheet .config-header { gap: 10px; padding-left: 16px; padding-right: 16px; }
+.device-config-sheet .config-header-start { flex: 1; min-width: 0; }
+.device-config-sheet .config-header-end { flex: none; gap: 8px; }
+.device-config-sheet .back-to-split-btn { flex: none; white-space: nowrap; }
+.device-config-sheet .selected-device-pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; padding: 0; color: var(--cfg-text-sub); }
+.device-config-sheet:not(.light-mode) .theme-icon-sun, .device-config-sheet.light-mode .theme-icon-moon, .device-config-sheet .header-guide-btn { color: var(--cfg-text-main); }
+
+.device-config-sheet .show-actions-bar { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.device-config-sheet .show-actions-bar .reset-show-btn,
+.device-config-sheet .show-actions-bar .preshow-btn,
+.device-config-sheet.light-mode .show-actions-bar .preshow-btn { display: flex; align-items: center; justify-content: center; gap: 7px; background: var(--cfg-btn-surface); border: 1px solid var(--cfg-btn-border); color: var(--cfg-text-main); box-shadow: none; font-weight: 700; }
+.show-actions-bar svg { flex: none; width: 18px; height: 18px; color: #a78bfa; }
+.settings-tab .tab-ico { display: grid; place-items: center; height: 24px; }
+.settings-tab .tab-ico svg { width: 21px; height: 21px; }
+.help-btn-grid .hb-ico svg { width: 22px; height: 22px; color: #a78bfa; }
+
+.device-config-sheet .own-photo-btn { background: var(--mg-grad); min-height: 50px; border-radius: 16px; font-size: 15px; }
+.device-config-sheet .own-photo-btn.alt { width: 100%; background: var(--cfg-btn-surface); border: 1px solid var(--cfg-btn-border); color: var(--cfg-text-main); min-height: 46px; font-family: inherit; }
+.look-more { border-top: 1px solid var(--cfg-divider); margin-top: 10px; }
+.look-more summary { cursor: pointer; padding: 14px 2px; font-size: 14px; font-weight: 700; color: var(--cfg-text-sub); }
+.look-more .toggle-sub-desc { margin: 8px 0 14px; }
+.look-more .own-photo-btn:last-child { margin-bottom: 8px; }
+#lookStatus:empty { display: none; }
+.pw-main, .look-done { background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%) !important; color: #fff !important; }
+.photo-wall { width: 100%; min-height: 40px; background: none; border: 1px solid #3b4666; border-radius: 12px; color: #c4b5fd; font: inherit; font-size: 13px; font-weight: 600; }
+
+/* ===================== החלקה ממסך השעון למסך הקוד ===================== */
+.clock-lock-screen { touch-action: none; }
+.phone-container.samsung-oneui-lock .clock-lock-screen { transform-origin: 50% 40%; }
+@keyframes bouncerFade { from { opacity: 0; } }
+@keyframes bouncerRise { from { opacity: 0; translate: 0 34px; } }
+.phone-container.bouncer-in > .lockscreen-dim-backdrop { animation: bouncerFade .24s ease-out; }
+.phone-container.bouncer-in #lockHeaderArea,
+.phone-container.bouncer-in #oneUiPasswordPillWrap,
+.phone-container.bouncer-in #pinDots,
+.phone-container.bouncer-in .unlock-mode-view,
+.phone-container.bouncer-in #samsungEmergencyBtn,
+.phone-container.bouncer-in .bottom-bar { animation: bouncerFade .24s ease-out; }
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #lockHeaderArea,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #pinDots,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) .unlock-mode-view,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #samsungEmergencyBtn { animation: bouncerRise .3s cubic-bezier(.2, .8, .2, 1); }
+
+/* כפתור ההדגמה במסך ההרשמה */
+.try-demo-btn { width: 100%; min-height: 52px; margin: 2px 0 18px; border-radius: 16px; border: 1.5px solid rgba(165, 180, 252, .6); background: rgba(99, 102, 241, .18); color: #fff; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.try-demo-btn:active { background: rgba(99, 102, 241, .36); }
+/* מסך קטן: כרטיס ההרשמה נגלל במקום להיחתך למעלה */
+.license-lock-overlay { overflow-y: auto; }
+.license-lock-card { margin: auto; flex-shrink: 1; }

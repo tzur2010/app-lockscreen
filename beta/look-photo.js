@@ -379,6 +379,119 @@ function photoColors(img, res, hits, keys) {
   }
 }
 
+// מקשים עם צבע משלהם (מחיקה ואישור בפיקסל) וכפתור חירום שיושב בתוך "גלולה"
+function photoButtons(img, res, g, mid) {
+  const z = PHOTO_Z;
+  const px = (x, y) => {
+    const i = (Math.min(img.height - 1, Math.max(0, Math.round(y * z))) * img.width + Math.min(img.width - 1, Math.max(0, Math.round(x * z)))) * 4;
+    return [img.data[i], img.data[i + 1], img.data[i + 2]];
+  };
+  const mean = (pts) => [0, 1, 2].map((t) => photoMedian(pts.map((p) => p[t])));
+  const far = (a, b) => Math.max(...a.map((v, t) => Math.abs(v - b[t])));
+  const lum = (a) => a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11;
+  // ממוצע קטן מעלים את הגרעיניות של המצלמה
+  const soft = (x, y) => {
+    const v = [px(x, y), px(x + 0.5, y), px(x - 0.5, y), px(x, y + 0.5), px(x, y - 0.5)];
+    return [0, 1, 2].map((t) => (v[0][t] * 2 + v[1][t] + v[2][t] + v[3][t] + v[4][t]) / 6);
+  };
+  // מה מצויר על רקע אחיד: הצבע שלו והמלבן שהוא תופס
+  const drawn = (x0, y0, x1, y1, fill, inside) => {
+    const all = [];
+    for (let y = y0; y <= y1; y += 0.5) for (let x = x0; x <= x1; x += 0.5) if (!inside || inside(x, y)) { const c = soft(x, y); all.push({ x, y, c, d: far(c, fill) }); }
+    all.sort((a, b) => b.d - a.d);
+    const top = all.slice(0, Math.max(6, (all.length * 0.02) | 0));
+    if (!top.length || top[top.length >> 1].d < 45) return null;
+    const ink = mean(top.map((p) => p.c));
+    const way = lum(ink) > lum(fill) ? 1 : -1;
+    const on = all.filter((p) => p.d > top[top.length >> 1].d * 0.45 && (lum(p.c) - lum(fill)) * way > 0);
+    on.splice(0, on.length, ...on.filter((p) => on.filter((o) => Math.abs(o.x - p.x) < 1.1 && Math.abs(o.y - p.y) < 1.1).length > 3));
+    if (!on.length) return null;
+    const xs = on.map((p) => p.x).sort((a, b) => a - b);
+    const ys = on.map((p) => p.y).sort((a, b) => a - b);
+    const cut = Math.floor(on.length * 0.004);
+    return { ink: ink.map(Math.round), x0: xs[cut], x1: xs[xs.length - 1 - cut], y0: ys[cut], y1: ys[ys.length - 1 - cut], fill: on.length / 4, sign: lum(ink) > lum(fill) ? 1 : -1 };
+  };
+  const c = res.circle;
+  if (c) {
+    const ring = (x, y, d) => mean(photoOutline(c.rx, c.ry, c.ro, d).map(([a, b]) => px(x + a, y + b)));
+    const zero = ring(g.cx + 3 * g.sx, g.y0 + 3 * g.dy + c.oy, -4);
+    [-1, 1].forEach((s) => {
+      const x = g.cx + s * g.dx + 3 * g.sx;
+      const y = g.y0 + 3 * g.dy + s * g.sy + c.oy;
+      const fill = ring(x, y, -4);
+      if (far(fill, ring(x, y, 5)) < 12 || far(fill, zero) < 24) return;
+      const m = Math.min(c.rx, c.ry) * 0.66;
+      const q = drawn(x - m, y - m, x + m, y + m, fill, (a, b) => Math.hypot(a - x, b - y) < m);
+      if (!q) return;
+      const fx = mid + s * g.dx - x;
+      const fy = g.y0 + 3 * g.dy + c.oy - y;
+      const role = s < 0 ? 'del' : 'ok';
+      res.items = res.items.filter((i) => i.role !== role && !(Math.abs(i.cx - x - fx) < c.rx && Math.abs(i.cy - y - fy) < c.ry));
+      res.items.push({ kind: 'icon', role, disc: s, cx: (q.x0 + q.x1) / 2 + fx, cy: (q.y0 + q.y1) / 2 + fy, w: q.x1 - q.x0 + 1, h: q.y1 - q.y0 + 1, ink: 0.4, tone: 1, px: fx, py: fy, color: q.ink, sign: q.sign, fill: fill.map(Math.round) });
+    });
+  }
+  // הגלולה: מהכיתוב החוצה, עד שהצבע קופץ לאותו מרחק למעלה ולמטה, ימינה ושמאלה
+  const y4 = g.y0 + 3.4 * g.dy;
+  const low = res.items.filter((q) => q.cy > y4 && Math.abs(q.cx - mid) < 24);
+  const slab = low.find((q) => q.kind === 'icon' && q.w > 52 && q.w < 220 && q.h > 22 && q.h < 50 && q.w / q.h > 1.7);
+  if (slab) {
+    const x = slab.cx - slab.px;
+    const y = slab.cy - slab.py;
+    const fill = mean([-0.36, 0.36].flatMap((v) => [-0.2, 0, 0.2].map((u) => px(x + u * slab.w, y + v * slab.h))));
+    const q = drawn(x - slab.w * 0.42, y - slab.h * 0.36, x + slab.w * 0.42, y + slab.h * 0.36, fill, (a, b) => Math.hypot(Math.max(0, Math.abs(a - x) - (slab.w - slab.h) / 2), b - y) < slab.h / 2 - 4);
+    if (q) {
+      const pill = { w: slab.w, h: slab.h, cx: slab.cx, cy: slab.cy, css: `rgb(${fill.map(Math.round).join(',')})` };
+      Object.assign(slab, { kind: 'text', role: 'emer', pill, cx: Math.abs((q.x0 + q.x1) / 2 - x) < 4 ? slab.cx : (q.x0 + q.x1) / 2 + slab.px, cy: (q.y0 + q.y1) / 2 + slab.py, w: q.x1 - q.x0 + 1, h: q.y1 - q.y0 + 1, ink: q.fill / ((q.x1 - q.x0 + 1) * (q.y1 - q.y0 + 1)), tone: 1, color: q.ink, sign: q.sign });
+    }
+    return;
+  }
+  let word = low.find((q) => q.kind === 'text' && q.h <= 17);
+  if (!word) {
+    // גלולה חלשה נתפסת חלקית יחד עם הכיתוב שלה: מודדים את הכיתוב מחדש
+    word = low.find((q) => q.w > 40 && q.h > 15);
+    if (!word) return;
+    const x = word.cx - word.px;
+    const y = word.cy - word.py;
+    const grid = [];
+    for (let v = -0.4; v <= 0.4; v += 0.08) for (let u = -0.4; u <= 0.4; u += 0.02) grid.push(px(x + u * word.w, y + v * word.h));
+    const fill = mean(grid); // רוב השטח הוא הגלולה, האותיות הן המיעוט
+    const q = drawn(x - word.w * 0.42, y - word.h * 0.5, x + word.w * 0.42, y + word.h * 0.5, fill);
+    if (!q || q.y1 - q.y0 > word.h * 0.85) return;
+    Object.assign(word, { kind: 'text', cx: (q.x0 + q.x1) / 2 + word.px, cy: (q.y0 + q.y1) / 2 + word.py, w: q.x1 - q.x0 + 1, h: q.y1 - q.y0 + 1, ink: q.fill / ((q.x1 - q.x0 + 1) * (q.y1 - q.y0 + 1)), tone: 1 });
+  }
+  const x = word.cx - word.px;
+  const y = word.cy - word.py;
+  const jump = (at, from, to) => {
+    let best = { v: 0 };
+    for (let d = from; d <= to; d += 0.5) {
+      const a = at(d - 1.5);
+      const b = at(d + 1.5);
+      const v = far(a, b);
+      if (v > best.v) best = { v, d, a: at(d - 3), b: at(d + 3) };
+    }
+    return best;
+  };
+  const avg = (pts) => [0, 1, 2].map((t) => pts.reduce((s, p) => s + p[t], 0) / pts.length);
+  const across = (s) => (d) => avg(Array.from({ length: 25 }, (_, i) => px(x + ((i - 12) / 12) * word.w * 0.46, y + s * d)));
+  const along = (s) => (d) => avg([-3, -2, -1, 0, 1, 2, 3].map((v) => px(x + s * d, y + v)));
+  const u = jump(across(-1), word.h / 2 + 4, 27);
+  const d = jump(across(1), word.h / 2 + 4, 27);
+  const l = jump(along(-1), word.w / 2 + 5, word.w / 2 + 44);
+  const r = jump(along(1), word.w / 2 + 5, word.w / 2 + 44);
+  if (Math.min(u.v, d.v, l.v, r.v) < 5 || Math.abs(u.d - d.d) > 5 || Math.abs(l.d - r.d) > 7) return;
+  // הקפיצה באותו כיוון מכל הצדדים: הגלולה כולה בהירה (או כהה) מהרקע
+  const way = [u, d, l, r].map((q) => Math.sign(lum(q.a) - lum(q.b)));
+  if (way.some((q) => q !== way[0])) return;
+  const inn = avg([u.a, d.a, l.a, r.a]);
+  const out = avg([u.b, d.b, l.b, r.b]);
+  const step = inn.map((v, t) => v - out[t]);
+  const gray = Math.max(...step) - Math.min(...step) < Math.max(14, Math.max(...step.map(Math.abs)) * 0.55);
+  const a = way[0] > 0 ? (lum(inn) - lum(out)) / Math.max(40, (res.white || 255) - lum(out)) : (lum(out) - lum(inn)) / Math.max(20, lum(out));
+  word.role = 'emer';
+  word.tone = 1;
+  word.pill = { w: l.d + r.d, h: u.d + d.d, cx: word.cx + (r.d - l.d) / 2, cy: word.cy + (d.d - u.d) / 2, css: gray && a < 0.75 ? `rgba(${way[0] > 0 ? '255,255,255' : '0,0,0'},${a.toFixed(3)})` : `rgb(${inn.map(Math.round).join(',')})` };
+}
+
 // עיגול סביב המקשים: קפיצה בבהירות באותו מרחק מכל עשרת המקשים (הטפט מתבטל בממוצע)
 function photoFindCircle(bl, g, digitH, hasLetters, white) {
   const { L, w, h } = bl;
@@ -453,6 +566,10 @@ function photoFindDots(blobs, yMax, mid) {
         run.push(next);
       }
       if (run.length < 4) continue;
+      // בשורת טקסט יש עוד הרבה אותיות בין לבין. ליד עיגולי הקוד אין כלום
+      const end = run[run.length - 1];
+      const crowd = blobs.filter((b) => !run.includes(b) && Math.abs(b.cy - a.cy) < 9 && b.h > 3 && b.max > a.max * 0.4 && b.cx > a.cx - step * 2.2 && b.cx < end.cx + step * 2.2).length;
+      if (crowd >= run.length * 0.5) continue;
       // עיגולי הקוד יושבים במרכז וזהים זה לזה. ארבע אותיות במרחק דומה לא
       const wide = (k) => Math.max(...run.map((b) => b[k])) - Math.min(...run.map((b) => b[k]));
       const s = run.length + (Math.abs((run[0].cx + run[run.length - 1].cx) / 2 - mid) < 8 ? 4 : 0) - wide('w') - wide('h');
@@ -580,6 +697,12 @@ function analyzeLockPhoto(img, W, H, hint) {
     return { kind: text ? 'text' : 'icon', cx: Math.abs(cx - W / 2) < 5 ? W / 2 : cx, cy: (q.y0 + q.y1) / 2, w, h, ink: q.ink / (w * h), tone: q.max > digitMax * (w < 60 && h < 15 ? 0.55 : 0.76) ? 1 : (q.max / digitMax) * 0.9, max: q.max, px: -((((q.y0 + q.y1) / 2 - g.y0) / g.dy) * g.sx) + mid - g.cx, py: -((cx - mid) / g.dx) * g.sy };
   }).filter((q) => (q.kind === 'text' ? q.w > 16 && q.h >= 6 : q.w >= 9 && q.h >= 9 && q.max > digitMax * 0.45))
     .sort((a, b) => b.max * Math.sqrt(b.w * b.h) - a.max * Math.sqrt(a.w * a.h)).slice(0, 9).sort((a, b) => a.cy - b.cy);
+  // מנעול קטן למעלה: הידית שלו דקה ונופלת בסינון, ולכן מרחיבים את המסגרת כלפי מעלה
+  items.filter((q) => q.kind === 'icon' && Math.abs(q.cx - W / 2) < 8 && q.cy < g.y0 - g.dy && q.w > 10 && q.w < 24 && q.h < q.w * 1.05).forEach((q) => {
+    const up = Math.min(9, q.w * 0.5);
+    q.cy -= up / 2;
+    q.h += up;
+  });
   // ניחוש התפקיד של כל חלק. המשתמש יכול לשנות
   const y4 = g.y0 + 3 * g.dy;
   const top = items.filter((q) => q.kind === 'text' && q.cy < g.y0 - digitH);
@@ -637,6 +760,7 @@ function analyzeLockPhoto(img, W, H, hint) {
     keys.push([g.cx + (c - 1) * g.dx + r * g.sx, g.y0 + r * g.dy + (c - 1) * g.sy]);
   }
   photoColors(img, res, grid.hits, keys);
+  photoButtons(img, res, g, mid);
   return res;
 }
 
@@ -784,7 +908,7 @@ function buildPhotoCss() {
   const put = (sel, css, scope = pin) => out.push(`${scope} ${sel}{${css}}`);
   const text = (q, extra) => {
     const f = photoFont(q.text || 'Abc', q, fam, [300, 400, 500, 700]);
-    return { f, css: `font-size:${n(f.size * k)}!important;font-weight:${f.weight};letter-spacing:0;white-space:nowrap;text-align:center;line-height:${n(f.size * 1.4 * fx)};${extra || ''}` };
+    return { f, css: `font-size:${n(f.size * k)}!important;font-weight:${f.weight};letter-spacing:0;white-space:nowrap;text-align:center;line-height:${n(f.size * 1.4 * fx)};direction:${/[א-ת]/.test(q.text || '') ? 'rtl' : 'ltr'};${extra || ''}` };
   };
   put('*', `font-family:${fam}!important`);
   put('.lock-icon', 'opacity:0!important');
@@ -863,7 +987,7 @@ function buildPhotoCss() {
   const em = words('emer');
   if (em) {
     const t = text({ ...em, text: em.text || ' ' });
-    put('#samsungEmergencyBtn', `position:absolute!important;margin:0;padding:0;background:transparent;border:none;box-shadow:none;color:${ink(em.tone.toFixed(2), em)};${t.css};${at(em.cx, em.cy + t.f.up, em.w + 24, 44)};line-height:${n(44 * fx)}`);
+    put('#samsungEmergencyBtn', `position:absolute!important;margin:0;padding:0;background:${em.pill ? em.pill.css : 'transparent'};border:none;box-shadow:none;color:${ink(em.tone.toFixed(2), em)};${t.css};${em.pill ? `${at(em.pill.cx, em.pill.cy, em.pill.w, em.pill.h)};border-radius:99px;line-height:${n((em.pill.h + (em.cy + t.f.up - em.pill.cy) * 2) * fx)}` : `${at(em.cx, em.cy + t.f.up, em.w + 24, 44)};line-height:${n(44 * fx)}`}`);
   } else put('#samsungEmergencyBtn', 'display:none!important');
   put('#samsungFooter', 'position:absolute!important;inset:0;margin:0;pointer-events:none');
   put('#samsungBackBtn', 'visibility:hidden');
@@ -887,7 +1011,7 @@ function buildPhotoCss() {
     if (q.kind === 'icon' && q.disc && c) {
       const x = G.cx + q.disc * G.dx;
       const y = G.y0 + 3 * G.dy + oy;
-      put(sel, `${at(x, y, Sx, S)}border-radius:${round};background-color:${fill};background-size:${n(q.img.w * fx)} ${n(q.img.h * fx)};background-position:${n((Sx / 2 + q.cx - x - q.img.w / 2) * fx)} ${n((S / 2 + q.cy - y - q.img.h / 2) * fx)}`);
+      put(sel, `${at(x, y, Sx, S)}border-radius:${round};background-color:${q.fill ? `rgb(${q.fill.join(',')})` : fill};background-size:${n(q.img.w * fx)} ${n(q.img.h * fx)};background-position:${n((Sx / 2 + q.cx - x - q.img.w / 2) * fx)} ${n((S / 2 + q.cy - y - q.img.h / 2) * fx)}`);
     } else if (q.kind === 'icon') {
       const w = live ? Math.max(56, q.img.w) : q.img.w;
       const h = live ? Math.max(56, q.img.h) : q.img.h;
@@ -1387,7 +1511,8 @@ function photoFindScreen(src, W, H, cutY, turned) {
       const r = rim(e, b, -1, width * 0.1); // הסנטר של הטלפון עבה מהצדדים
       const near = Math.exp(-((((b - vert.t) / tall - 1) / 0.12) ** 2) / 2);
       const s = Math.min(18, v) + (v > 2 ? r + black(e[b]) : 0) + 2 * near - Math.abs(lean) * 70;
-      if (!low || s > low.s) low = { s, b, bb: v, r, lean };
+      // מחוץ לקצה של המסך תמיד שחור. קו שאחריו בהיר הוא הקצה של הכיסוי
+      if (e[b].lv < 75 && (!low || s > low.s)) low = { s, b, bb: v, r, lean };
       const o = e[b].out - Math.abs(lean) * 20;
       if (e[b].co > 0.7 && (!far || o > far.v + 0.4)) far = { v: o, b, lean };
     }
@@ -1434,8 +1559,8 @@ function photoFindScreen(src, W, H, cutY, turned) {
 
 // ---------- מה כתוב: משווים את הטקסט שבתמונה לניסוחים המוכרים ולכיתובים של הטלפון עצמו ----------
 const PHOTO_PHRASES = {
-  title: ['הזן PIN', 'הזן קוד PIN', 'הזן את קוד ה-PIN', 'הזן את קוד הגישה', 'הזן סיסמה', 'הזן את הסיסמה', 'יש להזין קוד אימות', 'יש להזין את קוד האימות', 'יש להזין קוד גישה', 'יש להזין PIN', 'יש להזין קוד', 'הזן את קוד מסך הנעילה', 'הזנת קוד גישה', 'הזנת PIN', 'הקש PIN', 'הזן קוד', 'הזן קוד PIN או השתמש בטביעת אצבע', 'הזן PIN או השתמש בטביעת אצבע', 'השתמש בטביעת אצבע או הזן PIN', 'יש להשתמש בטביעת אצבע או להזין קוד אימות', 'Enter PIN', 'Enter your PIN', 'Enter PIN or use fingerprint', 'Enter PIN or use fingerprint to unlock', 'Enter PIN or use Face unlock', 'Use fingerprint or enter PIN', 'Use fingerprint or PIN', 'Unlock with PIN or fingerprint', 'Unlock with PIN', 'Enter password', 'Enter passcode', 'Enter Passcode', 'Enter PIN code', 'Enter screen lock password', 'Enter lock screen password', 'PIN'],
-  sub: ['כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
+  title: ['הזן PIN', 'הזן/י קוד', 'הזן/י קוד גישה', 'הזן/י את קוד הגישה', 'הזן/י סיסמה', 'הזן קוד גישה', 'הזן קוד אימות', 'Touch ID or Enter Passcode', 'Swipe up for Face ID or Enter Passcode', 'Please enter your PIN', 'Please Enter Your PIN', 'הזן קוד PIN', 'הזן את קוד ה-PIN', 'הזן את קוד הגישה', 'הזן סיסמה', 'הזן את הסיסמה', 'יש להזין קוד אימות', 'יש להזין את קוד האימות', 'יש להזין קוד גישה', 'יש להזין PIN', 'יש להזין קוד', 'הזן את קוד מסך הנעילה', 'הזנת קוד גישה', 'הזנת PIN', 'הקש PIN', 'הזן קוד', 'הזן קוד PIN או השתמש בטביעת אצבע', 'הזן PIN או השתמש בטביעת אצבע', 'השתמש בטביעת אצבע או הזן PIN', 'יש להשתמש בטביעת אצבע או להזין קוד אימות', 'Enter PIN', 'Enter your PIN', 'Enter PIN or use fingerprint', 'Enter PIN or use fingerprint to unlock', 'Enter PIN or use Face unlock', 'Use fingerprint or enter PIN', 'Use fingerprint or PIN', 'Unlock with PIN or fingerprint', 'Unlock with PIN', 'Enter password', 'Enter passcode', 'Enter Passcode', 'Enter PIN code', 'Enter screen lock password', 'Enter lock screen password', 'PIN'],
+  sub: ['Your PIN contains at least 4 digits.', 'Your PIN contains at least 4 digits', 'ה-PIN מכיל לפחות 4 ספרות.', 'קוד ה-PIN מכיל לפחות 4 ספרות.', 'PIN contains at least 4 digits', 'Your passcode is required to enable Face ID', 'Your passcode is required when iPhone restarts', 'כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
   emer: ['שיחת חירום', 'חירום', 'מקרה חירום', 'שיחות חירום', 'Emergency call', 'EMERGENCY CALL', 'Emergency Call', 'Emergency', 'EMERGENCY', 'SOS'],
   back: ['חזרה', 'חזור', 'הקודם', 'ביטול', 'BACK', 'Back', 'CANCEL', 'Cancel'],
   del: ['מחק', 'מחיקה', 'DELETE', 'Delete'],
@@ -1604,6 +1729,45 @@ function photoReadShape(T, q, words) {
 }
 
 // ---------- הרקע: מוחקים את המקשים והכיתובים ומשלימים מהסביבה ----------
+// מה לא שייך לטפט ליד הקצוות: פס מסגרת שנכנס פנימה, ואי שחור (אייפון) או מגרעת סביב המצלמה
+function photoEdgeMask(flat, res) {
+  const z = PHOTO_Z;
+  const W = res.W;
+  const H = res.H;
+  const lum = (x, y) => {
+    const i = (Math.min(flat.height - 1, Math.max(0, Math.round(y * z))) * flat.width + Math.min(flat.width - 1, Math.max(0, Math.round(x * z)))) * 4;
+    return flat.data[i] * 0.3 + flat.data[i + 1] * 0.59 + flat.data[i + 2] * 0.11;
+  };
+  const line = (f) => photoMedian(Array.from({ length: 41 }, (_, i) => f(0.2 + (i / 40) * 0.6)));
+  const out = [];
+  // קצה: כמה נקודות פנימה השורה עדיין כהה בהרבה ממה שאחריה
+  const deep = (f) => {
+    const base = line((t) => f(t, 30));
+    if (base < 24) return 0;
+    let d = 0;
+    for (let i = 0; i <= 22; i++) if (line((t) => f(t, i)) < base * 0.8) d = i + 1;
+    return d && d < 22 ? d + 4 : 0;
+  };
+  const b = deep((t, d) => lum(W * t, H - 1 - d));
+  const l = deep((t, d) => lum(d, H * t));
+  const r = deep((t, d) => lum(W - 1 - d, H * t));
+  if (b) out.push([W / 2, H, W, b]);
+  if (l) out.push([0, H / 2, l, H]);
+  if (r) out.push([W, H / 2, r, H]);
+  // האי: כתם שחור רחב באמצע למעלה, כשמסביבו בהיר יותר
+  const around = photoMedian([-0.36, -0.32, 0.32, 0.36].flatMap((t) => [16, 24, 32, 50].map((y) => lum(W / 2 + W * t, y))));
+  if (around > 30) {
+    for (let y = 60; y >= 14; y -= 2) {
+      const dark = [-0.1, -0.06, 0.06, 0.1].filter((t) => lum(W / 2 + W * t, y) < around * 0.45).length;
+      if (dark >= 3) {
+        out.push([W / 2, 0, W * 0.2, y + 9]);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function photoBackground(flat, res) {
   const s = 2 * PHOTO_Z;
   const w = Math.round(flat.width / s);
@@ -1625,6 +1789,7 @@ function photoBackground(flat, res) {
   }
   if (res.dots) hide(res.dots.cx, res.dots.y, ((res.dots.n - 1) * res.dots.step) / 2 + res.dots.size, res.dots.size);
   res.items.forEach((q) => hide(q.cx, q.cy, q.w / 2 + 6, q.h / 2 + 5));
+  res.items.forEach((q) => q.pill && hide(q.pill.cx, q.pill.cy, q.pill.w / 2 + 5, q.pill.h / 2 + 5));
   hide(res.W / 2, 0, res.W, 38);
   // השוליים והפינות המעוגלות: שם נכנסת המסגרת של הטלפון שצולם. משלימים אותם מתוך המסך
   hide(res.W / 2, res.H, res.W, 16);
@@ -1638,6 +1803,7 @@ function photoBackground(flat, res) {
       if (px < R && py < R && Math.hypot(R - px, R - py) > R - 9) mask[y * w + x] = 1;
     }
   }
+  photoEdgeMask(flat, res).forEach(([x, y, rx, ry]) => hide(x, y, rx, ry));
   let lev = [];
   const small = new Float32Array(w * h * 3);
   for (let y = 0; y < h; y++) {
@@ -1766,6 +1932,7 @@ function photoRepaintSharp(flat, res, lift, gain) {
   }
   if (res.dots) box(res.dots.cx, res.dots.y, ((res.dots.n - 1) * res.dots.step) / 2 + res.dots.size * 1.4, res.dots.size * 1.3, mark);
   res.items.forEach((q) => box(q.cx, q.cy, q.w / 2 + 9, q.h / 2 + 8, mark));
+  res.items.forEach((q) => q.pill && box(q.pill.cx, q.pill.cy, q.pill.w / 2 + 4, q.pill.h / 2 + 4, (j) => { mask[j] = 1; }));
   box(res.W / 2, 0, res.W, 38, mark);
   // גרגירי אבק ונצנוצים קטנים בכל המסך
   for (let i = 0; i < n; i++) if (L[i] - base[i] > 26) ink[i] = 1;
@@ -1781,6 +1948,7 @@ function photoRepaintSharp(flat, res, lift, gain) {
       if (px < 4 || y < 26 || py < 6 || (px < R && py < R && Math.hypot(R - px, R - py) > R - 7)) mask[y * w + x] = 1;
     }
   }
+  photoEdgeMask(flat, res).forEach(([x, y, rx, ry]) => box(x, y, rx, ry, (j) => { mask[j] = 1; }));
   photoFillHoles(v, mask, w, h);
   if (photoDehaze(v, w, h)) {
     lift = 0;
@@ -2077,7 +2245,7 @@ function photoReadAll(J) {
   const need = J.res.items.filter((q) => q.kind === 'text');
   let d = photoNative(false);
   const read = (list, words) => list.forEach((q) => {
-    const r = photoReadText(J.src, J.h, q, J.res.sign, words);
+    const r = photoReadText(J.src, J.h, q, q.sign || J.res.sign, words);
     q.score = r ? r.v : 0;
     q.guess = r ? `${r.text} +${r.gap.toFixed(2)}` : '';
     // לכפתור החירום יש מעט ניסוחים, והמקום שלו ידוע
@@ -2096,7 +2264,7 @@ function photoReadAll(J) {
   const last = J.res.items.filter((q) => (q.kind === 'text' || (!['fp', 'ok'].includes(q.role) && q.w / q.h > 1.6 && q.h < 26)) && q.cy > J.res.grid.y0 + J.res.grid.dy * 3.35);
   if (last.length === 2 && Math.abs(last[0].cy - last[1].cy) < 16) {
     const all = photoWords(d);
-    const of = (q, role) => photoReadText(J.src, J.h, q, J.res.sign, all.filter((x) => x.role === role)) || { v: 0 };
+    const of = (q, role) => photoReadText(J.src, J.h, q, q.sign || J.res.sign, all.filter((x) => x.role === role)) || { v: 0 };
     const A = [of(last[0], 'emer'), of(last[1], 'back')];
     const B = [of(last[0], 'back'), of(last[1], 'emer')];
     const pick = A[0].v + A[1].v >= B[0].v + B[1].v ? [A, 'emer', 'back'] : [B, 'back', 'emer'];
@@ -2124,7 +2292,7 @@ function photoReadAll(J) {
   // "OK" על מקש הוא מילה ולא ציור
   const okWords = PHOTO_PHRASES.ok.concat(['ENTER', 'DONE', 'Next']).map((text) => ({ text, role: 'ok' }));
   J.res.items.filter((q) => q.kind === 'icon' && q.role === 'ok' && q.w / q.h > 1.15 && q.h < 24).forEach((q) => {
-    const r = photoReadText(J.src, J.h, q, J.res.sign, okWords);
+    const r = photoReadText(J.src, J.h, q, q.sign || J.res.sign, okWords);
     if (!r || r.v < 0.72) return;
     q.kind = 'text';
     q.text = r.text;
@@ -2586,15 +2754,19 @@ function photoFinish(wrong, len) {
     taken[q.role] = true;
   });
   const r2 = (v) => Math.round(v * 100) / 100;
+  // בתוך גלולה יושב תמיד כפתור החירום
+  items.filter((q) => q.pill && !(q.text || '').trim()).forEach((q) => { q.text = items.some((i) => /[א-ת]/.test(i.text || '')) ? 'שיחת חירום' : 'Emergency call'; });
   const photo = JSON.parse(JSON.stringify({ ...res, items: [] }, (k, v) => (typeof v === 'number' ? r2(v) : v)));
   photo.items = items.map((q) => {
     const o = { kind: q.kind, role: q.role, cx: r2(q.cx), cy: r2(q.cy), w: r2(q.w), h: r2(q.h), ink: r2(q.ink), tone: r2(q.tone) };
     if (q.disc) o.disc = q.disc;
     if (q.color) o.color = q.color;
+    if (q.fill) o.fill = q.fill;
+    if (q.pill) o.pill = q.pill;
     // טקסט שלא זוהה מוצג בצורה שצולמה, כמו סמל
     if (q.kind === 'icon' || !(q.text || '').trim()) {
       o.kind = 'icon';
-      o.img = photoIconMask(J.src, J.h, q, res.sign, res.color);
+      o.img = photoIconMask(J.src, J.h, q, q.sign || res.sign, res.color);
     } else o.text = q.text.trim();
     return o;
   });

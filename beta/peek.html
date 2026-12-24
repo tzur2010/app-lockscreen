@@ -54,7 +54,7 @@
     <div class="mode" id="mode"></div>
     <div class="history" id="history"></div>
   </div>
-  <div class="status"><span class="dot" id="dot"></span><span id="statusText">מתחבר...</span> · לחיצה כפולה = מצב סמוי</div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">מתחבר...</span> · <span id="stealthHint">לחיצה כפולה = מצב סמוי</span></div>
 
   <button type="button" class="remote-toggle" id="remoteToggle">🎛️ שלט</button>
   <div class="panel" id="panel">
@@ -93,9 +93,29 @@
       var history = [];
       var lastAt = 0;
       var first = true;
+      // אנגלית: האפליקציה מוסיפה ?lang=en לקישור כשהיא עצמה באנגלית
+      var EN = /[?&]lang=en\b/.test(location.search);
+      function T(he, en) { return EN ? en : he; }
+      if (EN) {
+        document.documentElement.lang = 'en';
+        document.documentElement.dir = 'ltr';
+        $('wait').textContent = 'Waiting for code...';
+        $('statusText').textContent = 'Connecting...';
+        $('stealthHint').textContent = 'double-tap = stealth mode';
+        $('remoteToggle').textContent = '🎛️ Remote';
+        var EN_TEXT = {
+          'פתיחה בכל קוד': 'Unlock with any code', 'נפתח בניסיון': 'Unlocks on attempt', 'דולק': 'On', 'כבוי': 'Off',
+          '💬 חשוף בהודעה': '💬 Reveal by message', '📞 צלצל עכשיו': '📞 Ring now', '🔄 איפוס לצופה הבא': '🔄 Reset for next spectator',
+          'הפקודות מגיעות לטלפון בשקט, בלי רטט ובלי שום סימן על המסך.': 'Commands reach the phone silently: no vibration and no sign on the screen.'
+        };
+        document.querySelectorAll('.pbtn, .panel-label span, #panelStatus').forEach(function (e) {
+          var t = EN_TEXT[e.textContent.trim()];
+          if (t) e.textContent = t;
+        });
+      }
 
       if (!/^[A-Za-z0-9]{12}$/.test(channel)) {
-        $('wrap').innerHTML = '<div class="bad">הקישור לא תקין.<br>פתח אותו שוב מתוך האפליקציה (הגדרות ← הצצה ← שלח את הקוד לטלפון שני).</div>';
+        $('wrap').innerHTML = T('<div class="bad">הקישור לא תקין.<br>פתח אותו שוב מתוך האפליקציה (הגדרות ← הצצה ← שלח את הקוד לטלפון שני).</div>', '<div class="bad">This link is not valid.<br>Open it again from the app (Settings → Peek → send the code to a second phone).</div>');
         $('statusText').textContent = '';
         return;
       }
@@ -123,10 +143,10 @@
 
       function modeLabel(m) {
         m = String(m || '').toUpperCase();
-        if (m === 'PATTERN') return 'דפוס · Pattern';
-        if (m === 'WORDS') return 'סיסמה · Password';
-        if (m === 'TEST') return 'בדיקה ✓ · Test';
-        return 'קוד · PIN';
+        if (m === 'PATTERN') return T('דפוס · Pattern', 'Pattern');
+        if (m === 'WORDS') return T('סיסמה · Password', 'Password');
+        if (m === 'TEST') return T('בדיקה ✓ · Test', 'Test ✓');
+        return T('קוד · PIN', 'PIN');
       }
 
       function show(data) {
@@ -144,7 +164,7 @@
         c.classList.remove('flash');
         void c.offsetWidth;
         if (!isOld) c.classList.add('flash');
-        $('mode').textContent = isOld ? 'קוד קודם · Previous' : modeLabel(data.mode);
+        $('mode').textContent = isOld ? T('קוד קודם · Previous', 'Previous code') : modeLabel(data.mode);
         if (!isOld) {
           try { navigator.vibrate && navigator.vibrate([60, 60, 60]); } catch (e) {}
           history.unshift(data.code);
@@ -167,7 +187,7 @@
       function connect() {
         if (es) es.close();
         es = new EventSource(DB + '/live/' + channel + '.json');
-        es.addEventListener('open', function () { setOnline(true, 'מחובר · Live'); });
+        es.addEventListener('open', function () { setOnline(true, T('מחובר · Live', 'Live')); });
         es.addEventListener('put', function (e) {
           try {
             var msg = JSON.parse(e.data);
@@ -176,8 +196,8 @@
         });
         es.addEventListener('patch', function () {});
         es.addEventListener('auth_revoked', connect);
-        es.addEventListener('cancel', function () { setOnline(false, 'אין גישה לערוץ'); });
-        es.onerror = function () { setOnline(false, 'מתחבר מחדש...'); };
+        es.addEventListener('cancel', function () { setOnline(false, T('אין גישה לערוץ', 'No access to this channel')); });
+        es.onerror = function () { setOnline(false, T('מתחבר מחדש...', 'Reconnecting...')); };
       }
       connect();
 
@@ -216,11 +236,11 @@
           if (!r.ok) throw new Error('send');
           btn.classList.add('sent');
           try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
-          panelStatus('נשלח ✓', '#4ade80');
+          panelStatus(T('נשלח ✓', 'Sent ✓'), '#4ade80');
           setTimeout(function () { btn.classList.remove('sent'); }, 700);
         }).catch(function () {
           try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
-          panelStatus('לא נשלח - בדוק אינטרנט ונסה שוב', '#f87171');
+          panelStatus(T('לא נשלח - בדוק אינטרנט ונסה שוב', 'Not sent - check your internet and try again'), '#f87171');
         }).then(function () { btn.disabled = false; });
       }
 
@@ -241,8 +261,8 @@
       function showState(s) {
         var on = s && s.force === true;
         var attempt = s && s.attempt;
-        $('stateForce').textContent = s ? (on ? 'דולק ✓' : 'כבוי') : 'הטלפון לא מחובר';
-        $('stateAttempt').textContent = s ? 'ניסיון ' + attempt : '';
+        $('stateForce').textContent = s ? T((on ? 'דולק ✓' : 'כבוי'), (on ? 'On ✓' : 'Off')) : T('הטלפון לא מחובר', 'Phone not connected');
+        $('stateAttempt').textContent = s ? T('ניסיון ', 'Attempt ') + attempt : '';
         document.querySelectorAll('.pbtn[data-cmd="force"]').forEach(function (b) {
           b.classList.toggle('on', Boolean(s) && String(on) === b.getAttribute('data-val'));
         });

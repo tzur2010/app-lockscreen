@@ -478,7 +478,7 @@
     'השליחה נכשלה - בדוק חיבור לאינטרנט': 'Sending failed - check your internet connection',
     'נוצר קישור חדש - שלח אותו שוב לטלפון השני': 'New link created - send it to the second phone again',
     'ליצור קישור חדש? הקישור הישן יפסיק לקבל קודים.': 'Create a new link? The old link will stop receiving codes.',
-    'צליל מקשים מקורי של סמסונג': 'Original keypad sound',
+    'צליל בלחיצה על המקשים': 'Keypad sound',
     'רטט סודי של הקוד בכיס (Haptic Peek)': 'Secret pocket vibration of the code (Haptic Peek)',
     'הצגה בשעון העליון בלחיצה (Clock Peek)': 'Show in the top clock on tap (Clock Peek)',
     'הצצה בלחיצה ממושכת בשטח ריק (Hold Peek)': 'Peek by long-pressing an empty area (Hold Peek)',
@@ -535,7 +535,7 @@
     'שפה': 'Language',
 
     // מסך הנעילה המזויף
-    'החלק או הקש להזנת סיסמה': 'Swipe or tap to enter password',
+    'החלק למעלה כדי לפתוח': 'Swipe up to unlock',
     'הזן קוד גישה': 'Enter Passcode',
     'הזן קוד PIN': 'Enter PIN',
     'הזן סיסמה': 'Enter password',

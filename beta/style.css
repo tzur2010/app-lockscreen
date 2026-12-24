@@ -4513,3 +4513,20 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 #lookStatus:empty { display: none; }
 .pw-main, .look-done { background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%) !important; color: #fff !important; }
 .photo-wall { width: 100%; min-height: 40px; background: none; border: 1px solid #3b4666; border-radius: 12px; color: #c4b5fd; font: inherit; font-size: 13px; font-weight: 600; }
+
+/* ===================== החלקה ממסך השעון למסך הקוד ===================== */
+.clock-lock-screen { touch-action: none; }
+.phone-container.samsung-oneui-lock .clock-lock-screen { transform-origin: 50% 40%; }
+@keyframes bouncerFade { from { opacity: 0; } }
+@keyframes bouncerRise { from { opacity: 0; translate: 0 34px; } }
+.phone-container.bouncer-in > .lockscreen-dim-backdrop { animation: bouncerFade .24s ease-out; }
+.phone-container.bouncer-in #lockHeaderArea,
+.phone-container.bouncer-in #oneUiPasswordPillWrap,
+.phone-container.bouncer-in #pinDots,
+.phone-container.bouncer-in .unlock-mode-view,
+.phone-container.bouncer-in #samsungEmergencyBtn,
+.phone-container.bouncer-in .bottom-bar { animation: bouncerFade .24s ease-out; }
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #lockHeaderArea,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #pinDots,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) .unlock-mode-view,
+.phone-container.bouncer-in:not(.look-on):not(.theme-ios) #samsungEmergencyBtn { animation: bouncerRise .3s cubic-bezier(.2, .8, .2, 1); }

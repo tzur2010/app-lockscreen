@@ -73,7 +73,7 @@ function triggerHaptic(msOrPattern) {
 
 let pinAudioCtx = null;
 function playKeyClickSound() {
-  if (typeof config !== 'undefined' && config && config.keySound === false) return;
+  if (typeof config !== 'undefined' && config && !config.keySound) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -523,7 +523,8 @@ const DEFAULT_CONFIG = {
   pinLength: 4,                 // 4 | 6 | 0 (0 = כל אורך, הצופה לוחץ על אישור)
   unlockAttemptMode: 'immediate', // ישן - נשמר רק לתאימות להגדרות קודמות
   unlockOnAttempt: null,        // 1..5 - באיזה ניסיון הטלפון ייפתח (בכפיית פתיחה)
-  keySound: true,               // צליל מקשים מקורי של סמסונג
+  keySound: false,              // צליל מקשים: כבוי, כמו ברוב הטלפונים
+  keySoundV: 2,                 // סימון: הצליל שנדלק לבד בגרסאות ישנות כבר כובה פעם אחת
   unlockTargetScreen: 'homescreen', // 'homescreen' | 'notes'
   registeredPasscode: '1234',   // הסיסמה האישית שנרשמה ב-Setup (עבור PIN / מקלדת)
   registeredPattern: '12369',   // הדפוס האישי שנרשם ב-Setup (עבור Pattern בלבד)
@@ -1253,6 +1254,8 @@ function loadConfig() {
     const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
     if (!raw) return enforceRetiredFeatures({ ...DEFAULT_CONFIG });
     const parsed = JSON.parse(raw);
+    // עד 16.1 הצליל היה דולק כברירת מחדל - מכבים פעם אחת. מי שידליק אחר כך, יישאר דולק
+    if (parsed && !parsed.keySoundV) { parsed.keySound = false; parsed.keySoundV = 2; }
     return enforceRetiredFeatures({ ...DEFAULT_CONFIG, ...parsed });
   } catch (e) {
     return enforceRetiredFeatures({ ...DEFAULT_CONFIG });
@@ -1563,7 +1566,8 @@ function syncIosSwipeLock() {
     if (!p.dataset.orig) p.dataset.orig = p.textContent;
     p.textContent = config.osTheme === 'ios' ? 'החלק למעלה כדי לפתוח' : p.dataset.orig;
   }
-  if (on) phoneContainer.classList.add('clock-mode-active');
+  // טלפון שנפתח בהחלקה בלי קוד תמיד מציג את השעון, בכל סוגי הטלפונים
+  if (config.unlockMode === 'swipe') phoneContainer.classList.add('clock-mode-active');
 }
 
 // ----------------------------------------------------------------------------
@@ -1678,6 +1682,7 @@ if (floatingCloseSettingsBtn) {
     stopAllCameraStreams();
     phoneContainer.classList.remove('clock-mode-active');
     closeSettingsSheet();
+    syncIosSwipeLock();
   });
 }
 
@@ -2588,7 +2593,7 @@ function applyConfigToUI() {
     const firstToggle = document.getElementById('toggleRevealFirstCode');
     if (firstToggle) firstToggle.checked = Boolean(config.revealFirstCode);
   }
-  if (toggleKeySound) toggleKeySound.checked = config.keySound !== false;
+  if (toggleKeySound) toggleKeySound.checked = !!config.keySound;
   if (toggleSecretFpBypass) toggleSecretFpBypass.checked = config.secretFpBypass !== false;
   if (toggleStealthPattern) toggleStealthPattern.checked = config.stealthPattern;
   if (toggleStatusBar) toggleStatusBar.checked = config.showStatusBar;
@@ -2777,7 +2782,7 @@ if (clockLockBigTime) {
     }
     bigClockTapTimer = setTimeout(() => {
       bigClockTaps = 0;
-      phoneContainer.classList.remove('clock-mode-active');
+      clockTapHint();
     }, 280);
   });
 }
@@ -4744,27 +4749,165 @@ if (samsungBackBtn) {
 
 if (clockLockScreen) {
   clockLockScreen.addEventListener('click', () => {
+    if (Date.now() - clockDragEndAt < 400) return; // סוף של החלקה, לא נגיעה
     // בקסם זיהוי הצופה: נגיעה במסך השעון = ניסיון זיהוי פנים (נשארים על השעון, כמו טלפון אמיתי)
     if (config.faceTrick) {
       faceTrickScan();
       return;
     }
-    // מיד אחרי ש"הטלפון ידע מראש" הדליק את המסך - לא קופצים למקלדת (השעון עם המילה נשאר)
-    if (Date.now() - wordPredictRevealAt < 1500) return;
-    // אייפון בלי קוד: נגיעה לא עושה כלום - רק החלקה למעלה פותחת
-    if (config.osTheme === 'ios' && config.unlockMode === 'swipe') return;
-    phoneContainer.classList.remove('clock-mode-active');
+    // בטלפון אמיתי נגיעה לא פותחת: השעון קופץ קצת כדי לרמוז שצריך להחליק
+    clockTapHint();
   });
-  // החלקה למעלה מהשעון -> מסך הקוד (כמו באייפון)
-  let clockSwipeY = null;
-  clockLockScreen.addEventListener('touchstart', (e) => { clockSwipeY = e.touches[0].clientY; }, { passive: true });
-  clockLockScreen.addEventListener('touchend', (e) => {
-    if (clockSwipeY === null) return;
-    const dy = e.changedTouches[0].clientY - clockSwipeY;
-    clockSwipeY = null;
-    if (dy < -40 && !config.faceTrick && config.unlockMode !== 'swipe') phoneContainer.classList.remove('clock-mode-active');
-  }, { passive: true });
 }
+
+// ----------------------------------------------------------------------------
+// החלקה על מסך השעון: המסך הולך עם האצבע, חוזר אם עוזבים מוקדם, ונפתח בהחלקה מלאה או מהירה.
+// סמסונג: אפשר להחליק לכל כיוון. שאר הטלפונים: למעלה.
+// ----------------------------------------------------------------------------
+var clockDragEndAt = 0;
+var clockDragHandled = false; // ההחלקה כבר טופלה כאן - המאזין הכללי של phoneContainer מדלג
+let clockDrag = null;
+
+// סמסונג ממש, ולא שיאומי או פיקסל (גם הם רשומים כ-samsung = משפחת האנדרואיד)
+function isSamsungClock() {
+  return config.osTheme !== 'ios' && phoneContainer.classList.contains('samsung-oneui-lock');
+}
+
+function clockDragPaint(d, dx, dy) {
+  const s = clockLockScreen.style;
+  const h = phoneContainer.clientHeight || 800;
+  if (config.osTheme === 'ios') {
+    s.translate = `0 ${Math.min(0, dy)}px`;
+    s.opacity = String(1 - 0.75 * Math.min(1, Math.max(0, -dy) / (h * 0.6)));
+    return;
+  }
+  const p = Math.min(1, d / (h * 0.3));
+  if (isSamsungClock()) {
+    s.scale = String(1 - 0.1 * p);
+  } else {
+    s.translate = `0 ${Math.min(0, dy) * 0.55}px`;
+  }
+  s.opacity = String(Math.max(0, 1 - p * 1.15));
+}
+
+function clockDragReset(animated) {
+  const s = clockLockScreen.style;
+  s.transition = animated ? 'translate .32s cubic-bezier(.2,.9,.3,1), scale .32s cubic-bezier(.2,.9,.3,1), opacity .24s ease-out' : 'none';
+  s.translate = '';
+  s.scale = '';
+  s.opacity = '';
+  if (!animated) s.willChange = '';
+}
+
+function clockTapHint() {
+  if (!clockLockScreen || !clockLockScreen.animate || Date.now() - clockDragEndAt < 400) return;
+  clockLockScreen.animate([{ translate: '0 0' }, { translate: '0 -16px', easing: 'ease-in' }, { translate: '0 0' }], { duration: 420, easing: 'ease-out' });
+}
+
+let bouncerInTimer = null;
+function showBouncerFromClock() {
+  phoneContainer.classList.remove('clock-mode-active');
+  phoneContainer.classList.add('bouncer-in');
+  clearTimeout(bouncerInTimer);
+  bouncerInTimer = setTimeout(() => phoneContainer.classList.remove('bouncer-in'), 360);
+}
+
+function clockDragFinish(commit) {
+  clockDrag = null;
+  clockDragEndAt = Date.now();
+  if (!commit) {
+    clockDragReset(true);
+    return;
+  }
+  const ios = config.osTheme === 'ios';
+  const s = clockLockScreen.style;
+  const ms = ios ? 200 : 110;
+  s.transition = `translate ${ms}ms ease-out, scale ${ms}ms ease-out, opacity ${ms}ms ease-out`;
+  s.opacity = '0';
+  if (ios) s.translate = '0 -100%';
+  if (config.unlockMode === 'swipe') {
+    animateLockOpenAndUnlock();
+    setTimeout(() => clockDragReset(false), 900);
+    return;
+  }
+  setTimeout(() => {
+    showBouncerFromClock();
+    clockDragReset(false);
+  }, ms);
+}
+
+if (clockLockScreen) {
+  clockLockScreen.addEventListener('pointerdown', (e) => {
+    if (clockDrag || !phoneContainer.classList.contains('clock-mode-active')) return;
+    clockDragHandled = false;
+    clockDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, pts: [] };
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointermove', (e) => {
+    const g = clockDrag;
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x;
+    const dy = e.clientY - g.y;
+    const any = isSamsungClock();
+    const d = any ? Math.hypot(dx, dy) : Math.max(0, -dy);
+    if (!g.on) {
+      if (d < 10) return;
+      g.on = true;
+      g.slop = 10;
+      try { clockLockScreen.setPointerCapture(e.pointerId); } catch (err) {}
+      clockLockScreen.style.transition = 'none';
+      clockLockScreen.style.willChange = 'translate, scale, opacity';
+    }
+    g.pts.push([e.timeStamp, d]);
+    while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 90) g.pts.shift();
+    // מתחילים מאפס אחרי הסף, כדי שלא תהיה קפיצה ברגע הראשון
+    clockDragPaint(Math.max(0, d - g.slop), dx, Math.min(0, dy + g.slop));
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointerup', (e) => {
+    const g = clockDrag;
+    if (!g || e.pointerId !== g.id) return;
+    if (!g.on) { clockDrag = null; return; }
+    const any = isSamsungClock();
+    const d = any ? Math.hypot(e.clientX - g.x, e.clientY - g.y) : Math.max(0, g.y - e.clientY);
+    const a = g.pts[0];
+    const dt = a ? e.timeStamp - a[0] : 0;
+    const v = dt > 0 ? (d - a[1]) / dt : 0; // פיקסלים למילישנייה. שלילי = האצבע חזרה אחורה
+    const far = d > Math.min(150, (phoneContainer.clientHeight || 800) * 0.17);
+    const open = v > -0.3 && (far || (v > 0.45 && d > 30));
+    if (config.faceTrick) {
+      // הזיהוי עצמו מופעל במאזין הכללי - כאן רק מחזירים את המסך למקום
+      clockDragFinish(false);
+      return;
+    }
+    clockDragHandled = true;
+    clockDragFinish(open);
+  }, { capture: true, passive: true });
+
+  clockLockScreen.addEventListener('pointercancel', () => {
+    if (!clockDrag) return;
+    const on = clockDrag.on;
+    clockDrag = null;
+    if (on) clockDragFinish(false);
+  }, { capture: true, passive: true });
+}
+
+// כיבוי והדלקה של המסך: טלפון אמיתי תמיד חוזר לשעון, לא ישר למקלדת
+let lockHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    lockHiddenAt = Date.now();
+    return;
+  }
+  if (!lockHiddenAt || Date.now() - lockHiddenAt < 300) return;
+  lockHiddenAt = 0;
+  if (setupOverlay.classList.contains('open') || fakeHomescreen.classList.contains('unlocked')) return;
+  if (splitChoiceScreen && splitChoiceScreen.offsetParent !== null) return;
+  if (isLockedOut || (window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
+  if (passwordInput && passwordInput.value) clearCurrentInputs();
+  clockDragReset(false);
+  phoneContainer.classList.add('clock-mode-active');
+});
 
 // ----------------------------------------------------------------------------
 // 15. מנוע דפוס (Pattern 3x3)
@@ -5447,6 +5590,11 @@ phoneContainer.addEventListener(
   'pointerup',
   (e) => {
     if (swipeStartY === null) return;
+    if (clockDragHandled) {
+      clockDragHandled = false;
+      swipeStartY = null;
+      return;
+    }
     const dy = swipeStartY - e.clientY;
     const dx = Math.abs((swipeStartX || 0) - e.clientX);
     const totalMove = Math.hypot(dy, dx);
@@ -6388,7 +6536,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.1';
+const APP_VERSION = '16.2';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9397,6 +9545,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '16.2', icon: '👆', target: null, he: ['ההחלקה זזה עם האצבע', 'מסך השעון זז עכשיו יחד עם האצבע, וחוזר למקום אם עוזבים באמצע. נגיעה כבר לא פותחת, רק החלקה. אחרי שמכבים ומדליקים את המסך חוזרים לשעון. וצליל המקשים כבוי. רוצה אותו? הדלק אותו בהגדרות.'], en: ['The swipe follows your finger', 'The clock screen now moves with your finger and springs back if you let go early. A tap no longer opens it, only a swipe. Turning the screen off and on returns to the clock. And the keypad sound is off. Want it? Turn it on in the settings.'] },
   { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
   { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },
   { ver: '15.9', icon: '📱', target: '#lookCard', he: ['המסך מהתמונה מתאים ליותר טלפונים', 'כפתור החירום המעוגל של סמסונג, המקשים הצבעוניים של פיקסל, המנעול והכיתוב הקטן מתחת לכותרת נבנים עכשיו כמו במקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits more phones', 'Samsung\'s rounded emergency button, Pixel\'s coloured keys, the padlock and the small line under the title are now built like the original. Pick the photo again to get the improvement.'] },

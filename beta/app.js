@@ -6385,10 +6385,12 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.3';
+const APP_VERSION = '15.4';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
+// "אחר כך" דוחה את החלון לחצי שעה בלבד (האפליקציה יכולה להישאר פתוחה ברקע ימים)
+const UPDATE_SNOOZE_MS = 30 * 60 * 1000;
 
 function isNativeApk() {
   return Boolean(window.AndroidNative && typeof window.AndroidNative.getAppVersionName === 'function');
@@ -6546,7 +6548,8 @@ function maybeShowUpdatePopup() {
 
   const ver = String(latestCloudAppConfig.latest_version).replace(/^v/i, '');
   try {
-    if (sessionStorage.getItem(UPDATE_DISMISS_KEY) === ver) return;
+    const [skipVer, skipAt] = String(sessionStorage.getItem(UPDATE_DISMISS_KEY) || '').split('|');
+    if (skipVer === ver && Date.now() - Number(skipAt) < UPDATE_SNOOZE_MS) return;
   } catch (e) {}
 
   const titleEl = document.getElementById('updatePopupTitle');
@@ -6639,7 +6642,7 @@ function initInAppSelfUpdater() {
     popupLater.addEventListener('click', () => {
       try {
         if (latestCloudAppConfig) {
-          sessionStorage.setItem(UPDATE_DISMISS_KEY, String(latestCloudAppConfig.latest_version).replace(/^v/i, ''));
+          sessionStorage.setItem(UPDATE_DISMISS_KEY, String(latestCloudAppConfig.latest_version).replace(/^v/i, '') + '|' + Date.now());
         }
       } catch (e) {}
       hideUpdatePopup();

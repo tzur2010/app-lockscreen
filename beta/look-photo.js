@@ -1123,11 +1123,12 @@ function photoFindScreen(src, W, H, cutY, turned) {
   // בתמונה מטושטשת ההילה של הספרות נדבקת, וסף גבוה יותר מפריד אותן
   const g = photoRawGrid(src) || (turned ? null : photoRawGrid(src, 0.45));
   if (!g) return null;
-  // צילום מסך: אין מסגרת לחפש, התמונה היא המסך עצמו
+  // צילום מסך (גם מטלפון בצורה אחרת): אין מסגרת לחפש, התמונה היא המסך עצמו
   const [ax, ay] = photoMap(g.h, -1, 0);
   const [bx, by] = photoMap(g.h, 1, 0);
-  if (Math.abs(src.width / src.height / (W / H) - 1) < 0.03 && Math.abs((ax + bx) / 2 / src.width - 0.5) < 0.015 && Math.abs(ay - by) < src.width * 0.006 && (bx - ax) / src.width > 0.42) {
-    return { corners: [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]], info: { shot: true } };
+  const shape = src.height / src.width;
+  if ((Math.abs(shape / (H / W) - 1) < 0.03 || (shape > 1.9 && shape < 2.45)) && Math.abs((ax + bx) / 2 / src.width - 0.5) < 0.015 && Math.abs(ay - by) < src.width * 0.006 && (bx - ax) / src.width > 0.42) {
+    return { corners: [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]], asp: shape, info: { shot: true } };
   }
   // היחס האמיתי בין גובה לרוחב של הרשת, לפי עדשה רגילה של טלפון
   const f = 0.75 * Math.max(src.width, src.height);
@@ -1147,19 +1148,23 @@ function photoFindScreen(src, W, H, cutY, turned) {
   for (let i = 0; i < L.length; i++) L[i] = im.data[i * 4] * 0.3 + im.data[i * 4 + 1] * 0.59 + im.data[i * 4 + 2] * 0.11;
   const at = (x, y) => L[Math.min(hh - 1, Math.max(0, Math.round(y - Y0))) * w + Math.min(w - 1, Math.max(0, Math.round(x - X0)))];
   // מעבר לאורך קו: dir מצביע פנימה למסך. חיובי = בפנים בהיר יותר (מסך מול מסגרת שחורה)
-  const edge = (vert, pos, a, b, dir) => {
+  const edge = (vert, pos, a, b, dir, lean = 0) => {
     let inn = 0;
     let out = 0;
     let n = 0;
+    let ci = 0; // בכמה מהאורך רואים את המעבר: קצה אמיתי חוצה הכול, כיתוב תופס רק חלק
+    let co = 0;
     for (let t = a; t <= b; t += 3) {
       let d = 0;
-      for (let q = 1; q <= 4; q++) d += vert ? at(pos + dir * q, t) - at(pos - dir * q, t) : at(t, pos + dir * q) - at(t, pos - dir * q);
+      for (let q = 1; q <= 4; q++) d += vert ? at(pos + dir * q, t) - at(pos - dir * q, t) : at(t, pos + lean * t + dir * q) - at(t, pos + lean * t - dir * q);
       d /= 4;
       if (d > 0) inn += Math.min(40, d);
       else out += Math.min(40, -d);
+      if (d > 1.5) ci++;
+      if (d < -3) co++;
       n++;
     }
-    return { inn: inn / n, out: out / n };
+    return { inn: inn / n, out: out / n, ci: ci / n, co: co / n };
   };
   const y1 = Math.max(-330, -3.3 * 100 * k);
   const y2 = 100 * k * 3.4;
@@ -1225,32 +1230,62 @@ function photoFindScreen(src, W, H, cutY, turned) {
   }
   const want = status === null ? -tall * 0.46 : status - (cutY || 21) * u;
   const spread = status === null ? tall * 0.05 : (cutY ? 5 : 8) * u;
-  // בלי שורה עליונה ברורה, הקצה התחתון עוזר למצוא את הגובה
-  const reach = status === null ? 0.08 : 0.02;
-  let vert = null;
-  for (let t = Math.round(want - spread * 2.2); t <= want + spread * 2.2; t++) {
-    const a = edge(false, t, xa, xb, 1).inn;
-    let bb = 0;
-    let by = t + tall;
-    for (let q = -Math.round(tall * reach); q <= tall * reach; q += 2) {
-      const v = edge(false, t + tall + q, xa, xb, -1).inn - Math.abs(q) * 0.03 - Math.max(0, Math.abs(q) - tall * 0.02) * 0.06;
-      if (v > bb) {
-        bb = v;
-        by = t + tall + q;
-      }
+  // הטלפון שבתמונה יכול להיות קצר או ארוך מהטלפון הזה, ולכן כל קצה נמצא בנפרד:
+  // מבפנים המסך, אחריו פס שחור דק, ואחריו השולחן (או מסגרת בהירה)
+  const rimSide = side.s && dOut < 245 ? Math.max(4, dOut - side.d) : width * 0.03;
+  const rimMax = Math.round(width * 0.13);
+  // בצילום קצת עקום הקצוות נטויים, ולכן בודקים כמה שיפועים
+  const rows = (lean, from, to, dir) => {
+    const e = {};
+    for (let y = from; y <= to; y++) e[y] = edge(false, y, xa, xb, dir, lean);
+    return e;
+  };
+  // המעבר מהמסגרת השחורה לשולחן: אמור להיות במרחק דומה למה שנמדד בצדדים
+  const rim = (e, y, dir) => {
+    let v = 0;
+    for (let d = 2; d <= rimMax; d++) {
+      const q = e[y - dir * d];
+      if (q && q.co > 0.6) v = Math.max(v, Math.min(14, q.out) * Math.exp(-((Math.max(0, Math.abs(d - rimSide) - 4) / (rimSide * 0.8 + 5)) ** 2)));
     }
-    // שורת המצב עצמה נראית כמו קצה: הקצה חייב להיות מעליה
-    if (status !== null && t > status - 13 * u) continue;
-    const s = Math.min(12, a) + Math.min(12, bb) + 6 * Math.exp(-(((t - want) / spread) ** 2) / 2);
-    if (!vert || s > vert.s) vert = { s, t, b: bb > 4 ? by : t + tall, a, bb };
+    return v;
+  };
+  const real = (q) => (q.ci > 0.6 ? 1 : q.ci > 0.4 ? 0.5 : 0.1);
+  const leans = [0, -0.012, 0.012, -0.024, 0.024, -0.038, 0.038];
+  let vert = null;
+  for (const lean of leans) {
+    const t1 = Math.round(want - spread * 2.2);
+    const t2 = Math.round(want + spread * 2.2);
+    const e = rows(lean, t1 - rimMax, t2, 1);
+    for (let t = t1; t <= t2; t++) {
+      // שורת המצב עצמה נראית כמו קצה: הקצה חייב להיות מעליה
+      if (status !== null && t > status - 13 * u) continue;
+      const a = e[t].inn * real(e[t]);
+      const s = Math.min(18, a) + rim(e, t, 1) * 0.6 + 6 * Math.exp(-(((t - want) / spread) ** 2) / 2) - Math.abs(lean) * 20;
+      if (!vert || s > vert.s) vert = { s, t, a, lean };
+    }
   }
-  // קצה חלש לא קובע: מחשבים אותו מהקצה החזק ומגובה המסך
-  if (vert.a < 8 && vert.bb >= 8) vert.t = vert.b - tall;
-  else if (vert.bb < 8 && vert.a >= 8) vert.b = vert.t + tall;
-  else if (vert.a < 8) {
-    vert.t = want;
-    vert.b = want + tall;
+  if (vert.a < 4) Object.assign(vert, { t: want, lean: tilt });
+  let low = null;
+  let far = null;
+  const b1 = Math.round(Math.max(vert.t + width * 1.62, 100 * k * 3 + 45));
+  const b2 = Math.round(Math.min(Y0 + hh - 8, vert.t + width * 2.45));
+  for (const lean of leans) {
+    const e = rows(lean, b1, b2 + rimMax, -1);
+    for (let b = b1; b <= b2; b++) {
+      const v = e[b].inn * real(e[b]);
+      const r = rim(e, b, -1);
+      const near = Math.exp(-((((b - vert.t) / tall - 1) / 0.12) ** 2) / 2);
+      const s = Math.min(18, v) + (v > 2 ? r : 0) + 2 * near - Math.abs(lean) * 20;
+      if (!low || s > low.s) low = { s, b, bb: v, r, lean };
+      const o = e[b].out - Math.abs(lean) * 20;
+      if (e[b].co > 0.7 && (!far || o > far.v + 0.4)) far = { v: o, b, lean };
+    }
   }
+  vert.b = vert.t + tall;
+  if (low && low.bb >= 4.5 && (low.r > 4 || !far || far.v < 8)) Object.assign(vert, { b: low.b, leanB: low.lean });
+  // מסך שחור מול מסגרת שחורה: אין קצה פנימי, אז הולכים מקצה הטלפון פנימה
+  else if (far && far.v > 8) Object.assign(vert, { b: far.b - rimSide * 1.3, leanB: far.lean });
+  vert.bb = low ? low.bb : 0;
   // כל קצה יכול להיות מעט נטוי: מודדים אותו בשני חצאים
   const line = (isV, pos, a, b, dir, slope) => {
     const mid = (a + b) / 2;
@@ -1268,7 +1303,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
     return [[(a + mid) / 2, pos + p.o], [(mid + b) / 2, pos + q.o]];
   };
   const lv = [line(true, xl, vert.t + tall * 0.1, vert.b - tall * 0.1, 1), line(true, xr, vert.t + tall * 0.1, vert.b - tall * 0.1, -1)];
-  const lh = [line(false, vert.t, xa, xb, 1, tilt), line(false, vert.b, xa, xb, -1)];
+  const lh = [line(false, vert.t, xa, xb, 1, vert.lean), line(false, vert.b, xa, xb, -1, vert.leanB)];
   const cross = (v, o) => {
     // v: x = f(y) , o: y = f(x)
     const mv = (v[1][1] - v[0][1]) / (v[1][0] - v[0][0]);
@@ -1281,7 +1316,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
     }
     return photoMap(F, x, y);
   };
-  return { corners: [cross(lv[0], lh[0]), cross(lv[1], lh[0]), cross(lv[1], lh[1]), cross(lv[0], lh[1])], info: { k, width, tilt: tilt * 100, side: side.s, dOut, status, want, top: vert.t, a: vert.a, bb: vert.bb } };
+  return { corners: [cross(lv[0], lh[0]), cross(lv[1], lh[0]), cross(lv[1], lh[1]), cross(lv[0], lh[1])], asp: Math.min(2.45, Math.max(1.6, (vert.b - vert.t) / width)), info: { rimSide, low, far,  k, width, tilt: tilt * 100, side: side.s, dOut, status, want, top: vert.t, a: vert.a, bb: vert.bb } };
 }
 
 // ---------- מה כתוב: משווים את הטקסט שבתמונה לניסוחים המוכרים ולכיתובים של הטלפון עצמו ----------
@@ -1406,6 +1441,18 @@ function photoBackground(flat, res) {
   if (res.dots) hide(res.dots.cx, res.dots.y, ((res.dots.n - 1) * res.dots.step) / 2 + res.dots.size, res.dots.size);
   res.items.forEach((q) => hide(q.cx, q.cy, q.w / 2 + 6, q.h / 2 + 5));
   hide(res.W / 2, 0, res.W, 38);
+  // השוליים והפינות המעוגלות: שם נכנסת המסגרת של הטלפון שצולם. משלימים אותם מתוך המסך
+  hide(res.W / 2, res.H, res.W, 16);
+  hide(0, res.H / 2, 9, res.H);
+  hide(res.W, res.H / 2, 9, res.H);
+  const R = res.W * 0.17;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = Math.min(x * k, res.W - x * k);
+      const py = Math.min(y * k, res.H - y * k);
+      if (px < R && py < R && Math.hypot(R - px, R - py) > R - 9) mask[y * w + x] = 1;
+    }
+  }
   let lev = [];
   const small = new Float32Array(w * h * 3);
   for (let y = 0; y < h; y++) {
@@ -1687,6 +1734,8 @@ async function photoAuto() {
   await photoSay('מודד את המקשים...');
   J.found = found;
   if (found) {
+    // מנתחים בצורה של הטלפון שבתמונה. בציור הכול נמתח לגודל המלא של הטלפון הזה
+    if (found.asp) J.H = Math.round(J.W * found.asp);
     J.corners = found.corners;
     J.h = photoSolve(J.corners, J.W, J.H);
     if (J.h) {

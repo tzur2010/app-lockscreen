@@ -941,7 +941,8 @@ function openLookMatcher(ready) {
   // התאמה לטלפון עצמו לא יורשת את המילים של מראה מוכן שכבר כובה
   if (!lookActive() && config.look && config.look.style) config.look = null;
   document.getElementById('lookMatcher').classList.remove('simple');
-  ['photoPeek', 'photoFix'].forEach((id) => {
+  if (typeof photoEditStop === 'function') photoEditStop();
+  ['photoPeek', 'photoFix', 'photoWall'].forEach((id) => {
     const b = document.getElementById(id);
     if (b) b.remove();
   });
@@ -961,6 +962,7 @@ function openLookMatcher(ready) {
 }
 
 function closeLookMatcher() {
+  if (typeof photoEditStop === 'function') photoEditStop();
   document.getElementById('lookMatcher').style.display = 'none';
   if (lookPrevMode) config.unlockMode = lookPrevMode;
   lookPrevMode = null;
@@ -1119,6 +1121,7 @@ function syncLookUI() {
   if (card) card.style.display = config.osTheme === 'ios' ? 'none' : '';
   const on = lookActive();
   document.getElementById('lookOffBtn').style.display = on ? '' : 'none';
+  document.getElementById('lookEditBtn').style.display = photoActive() ? '' : 'none';
   document.getElementById('lookReportBtn').style.display = hasNativeLook() ? '' : 'none';
   const hyper = hyperActive();
   document.getElementById('lookHyperBtn').style.display = hyper ? 'none' : '';
@@ -6385,7 +6388,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.0';
+const APP_VERSION = '16.1';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9394,6 +9397,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
   { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },
   { ver: '15.9', icon: '📱', target: '#lookCard', he: ['המסך מהתמונה מתאים ליותר טלפונים', 'כפתור החירום המעוגל של סמסונג, המקשים הצבעוניים של פיקסל, המנעול והכיתוב הקטן מתחת לכותרת נבנים עכשיו כמו במקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits more phones', 'Samsung\'s rounded emergency button, Pixel\'s coloured keys, the padlock and the small line under the title are now built like the original. Pick the photo again to get the improvement.'] },
   { ver: '15.8', icon: '🎯', target: '#lookCard', he: ['המסך מהתמונה תופס בדיוק את המסך', 'בלי שוליים שחורים גם כשיש כיסוי על הטלפון, הכותרת והעיגולים מופיעים, והצבעים קרובים למקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits exactly', 'No dark margins even when the phone has a case, the title and dots appear, and the colors are close to the original. Pick the photo again to get the improvement.'] },

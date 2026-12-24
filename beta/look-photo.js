@@ -1181,10 +1181,10 @@ function photoMap(h, x, y) {
 }
 
 // עשר הספרות בצילום הגולמי, בכל גודל ובהטיה של עד 35 מעלות
-function photoRawGrid(src, cut) {
+function photoRawGrid(src, cut, min = 9) {
   let best = null;
   const done = [];
-  for (const frac of [0.45, 0.75, 0.28, 1, 0.18]) {
+  for (const frac of min < 9 ? [0.45, 0.75, 0.28] : [0.45, 0.75, 0.28, 1, 0.18]) {
     // מביאים את המסך המשוער ל-2 פיקסלים לנקודה. טלפון קטן בתמונה מוגדל, אחרת הספרות קטנות מדי לזיהוי
     const f = Math.min(3.2, Math.sqrt(5.5e6 / src.width / src.height), (390 * PHOTO_Z) / (src.width * frac));
     if (done.some((v) => Math.abs(v / f - 1) < 0.04)) continue;
@@ -1220,19 +1220,19 @@ function photoRawGrid(src, cut) {
             if (cs > 0.35) continue;
             const hits = [];
             let err = 0;
-            for (let n = 0; n < 10 && hits.length > n - 2; n++) {
+            for (let n = 0; n < 10 && n - hits.length < 11 - min; n++) {
               const [col, row] = photoKeyPos(n);
               const m = near(p.cx + (col - 1) * ax + (row - 1) * bx, p.cy + (col - 1) * ay + (row - 1) * by, B * 0.2, p.h);
               if (!m) continue;
               hits.push({ n, b: m.b });
               err += m.d / B;
             }
-            if (hits.length < 9) continue;
+            if (hits.length < min) continue;
             // הספרות הן הדבר החזק ביותר במקש. הילה שלידן יוצרת אותה רשת, אבל חלשה
             const s = hits.length - err / 10 + (1.5 * photoMedian(hits.map((m) => m.b.max))) / top;
             // טלפון הפוך: ה-0 נמצא מעל השורה הראשונה במקום מתחת לאחרונה
             if (hits.length === 9 && !hits.some((m) => m.n === 9) && near(p.cx - bx, p.cy - by, B * 0.2, p.h)) continue;
-            if (hits.length >= 9 && (!best || s > best.s)) best = { s, hits, f, sign, h: p.h };
+            if (!best || s > best.s) best = { s, hits, f, sign, h: p.h };
           }
         }
       }
@@ -1245,7 +1245,7 @@ function photoRawGrid(src, cut) {
 function photoRefineRaw(g) {
   const from = g.hits.map((m) => photoKeyPos(m.n)).map(([c, r]) => [c - 1, r]);
   const h = photoFitH(from, g.hits.map((m) => [m.b.cx * PHOTO_Z / g.f, m.b.cy * PHOTO_Z / g.f]));
-  return h ? { h, sign: g.sign, hits: g.hits.length, digit: (g.h * PHOTO_Z) / g.f } : null;
+  return h ? { h, sign: g.sign, hits: g.hits.length, got: g.hits.map((m) => m.n), sure: g.s - g.hits.length, digit: (g.h * PHOTO_Z) / g.f } : null;
 }
 
 // ממקום המקשים לארבע פינות המסך. W,H = גודל המסך של הטלפון הזה, cutY = גובה מרכז חור המצלמה אם ידוע
@@ -2376,7 +2376,15 @@ async function photoAuto() {
     }
   }
   if (!J.res || J.res.grid.found < 9) {
-    photoFailed();
+    await photoSay('בודק מה לא הסתדר...');
+    let why = 'none';
+    try {
+      why = photoDiagnose(J.src);
+    } catch (e) {
+      console.warn('look-photo', e);
+    }
+    // בזמן הבדיקה אפשר היה לסגור או לבחור תמונה אחרת
+    if (photoJob === J && document.getElementById('photoWizard')) photoFailed(why);
     return false;
   }
   await photoSay('קורא את הכיתובים...');
@@ -2387,11 +2395,13 @@ async function photoAuto() {
   return true;
 }
 
-function photoFailed() {
+function photoFailed(why) {
   const box = document.getElementById('photoWizard');
   box.innerHTML = '';
   const m = photoEl('div', 'pw-busy');
-  m.append(photoEl('b', '', 'לא הצלחתי לראות את המקשים'), photoEl('span', '', 'צלם שוב ישר מלפנים, כל המסך בתמונה, בלי השתקפויות ובלי יד שמסתירה.'));
+  const [say, fix] = PHOTO_WHY[why] || PHOTO_WHY.unclear;
+  m.dataset.why = why || '';
+  m.append(photoEl('b', '', say), photoEl('span', '', fix));
   const again = photoEl('button', 'pw-main', 'בחר תמונה אחרת');
   again.addEventListener('click', () => {
     closePhotoWizard();
@@ -2432,6 +2442,7 @@ function openPhotoWizard(file) {
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
+    closePhotoWizard();
     document.getElementById('lookStatus').textContent = 'התמונה לא נפתחה. נסה תמונה אחרת.';
   };
   img.src = url;
@@ -2805,6 +2816,7 @@ function photoFinish(wrong, len) {
   document.getElementById('lookPanel').classList.remove('at-top');
   renderIosPinDots('');
   photoCompare(shot);
+  photoEditStart();
 }
 
 // לחיצה ארוכה על הכפתור מראה את התמונה האמיתית מעל המסך, לבדיקת ההבדל
@@ -2824,7 +2836,7 @@ function photoCompare(shot) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => b.addEventListener(n, () => show(false)));
   b.addEventListener('contextmenu', (e) => e.preventDefault());
   document.getElementById('lookDoneBtn').before(b);
-  const fix = photoEl('button', 'look-reset', 'לא מדויק');
+  const fix = photoEl('button', 'look-reset', 'סימון ידני');
   fix.id = 'photoFix';
   fix.addEventListener('click', () => {
     document.getElementById('lookMatcher').style.display = 'none';
@@ -2840,11 +2852,425 @@ function photoCompare(shot) {
   document.querySelector('#lookPanel .look-foot').before(wall);
 }
 
+// ============================================================================
+// למה התמונה לא הצליחה: במקום הודעה כללית אומרים בדיוק מה לתקן בצילום
+// ============================================================================
+function photoDiagnose(src) {
+  const f = Math.min(1, 700 / Math.max(src.width, src.height));
+  const im = f === 1 ? src : photoWarp(src, [1 / f, 0, 0, 0, 1 / f, 0, 0, 0], 0, 0, Math.round(src.width * f), Math.round(src.height * f), 1);
+  const w = im.width;
+  const h = im.height;
+  const L = new Float32Array(w * h);
+  let hot = 0;
+  for (let i = 0; i < L.length; i++) {
+    const [r, g, b] = [im.data[i * 4], im.data[i * 4 + 1], im.data[i * 4 + 2]];
+    L[i] = r * 0.3 + g * 0.59 + b * 0.11;
+    if (Math.min(r, g, b) > 232) hot++;
+  }
+  const s = Array.from(L).sort((a, b) => a - b);
+  if (s[(s.length * 0.98) | 0] < 60) return 'dark';
+  // רשת חלקית: רואים כמה ספרות, ולכן יודעים איפה השאר היו אמורות להיות
+  // רשת של ספרות אמיתיות חדה ומדויקת. מתחת לזה זה סתם דברים ברקע
+  const g = [0.25, 0.45].map((cut) => photoRawGrid(src, cut, 6)).find((v) => v && v.sure > 1.3);
+  if (g) {
+    const [px, py] = photoMap(g.h, 1, 0);
+    const [qx, qy] = photoMap(g.h, 0, 0);
+    const m = Math.hypot(px - qx, py - qy) * 0.3;
+    const out = {};
+    // שורה (או עמודה) ראשונה ריקה באמצע התמונה: הרשת נתפסה מקש אחד מוקדם מדי, והמקשים החסרים הם בצד השני
+    const miss = (keys, axis) => {
+      if (keys.some((n) => g.got.includes(n))) return 0;
+      const [x, y] = photoMap(g.h, axis ? 0 : -1, axis ? 0 : 1);
+      return (axis ? y : x) > m ? 1 : 0;
+    };
+    const down = miss([0, 1, 2], 1);
+    const over = miss([0, 3, 6], 0);
+    for (let n = 0; n < 10; n++) {
+      if (!down && !over && g.got.includes(n)) continue;
+      const [c, r] = photoKeyPos(n);
+      const [x, y] = photoMap(g.h, c - 1 + over, r + down);
+      if (y > src.height - m) out.bottom = true;
+      else if (y < m) out.top = true;
+      else if (x < m || x > src.width - m) out.side = true;
+    }
+    const cut = Object.keys(out)[0];
+    if (cut) return cut;
+  }
+  if (hot > L.length * 0.025) return 'bright';
+  // חדות: כמה חזק השינוי בין פיקסלים שכנים במקומות החדים ביותר
+  const e = [];
+  for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x += 2) e.push(Math.abs(L[y * w + x] * 4 - L[y * w + x - 1] - L[y * w + x + 1] - L[(y - 1) * w + x] - L[(y + 1) * w + x]));
+  e.sort((a, b) => a - b);
+  if (e[(e.length * 0.995) | 0] < 26) return 'blur';
+  if (g) return g.got.length < 9 ? 'hidden' : 'unclear';
+  if (Math.max(src.width, src.height) < 480) return 'small';
+  return 'none';
+}
+
+const PHOTO_WHY = {
+  bottom: ['התחתית של הטלפון נחתכה', 'התרחק קצת וצלם שוב, שכל הטלפון ייכנס לתמונה.'],
+  top: ['החלק העליון של הטלפון נחתך', 'התרחק קצת וצלם שוב, שכל הטלפון ייכנס לתמונה.'],
+  side: ['הצד של הטלפון נחתך', 'התרחק קצת וצלם שוב, שכל הטלפון ייכנס לתמונה.'],
+  bright: ['יש יותר מדי אור בתמונה', 'הנמך את הבהירות בטלפון שמצלמים, וצלם בלי מנורה שמשתקפת על המסך.'],
+  dark: ['התמונה חשוכה מדי', 'הגבר את הבהירות בטלפון שמצלמים וצלם שוב.'],
+  blur: ['התמונה מטושטשת', 'החזק יציב, לחץ על המסך במצלמה כדי למקד, וצלם שוב.'],
+  hidden: ['לא רואים את כל הספרות', 'משהו מסתיר חלק מהמקשים: יד, השתקפות או אור. צלם שוב כשרואים את כולן.'],
+  unclear: ['המסך לא יצא ברור', 'צלם שוב ישר מלפנים, כל הטלפון בתמונה, בלי אור על המסך.'],
+  small: ['התמונה קטנה מדי', 'כנראה היא כווצה בדרך. בווצאפ שולחים אותה כמסמך, או מצלמים שוב מקרוב יותר.'],
+  none: ['לא מצאתי כאן מסך קוד', 'צלם את המסך שבו מקלידים קוד, ישר מלפנים, כשכל הטלפון בתמונה ורואים את כל הספרות.']
+};
+
+// ============================================================================
+// לפני הצילום: ככה כן, ככה לא
+// ============================================================================
+function photoGuidePic(kind) {
+  const keys = (x, y, s, o = 1) => {
+    let r = '';
+    for (let n = 0; n < 10; n++) {
+      const [c, l] = photoKeyPos(n);
+      r += `<circle cx="${x + (c - 1) * 15 * s}" cy="${y + l * 14 * s}" r="${5 * s}" fill="#fff" opacity="${0.75 * o}"/>`;
+    }
+    return r;
+  };
+  const phone = `<rect x="26" y="8" width="58" height="114" rx="10" fill="#05070c" stroke="#64748b" stroke-width="2"/><rect x="30" y="12" width="50" height="106" rx="7" fill="url(#pgSky)"/><rect x="42" y="30" width="26" height="4" rx="2" fill="#fff" opacity=".9"/>${keys(55, 52, 1)}<rect x="44" y="107" width="22" height="4" rx="2" fill="#fff" opacity=".6"/>`;
+  const art = {
+    good: phone,
+    cut: `<g transform="translate(-16 34) scale(1.3)">${phone}</g>`,
+    glare: `${phone}<ellipse cx="60" cy="72" rx="24" ry="30" fill="url(#pgGlow)"/>`,
+    side: `<g transform="translate(24 28) skewY(-18) scale(.62 .84)">${phone}</g>`
+  }[kind];
+  const ok = kind === 'good';
+  return `<svg viewBox="0 0 110 130" aria-hidden="true"><defs><linearGradient id="pgSky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4338ca"/><stop offset="1" stop-color="#0e7490"/></linearGradient><radialGradient id="pgGlow"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="110" height="130" rx="12" fill="#273248"/>${art}<rect x="1" y="1" width="108" height="128" rx="11" fill="none" stroke="${ok ? '#22c55e' : '#f87171'}" stroke-width="2"/></svg>`;
+}
+
+function photoGuide() {
+  let box = document.getElementById('photoWizard');
+  if (box) box.remove();
+  box = photoEl('div', 'photo-wizard');
+  box.id = 'photoWizard';
+  const m = photoEl('div', 'pw-guide');
+  const card = (kind, text) => {
+    const c = photoEl('div', 'pg-card ' + (kind === 'good' ? 'good' : 'bad'));
+    c.innerHTML = photoGuidePic(kind);
+    c.append(photoEl('b', '', text));
+    return c;
+  };
+  const no = photoEl('div', 'pg-row');
+  no.append(card('cut', 'חתוך'), card('glare', 'אור על המסך'), card('side', 'מהצד'));
+  m.append(
+    photoEl('h2', '', 'איך מצלמים'),
+    photoEl('p', '', 'נעל את הטלפון, פתח את המסך של הקוד בלי להקליד כלום, וצלם אותו מטלפון אחר.'),
+    card('good', 'ככה כן: ישר, וכל הטלפון בתמונה'),
+    photoEl('p', 'pg-no', 'ככה לא:'),
+    no
+  );
+  const foot = photoEl('div', 'pw-foot');
+  const close = photoEl('button', 'pw-side', 'ביטול');
+  close.addEventListener('click', closePhotoWizard);
+  const pick = photoEl('button', 'pw-main', 'בחר תמונה');
+  pick.addEventListener('click', () => document.getElementById('lookPhotoInput').click());
+  foot.append(close, pick);
+  box.append(m, foot);
+  document.body.appendChild(box);
+}
+
+// ============================================================================
+// תיקון בנגיעה: נוגעים במה שלא נראה טוב, ואז מוחקים, כותבים מחדש או מנקים כתם
+// ============================================================================
+let photoEditUndo = [];
+let photoEditSel = null;
+
+function photoEditScale() {
+  const p = config.look.photo;
+  const r = phoneContainer.getBoundingClientRect();
+  return { p, r, fx: r.width / p.W, fy: r.height / p.H };
+}
+
+function photoEditStart() {
+  photoEditStop();
+  photoEditUndo = [];
+  const layer = photoEl('div', '');
+  layer.id = 'photoEdit';
+  const frame = photoEl('div', '');
+  frame.id = 'photoEditFrame';
+  layer.appendChild(frame);
+  layer.addEventListener('click', (e) => photoEditTap(e.clientX, e.clientY));
+  document.getElementById('lookMatcher').prepend(layer);
+  const tools = photoEl('div', '');
+  tools.id = 'photoTools';
+  document.querySelector('#lookPanel .look-head').after(tools);
+  photoEditShow(null);
+}
+
+function photoEditStop() {
+  ['photoEdit', 'photoTools'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
+  photoEditSel = null;
+}
+
+function photoEditTap(X, Y) {
+  if (!photoActive()) return;
+  const { p, r, fx, fy } = photoEditScale();
+  let best = null;
+  p.items.forEach((q, i) => {
+    const b = q.pill || q;
+    const dx = Math.max(0, Math.abs(X - r.left - b.cx * fx) - (b.w / 2) * fx);
+    const dy = Math.max(0, Math.abs(Y - r.top - b.cy * fy) - (b.h / 2) * fx);
+    const d = Math.hypot(dx, dy);
+    if (d < 13 && (!best || d < best.d)) best = { d, sel: { type: 'item', i } };
+  });
+  const d = p.dots;
+  if (!best && d && Math.abs(Y - r.top - d.y * fy) < 20 && Math.abs(X - r.left - d.cx * fx) < (((d.n - 1) * d.step) / 2 + 20) * fx) best = { sel: { type: 'dots' } };
+  photoEditShow(best ? best.sel : { type: 'bg', x: (X - r.left) / fx, y: (Y - r.top) / fy, r: 26 });
+}
+
+function photoEditFrame() {
+  const f = document.getElementById('photoEditFrame');
+  const s = photoEditSel;
+  f.style.display = s ? 'block' : 'none';
+  if (!s) return 0;
+  const { p, r, fx, fy } = photoEditScale();
+  const b = s.type === 'item' ? p.items[s.i].pill || p.items[s.i] : s.type === 'dots' ? { cx: p.dots.cx, cy: p.dots.y, w: (p.dots.n - 1) * p.dots.step + p.dots.size, h: p.dots.size } : { cx: s.x, cy: s.y, w: s.r * 2, h: s.r * 2 };
+  const pad = s.type === 'bg' ? 0 : 7;
+  const w = b.w * fx + pad * 2;
+  const h = b.h * fx + pad * 2;
+  const x = r.left + b.cx * fx - w / 2;
+  const y = r.top + b.cy * fy - h / 2;
+  f.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${s.type === 'bg' ? '50%' : '12px'}`;
+  return y + h / 2;
+}
+
+// שומר מצב לביטול ומחיל שינוי. המקור לא משתנה, תמיד עותק חדש
+function photoEditDo(change, keep) {
+  const look = config.look;
+  if (!keep) {
+    photoEditUndo.push({ photo: look.photo, texts: look.texts });
+    if (photoEditUndo.length > 25) photoEditUndo.shift();
+  }
+  const p = { ...look.photo, items: look.photo.items.map((q) => ({ ...q })) };
+  change(p);
+  const undo = document.getElementById('photoUndo');
+  if (undo) undo.hidden = false;
+  look.photo = p;
+  photoEditSync();
+}
+
+function photoEditSync() {
+  const look = config.look;
+  const by = (role) => (look.photo.items.find((q) => q.role === role && q.kind === 'text') || {}).text || '';
+  look.texts = { pin: { title: by('title'), sub: by('sub') }, emer: by('emer') };
+  refreshLook();
+  renderIosPinDots('');
+}
+
+// כיתוב חדש באותו גודל אותיות כמו הקודם
+function photoEditText(q, text) {
+  const fam = photoFamily(config.look.photo);
+  const a = q.kind === 'text' && q.text ? photoFontInfo(q.text, fam, 400) : null;
+  const b = photoFontInfo(text, fam, 400);
+  if (b.h > 0) {
+    const size = a && a.h > 0 ? q.h / a.h : Math.min(22, Math.max(11, q.h * 1.1));
+    q.ink = a && a.ink > 0 ? Math.min(0.9, (q.ink * b.ink) / a.ink) : b.ink;
+    q.h = b.h * size;
+    q.w = b.w * size;
+  }
+  q.kind = 'text';
+  q.text = text;
+  delete q.img;
+}
+
+function photoEditShow(sel) {
+  const box = document.getElementById('photoTools');
+  if (!box) return;
+  photoEditSel = sel;
+  box.innerHTML = '';
+  const mid = photoEditFrame();
+  if (sel) document.getElementById('lookPanel').classList.toggle('at-top', mid > window.innerHeight * 0.5);
+  const row = photoEl('div', 'pt-row');
+  const btn = (text, fn, cls) => {
+    const b = photoEl('button', 'pt-btn' + (cls ? ' ' + cls : ''), text);
+    b.addEventListener('click', fn);
+    row.appendChild(b);
+    return b;
+  };
+  const step = (label, say, fn) => btn(label, fn, 'sq').setAttribute('aria-label', say);
+  const back = () => {
+    const u = btn('בטל שינוי', () => {
+      const last = photoEditUndo.pop();
+      config.look.photo = last.photo;
+      photoEditSync();
+      photoEditShow(null);
+    });
+    u.id = 'photoUndo';
+    u.hidden = !photoEditUndo.length;
+  };
+  if (!sel) {
+    row.append(photoEl('div', 'pt-hint grow', 'משהו לא נראה טוב? גע בו ותקן.'));
+    box.append(row);
+    btn('⇅', () => document.getElementById('lookPanel').classList.toggle('at-top'), 'sq').setAttribute('aria-label', 'הזז את החלון');
+    back();
+    return;
+  }
+  const move = (fn) => {
+    photoEditDo(fn);
+    photoEditFrame();
+  };
+  if (sel.type === 'item') {
+    const it = (p) => p.items[sel.i];
+    const q = it(config.look.photo);
+    const input = photoEl('input', 'look-text');
+    input.type = 'text';
+    input.maxLength = 90;
+    input.value = q.kind === 'text' ? q.text : '';
+    input.placeholder = 'כתוב כאן כדי להחליף את הסמל בכיתוב';
+    let typed = false;
+    input.addEventListener('focus', () => document.getElementById('lookPanel').classList.add('at-top'));
+    // המקלדת נסגרה: החלון זז מהכיתוב. באיחור, כדי שלחיצה על כפתור לא תפספס
+    input.addEventListener('blur', () => setTimeout(() => {
+      if (input.isConnected && document.activeElement !== input) document.getElementById('lookPanel').classList.toggle('at-top', photoEditFrame() > window.innerHeight * 0.5);
+    }, 350));
+    input.addEventListener('input', () => {
+      const t = input.value.trim();
+      if (!t) return;
+      photoEditDo((p) => photoEditText(it(p), t), typed);
+      typed = true;
+      photoEditFrame();
+    });
+    box.append(input, row);
+    const dy = (v) => () => move((p) => {
+      it(p).cy += v;
+      if (it(p).pill) it(p).pill = { ...it(p).pill, cy: it(p).pill.cy + v };
+    });
+    const size = (v) => () => move((p) => {
+      const o = it(p);
+      o.w *= v;
+      o.h *= v;
+      if (o.img) o.img = { ...o.img, w: o.img.w * v, h: o.img.h * v };
+      if (o.pill) o.pill = { ...o.pill, w: o.pill.w * v, h: o.pill.h * v };
+    });
+    step('▲', 'למעלה', dy(-2));
+    step('▼', 'למטה', dy(2));
+    step('−', 'הקטן', size(1 / 1.06));
+    step('+', 'הגדל', size(1.06));
+    btn('מחק', () => {
+      photoEditDo((p) => p.items.splice(sel.i, 1));
+      photoEditShow(null);
+    }, 'del');
+  } else if (sel.type === 'dots') {
+    box.append(photoEl('div', 'pt-hint', 'עיגולי הקוד'), row);
+    step('▲', 'למעלה', () => move((p) => (p.dots = { ...p.dots, y: p.dots.y - 2 })));
+    step('▼', 'למטה', () => move((p) => (p.dots = { ...p.dots, y: p.dots.y + 2 })));
+    btn('אין אצלי עיגולים', () => {
+      photoEditDo((p) => (p.dots = null));
+      photoEditShow(null);
+    }, 'del');
+  } else {
+    box.append(photoEl('div', 'pt-hint', 'יש כאן כתם? כוון את העיגול עליו ונקה.'), row);
+    if (config.look.photo.bg) {
+      const grow = (v) => () => {
+        sel.r = Math.min(90, Math.max(10, sel.r * v));
+        photoEditFrame();
+      };
+      step('−', 'הקטן', grow(1 / 1.25));
+      step('+', 'הגדל', grow(1.25));
+      btn('נקה כתם', async () => {
+        const at = config.look.photo;
+        const bg = await photoEditClean(at, sel);
+        if (config.look.photo !== at) return;
+        photoEditDo((p) => (p.bg = bg));
+        photoEditShow(null);
+      }, 'go');
+    }
+    btn('הוסף כיתוב', () => {
+      photoEditDo((p) => {
+        const q = { kind: 'icon', role: 'none', cx: Math.abs(sel.x - p.W / 2) < 30 ? p.W / 2 : sel.x, cy: sel.y, w: 40, h: 13, ink: 0.4, tone: 1 };
+        photoEditText(q, 'כיתוב');
+        p.items.push(q);
+      });
+      photoEditShow({ type: 'item', i: config.look.photo.items.length - 1 });
+      const i = document.querySelector('#photoTools input');
+      i.focus();
+      i.select();
+    });
+  }
+  back();
+}
+
+// ממלא את העיגול ממה שמסביבו, ככה שהכתם נעלם והרקע ממשיך חלק
+async function photoEditClean(p, sel) {
+  const img = new Image();
+  img.src = p.bg;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const kx = c.width / p.W;
+  const ky = c.height / p.H;
+  const { fx, fy } = photoEditScale();
+  const Rx = sel.r * kx;
+  const Ry = ((sel.r * fx) / fy) * ky; // עיגול על המסך, גם כשהתמונה נמתחת
+  const X = sel.x * kx;
+  const Y = sel.y * ky;
+  const im = g.getImageData(0, 0, c.width, c.height);
+  const ring = [];
+  for (let a = 0; a < 56; a++) {
+    const [ux, uy] = [Math.cos((a * Math.PI) / 28), Math.sin((a * Math.PI) / 28)];
+    const v = [0, 0, 0];
+    let n = 0;
+    for (const m of [1.04, 1.1, 1.16]) {
+      const x = Math.round(X + ux * Rx * m);
+      const y = Math.round(Y + uy * Ry * m);
+      if (x < 1 || y < 1 || x > c.width - 2 || y > c.height - 2) continue;
+      for (let t = 0; t < 3; t++) v[t] += im.data[(y * c.width + x) * 4 + t];
+      n++;
+    }
+    if (n) ring.push({ ux, uy, v: v.map((q) => q / n) });
+  }
+  if (!ring.length) return p.bg;
+  const out = new ImageData(new Uint8ClampedArray(im.data), c.width, c.height);
+  for (let y = Math.max(0, Math.floor(Y - Ry)); y < Math.min(c.height, Y + Ry); y++) {
+    for (let x = Math.max(0, Math.floor(X - Rx)); x < Math.min(c.width, X + Rx); x++) {
+      const dx = (x - X) / Rx;
+      const dy = (y - Y) / Ry;
+      const d = Math.hypot(dx, dy);
+      if (d >= 1) continue;
+      const s = [0, 0, 0];
+      let ws = 0;
+      for (const q of ring) {
+        const w = 1 / ((q.ux * 1.1 - dx) ** 2 + (q.uy * 1.1 - dy) ** 2);
+        ws += w;
+        for (let t = 0; t < 3; t++) s[t] += q.v[t] * w;
+      }
+      const a = Math.min(1, (1 - d) / 0.16);
+      const i = (y * c.width + x) * 4;
+      for (let t = 0; t < 3; t++) out.data[i + t] = im.data[i + t] * (1 - a) + (s[t] / ws) * a + (Math.random() - 0.5);
+    }
+  }
+  g.putImageData(out, 0, 0);
+  return c.toDataURL('image/jpeg', 0.95);
+}
+
+// חזרה לתיקון בנגיעה מההגדרות, גם אחרי שהמסך כבר נשמר
+function photoEditReopen() {
+  if (!photoActive()) return;
+  openLookMatcher(true);
+  document.getElementById('lookMatcher').classList.add('simple');
+  document.getElementById('lookTitle').textContent = 'תיקון המסך שלך';
+  renderIosPinDots('');
+  photoEditStart();
+}
+
 (function initPhotoLook() {
   const btn = document.getElementById('lookPhotoBtn');
   const input = document.getElementById('lookPhotoInput');
   if (!btn || !input) return;
-  btn.addEventListener('click', () => input.click());
+  btn.addEventListener('click', photoGuide);
+  const edit = document.getElementById('lookEditBtn');
+  if (edit) edit.addEventListener('click', photoEditReopen);
   input.addEventListener('change', () => {
     if (input.files && input.files[0]) openPhotoWizard(input.files[0]);
     input.value = '';

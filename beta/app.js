@@ -6385,7 +6385,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.9';
+const APP_VERSION = '16.0';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9394,6 +9394,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },
   { ver: '15.9', icon: '📱', target: '#lookCard', he: ['המסך מהתמונה מתאים ליותר טלפונים', 'כפתור החירום המעוגל של סמסונג, המקשים הצבעוניים של פיקסל, המנעול והכיתוב הקטן מתחת לכותרת נבנים עכשיו כמו במקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits more phones', 'Samsung\'s rounded emergency button, Pixel\'s coloured keys, the padlock and the small line under the title are now built like the original. Pick the photo again to get the improvement.'] },
   { ver: '15.8', icon: '🎯', target: '#lookCard', he: ['המסך מהתמונה תופס בדיוק את המסך', 'בלי שוליים שחורים גם כשיש כיסוי על הטלפון, הכותרת והעיגולים מופיעים, והצבעים קרובים למקור. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['The screen from a photo fits exactly', 'No dark margins even when the phone has a case, the title and dots appear, and the colors are close to the original. Pick the photo again to get the improvement.'] },
   { ver: '15.7', icon: '📸', target: '#lookCard', he: ['המסך מהתמונה יוצא נקי ומדויק יותר', 'בלי הפס השחור למטה, הטפט חד, ההשתקפות על הזכוכית חלשה יותר, והכיתובים בעברית נקראים ומצוירים מחדש. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['Cleaner, more exact screen from a photo', 'No black strip at the bottom, a sharp wallpaper, a weaker glass reflection, and Hebrew labels are read and redrawn. Pick the photo again to get the improvement.'] },

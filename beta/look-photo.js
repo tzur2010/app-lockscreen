@@ -1183,9 +1183,12 @@ function photoMap(h, x, y) {
 // עשר הספרות בצילום הגולמי, בכל גודל ובהטיה של עד 35 מעלות
 function photoRawGrid(src, cut) {
   let best = null;
-  for (const frac of [0.45, 0.75, 0.28, 1]) {
-    // מקטינים כך שהמסך המשוער יהיה 2 פיקסלים לנקודה
-    const f = Math.min(1, (390 * PHOTO_Z) / (src.width * frac));
+  const done = [];
+  for (const frac of [0.45, 0.75, 0.28, 1, 0.18]) {
+    // מביאים את המסך המשוער ל-2 פיקסלים לנקודה. טלפון קטן בתמונה מוגדל, אחרת הספרות קטנות מדי לזיהוי
+    const f = Math.min(3.2, Math.sqrt(5.5e6 / src.width / src.height), (390 * PHOTO_Z) / (src.width * frac));
+    if (done.some((v) => Math.abs(v / f - 1) < 0.04)) continue;
+    done.push(f);
     const w = Math.round(src.width * f);
     const h = Math.round(src.height * f);
     const im = f === 1 ? src : photoWarp(src, [1 / f, 0, 0, 0, 1 / f, 0, 0, 0], 0, 0, w, h, 1);
@@ -1523,6 +1526,14 @@ function photoFindScreen(src, W, H, cutY, turned) {
   else if (far && far.v > 8) Object.assign(vert, { b: far.b - rimSide * 1.3, leanB: far.lean });
   const lowLine = clear(b1, b2, -1);
   if (lowLine) Object.assign(vert, { b: lowLine.y, leanB: lowLine.lean });
+  // אין שום דבר בהיר מתחת: תחתית הטלפון נחתכה מהתמונה. לוקחים עד סוף התמונה, ולא עד הקו של כפתור החירום
+  if (!lowLine && !far && (!low || low.r < 1)) {
+    for (let y = b1; y <= b2; y++) {
+      if (photoMap(F, 0, y)[1] < src.height - 2) continue;
+      Object.assign(vert, { b: Math.max(y, vert.t + tall), leanB: 0 });
+      break;
+    }
+  }
   vert.bb = low ? low.bb : 0;
   // כל קצה יכול להיות מעט נטוי: מודדים אותו בשני חצאים
   const line = (isV, pos, a, b, dir, slope) => {
@@ -1559,8 +1570,8 @@ function photoFindScreen(src, W, H, cutY, turned) {
 
 // ---------- מה כתוב: משווים את הטקסט שבתמונה לניסוחים המוכרים ולכיתובים של הטלפון עצמו ----------
 const PHOTO_PHRASES = {
-  title: ['הזן PIN', 'הזן/י קוד', 'הזן/י קוד גישה', 'הזן/י את קוד הגישה', 'הזן/י סיסמה', 'הזן קוד גישה', 'הזן קוד אימות', 'Touch ID or Enter Passcode', 'Swipe up for Face ID or Enter Passcode', 'Please enter your PIN', 'Please Enter Your PIN', 'הזן קוד PIN', 'הזן את קוד ה-PIN', 'הזן את קוד הגישה', 'הזן סיסמה', 'הזן את הסיסמה', 'יש להזין קוד אימות', 'יש להזין את קוד האימות', 'יש להזין קוד גישה', 'יש להזין PIN', 'יש להזין קוד', 'הזן את קוד מסך הנעילה', 'הזנת קוד גישה', 'הזנת PIN', 'הקש PIN', 'הזן קוד', 'הזן קוד PIN או השתמש בטביעת אצבע', 'הזן PIN או השתמש בטביעת אצבע', 'השתמש בטביעת אצבע או הזן PIN', 'יש להשתמש בטביעת אצבע או להזין קוד אימות', 'Enter PIN', 'Enter your PIN', 'Enter PIN or use fingerprint', 'Enter PIN or use fingerprint to unlock', 'Enter PIN or use Face unlock', 'Use fingerprint or enter PIN', 'Use fingerprint or PIN', 'Unlock with PIN or fingerprint', 'Unlock with PIN', 'Enter password', 'Enter passcode', 'Enter Passcode', 'Enter PIN code', 'Enter screen lock password', 'Enter lock screen password', 'PIN'],
-  sub: ['Your PIN contains at least 4 digits.', 'Your PIN contains at least 4 digits', 'ה-PIN מכיל לפחות 4 ספרות.', 'קוד ה-PIN מכיל לפחות 4 ספרות.', 'PIN contains at least 4 digits', 'Your passcode is required to enable Face ID', 'Your passcode is required when iPhone restarts', 'כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
+  title: ['הזן PIN', 'Wrong PIN', 'PIN שגוי', 'קוד PIN שגוי', 'PIN required after device restarts', 'הזן/י קוד', 'הזן/י קוד גישה', 'הזן/י את קוד הגישה', 'הזן/י סיסמה', 'הזן קוד גישה', 'הזן קוד אימות', 'Touch ID or Enter Passcode', 'Swipe up for Face ID or Enter Passcode', 'Please enter your PIN', 'Please Enter Your PIN', 'הזן קוד PIN', 'הזן את קוד ה-PIN', 'הזן את קוד הגישה', 'הזן סיסמה', 'הזן את הסיסמה', 'יש להזין קוד אימות', 'יש להזין את קוד האימות', 'יש להזין קוד גישה', 'יש להזין PIN', 'יש להזין קוד', 'הזן את קוד מסך הנעילה', 'הזנת קוד גישה', 'הזנת PIN', 'הקש PIN', 'הזן קוד', 'הזן קוד PIN או השתמש בטביעת אצבע', 'הזן PIN או השתמש בטביעת אצבע', 'השתמש בטביעת אצבע או הזן PIN', 'יש להשתמש בטביעת אצבע או להזין קוד אימות', 'Enter PIN', 'Enter your PIN', 'Enter PIN or use fingerprint', 'Enter PIN or use fingerprint to unlock', 'Enter PIN or use Face unlock', 'Use fingerprint or enter PIN', 'Use fingerprint or PIN', 'Unlock with PIN or fingerprint', 'Unlock with PIN', 'Enter password', 'Enter passcode', 'Enter Passcode', 'Enter PIN code', 'Enter screen lock password', 'Enter lock screen password', 'PIN'],
+  sub: ['iPhone requires your passcode after restarting', 'Your PIN contains at least 4 digits.', 'Your PIN contains at least 4 digits', 'ה-PIN מכיל לפחות 4 ספרות.', 'קוד ה-PIN מכיל לפחות 4 ספרות.', 'PIN contains at least 4 digits', 'Your passcode is required to enable Face ID', 'Your passcode is required when iPhone restarts', 'כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
   emer: ['שיחת חירום', 'חירום', 'מקרה חירום', 'שיחות חירום', 'Emergency call', 'EMERGENCY CALL', 'Emergency Call', 'Emergency', 'EMERGENCY', 'SOS'],
   back: ['חזרה', 'חזור', 'הקודם', 'ביטול', 'BACK', 'Back', 'CANCEL', 'Cancel'],
   del: ['מחק', 'מחיקה', 'DELETE', 'Delete'],
@@ -2770,6 +2781,8 @@ function photoFinish(wrong, len) {
     } else o.text = q.text.trim();
     return o;
   });
+  // צולם רגע אחרי קוד שגוי: הכותרת הקבועה היא הרגילה
+  photo.items.forEach((q) => { if (q.role === 'title' && /^(Wrong PIN|PIN שגוי|קוד PIN שגוי)$/.test(q.text || '')) q.text = /[א-ת]/.test(q.text) ? 'הזן PIN' : 'Enter PIN'; });
   photo.wrong = wrong;
   photo.bg = photoBackground(J.flat, res);
   photo.level = Math.round(res.level || 0);

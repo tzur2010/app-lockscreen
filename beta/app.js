@@ -6385,7 +6385,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.6';
+const APP_VERSION = '15.7';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9394,6 +9394,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '15.7', icon: '📸', target: '#lookCard', he: ['המסך מהתמונה יוצא נקי ומדויק יותר', 'בלי הפס השחור למטה, הטפט חד, ההשתקפות על הזכוכית חלשה יותר, והכיתובים בעברית נקראים ומצוירים מחדש. בחר שוב את התמונה כדי לקבל את השיפור.'], en: ['Cleaner, more exact screen from a photo', 'No black strip at the bottom, a sharp wallpaper, a weaker glass reflection, and Hebrew labels are read and redrawn. Pick the photo again to get the improvement.'] },
   { ver: '15.6', icon: '📐', target: '#lookCard', he: ['בלי המסגרת של הטלפון שצולם', 'צילמת טלפון ארוך או קצר משלך? האפליקציה מודדת את הצורה שלו, חותכת את המסגרת וממלאת את כל המסך שלך. בחר את התמונה שוב.'], en: ['No more frame from the photographed phone', 'Photographed a phone that is taller or shorter than yours? The app measures its shape, removes the frame and fills your whole screen. Pick the photo again.'] },
   { ver: '15.5', icon: '📷', target: '#lookCard', he: ['המסך מהתמונה נבנה מחדש, נקי', 'האפליקציה כבר לא מציגה את הצילום ברקע. היא מציירת מחדש את הרקע והסמלים, בלי השתקפויות וכתמים. כבר בנית מסך מתמונה? בחר את התמונה שוב.'], en: ['Your screen is redrawn, clean', 'The app no longer shows the photo in the background. It redraws the background and icons without glare or smudges. Already built a screen from a photo? Pick the photo again.'] },
   { ver: '15.3', icon: '✨', target: '#lookCard', he: ['הגדרות נקיות ופשוטות יותר', 'לשונית מראה מתחילה מכפתור אחד: "בנה את המסך שלי מתמונה". כל השאר מחכה ב"אפשרויות נוספות". והמנעול במסך הנעילה כבר לא נכנס מתחת למצלמה.'], en: ['Cleaner, simpler settings', 'The Look tab now starts with one button: "Build my screen from a photo". Everything else is under "More options". And the padlock on the lock screen no longer hides behind the camera.'] },

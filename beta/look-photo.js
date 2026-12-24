@@ -310,7 +310,7 @@ function photoTint(rgb, dark) {
   const hi = Math.max(...rgb);
   const lo = Math.min(...rgb);
   if (dark) return hi - lo > 45 ? rgb.map(Math.round) : null;
-  if (hi <= 0 || 1 - lo / hi < 0.18) return null;
+  if (hi <= 0 || 1 - lo / hi < 0.27) return null; // גוון חלש הוא של המצלמה או של מגן המסך
   return rgb.map((v) => Math.round((v / hi) * 255));
 }
 
@@ -625,6 +625,7 @@ function analyzeLockPhoto(img, W, H, hint) {
   }));
   const res = {
     W, H, sign: bl.sign, white, status, focus,
+    noBar: !bar && focus > 0.38, // בתמונה חדה בלי שורת מצב: גם אצלנו היא לא מוצגת
     grid: { cx: mid, dx: g.dx, y0: g.y0, dy: g.dy, found: grid.hits.length },
     digit: { h: digitH, ink: photoMedian(grid.hits.filter((m) => m.n !== 0).map((m) => m.b.ink / (m.b.w * m.b.h))), w: photoMedian(grid.hits.filter((m) => m.n !== 0).map((m) => m.b.w)) },
     letters: hasLetters ? { y: photoMedian(lets.map((v) => v.cy - g.y0 - Math.floor(v.i / 3) * g.dy)), h: photoMedian(lets.map((v) => v.h)), w: photoMedian(lets.map((v) => v.w)), tone: Math.min(1, (photoMedian(lets.map((v) => v.max)) / digitMax) * 1.15), plus } : null,
@@ -788,6 +789,8 @@ function buildPhotoCss() {
   put('*', `font-family:${fam}!important`);
   put('.lock-icon', 'opacity:0!important');
   // על טפט בהיר גם השורה העליונה כהה
+  // שקופה ולא מוסתרת: השעון ממשיך להגיב ללחיצה, ושעון ההצצה עדיין מופיע כשהוא פועל
+  if (p.noBar) ['.status-left > *:not(.peek-active)', '.status-right'].forEach((s) => put(s, 'opacity:0!important', pin + ':not(.clock-mode-active)'));
   if (p.sign < 0) ['.status-left', '.status-right'].forEach((s) => put(s, 'filter:invert(1)', pin + ':not(.clock-mode-active)'));
   put('#viewPin', 'position:absolute!important;inset:0;display:block;pointer-events:none');
   put('#numericKeypad', 'position:absolute;display:block;inset:0;max-width:none;margin:0');
@@ -1154,17 +1157,19 @@ function photoFindScreen(src, W, H, cutY, turned) {
     let n = 0;
     let ci = 0; // בכמה מהאורך רואים את המעבר: קצה אמיתי חוצה הכול, כיתוב תופס רק חלק
     let co = 0;
+    let lv = 0; // כמה כהה מיד מחוץ לקצה: מסגרת של מסך היא שחורה
     for (let t = a; t <= b; t += 3) {
       let d = 0;
       for (let q = 1; q <= 4; q++) d += vert ? at(pos + dir * q, t) - at(pos - dir * q, t) : at(t, pos + lean * t + dir * q) - at(t, pos + lean * t - dir * q);
       d /= 4;
       if (d > 0) inn += Math.min(40, d);
       else out += Math.min(40, -d);
+      lv += vert ? at(pos - dir * 3, t) : at(t, pos + lean * t - dir * 3);
       if (d > 1.5) ci++;
       if (d < -3) co++;
       n++;
     }
-    return { inn: inn / n, out: out / n, ci: ci / n, co: co / n };
+    return { inn: inn / n, out: out / n, ci: ci / n, co: co / n, lv: lv / n };
   };
   const y1 = Math.max(-330, -3.3 * 100 * k);
   const y2 = 100 * k * 3.4;
@@ -1241,30 +1246,53 @@ function photoFindScreen(src, W, H, cutY, turned) {
     return e;
   };
   // המעבר מהמסגרת השחורה לשולחן: אמור להיות במרחק דומה למה שנמדד בצדדים
-  const rim = (e, y, dir) => {
+  const rim = (e, y, dir, loose = 4) => {
     let v = 0;
     for (let d = 2; d <= rimMax; d++) {
       const q = e[y - dir * d];
-      if (q && q.co > 0.6) v = Math.max(v, Math.min(14, q.out) * Math.exp(-((Math.max(0, Math.abs(d - rimSide) - 4) / (rimSide * 0.8 + 5)) ** 2)));
+      if (q && q.co > 0.6) v = Math.max(v, Math.min(14, q.out) * Math.exp(-((Math.max(0, Math.abs(d - rimSide) - loose) / (rimSide * 0.8 + 5)) ** 2)));
     }
     return v;
   };
   const real = (q) => (q.ci > 0.6 ? 1 : q.ci > 0.4 ? 0.5 : 0.1);
+  const black = (q) => 7 * Math.exp(-Math.max(0, q.lv - 8) / 14);
   const leans = [0, -0.012, 0.012, -0.024, 0.024, -0.038, 0.038];
   let vert = null;
+  let farT = null;
+  // בלי שורת מצב לא יודעים איפה המקשים יושבים במסך, ולכן מחפשים בטווח רחב וסומכים על מה שרואים
+  const free = status === null;
+  const t1 = Math.round(free ? Math.max(Y0 + rimMax + 6, -width * 1.45) : want - spread * 2.2);
+  const t2 = Math.round(free ? -width * 0.72 : want + spread * 2.2);
   for (const lean of leans) {
-    const t1 = Math.round(want - spread * 2.2);
-    const t2 = Math.round(want + spread * 2.2);
     const e = rows(lean, t1 - rimMax, t2, 1);
     for (let t = t1; t <= t2; t++) {
       // שורת המצב עצמה נראית כמו קצה: הקצה חייב להיות מעליה
       if (status !== null && t > status - 13 * u) continue;
       const a = e[t].inn * real(e[t]);
-      const s = Math.min(18, a) + rim(e, t, 1) * 0.6 + 6 * Math.exp(-(((t - want) / spread) ** 2) / 2) - Math.abs(lean) * 20;
+      const s = Math.min(18, a) + rim(e, t, 1) * 0.6 + (a > 2 ? black(e[t]) : 0) + (free ? 2.5 * Math.exp(-(((t - want) / (tall * 0.09)) ** 2) / 2) : 6 * Math.exp(-(((t - want) / spread) ** 2) / 2)) - Math.abs(lean) * 70;
       if (!vert || s > vert.s) vert = { s, t, a, lean };
+      const o = e[t].out - Math.abs(lean) * 20;
+      if (free && e[t].co > 0.7 && (!farT || o > farT.v + 0.4)) farT = { v: o, t, lean };
     }
   }
-  if (vert.a < 4) Object.assign(vert, { t: want, lean: tilt });
+  if (vert.a < 4) {
+    if (farT && farT.v > 8) Object.assign(vert, { t: farT.t + rimSide, lean: farT.lean });
+    else Object.assign(vert, { t: want, lean: tilt });
+  }
+  // אם נתפס הקצה החיצוני של הפס השחור, הקצה של המסך עצמו נמצא מעט פנימה ממנו
+  const inward = (at, lean, dir) => {
+    const from = Math.min(at + dir * 3, at + dir * Math.round(width * 0.07));
+    const to = Math.max(at + dir * 3, at + dir * Math.round(width * 0.07));
+    const e = rows(lean, from, to, dir);
+    let m = null;
+    // כיסוי שקוף או מסגרת בהירה: פנימה מהם מתחיל הגוף השחור של הטלפון, ורק אחריו המסך
+    for (let y = from; y <= to; y++) if (e[y].co > 0.65 && e[y].out > 9 && (!m || e[y].out > m.v)) m = { y: y + dir * Math.round(rimSide * 1.5), v: e[y].out };
+    if (m) return m.y;
+    for (let y = from; y <= to; y++) if (e[y].ci > 0.55 && e[y].inn > 5 && e[y].lv < 60 && (!m || e[y].inn > m.v)) m = { y, v: e[y].inn };
+    return m ? m.y : at;
+
+  };
+  if (free) vert.t = inward(vert.t, vert.lean, 1);
   let low = null;
   let far = null;
   const b1 = Math.round(Math.max(vert.t + width * 1.62, 100 * k * 3 + 45));
@@ -1273,9 +1301,9 @@ function photoFindScreen(src, W, H, cutY, turned) {
     const e = rows(lean, b1, b2 + rimMax, -1);
     for (let b = b1; b <= b2; b++) {
       const v = e[b].inn * real(e[b]);
-      const r = rim(e, b, -1);
+      const r = rim(e, b, -1, width * 0.1); // הסנטר של הטלפון עבה מהצדדים
       const near = Math.exp(-((((b - vert.t) / tall - 1) / 0.12) ** 2) / 2);
-      const s = Math.min(18, v) + (v > 2 ? r : 0) + 2 * near - Math.abs(lean) * 20;
+      const s = Math.min(18, v) + (v > 2 ? r + black(e[b]) : 0) + 2 * near - Math.abs(lean) * 70;
       if (!low || s > low.s) low = { s, b, bb: v, r, lean };
       const o = e[b].out - Math.abs(lean) * 20;
       if (e[b].co > 0.7 && (!far || o > far.v + 0.4)) far = { v: o, b, lean };
@@ -1299,7 +1327,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
     };
     const p = half(a, mid);
     const q = half(mid, b);
-    if (p.v < (isV ? 5 : 10) || q.v < (isV ? 5 : 10) || (!isV && Math.abs(p.o - q.o) > 7)) return [[a, pos + (slope || 0) * (a - mid)], [b, pos + (slope || 0) * (b - mid)]];
+    if (p.v < (isV ? 5 : 10) || q.v < (isV ? 5 : 10) || (!isV && Math.abs(p.o - q.o) > 4)) return [[a, pos + (slope || 0) * (a - mid)], [b, pos + (slope || 0) * (b - mid)]];
     return [[(a + mid) / 2, pos + p.o], [(mid + b) / 2, pos + q.o]];
   };
   const lv = [line(true, xl, vert.t + tall * 0.1, vert.b - tall * 0.1, 1), line(true, xr, vert.t + tall * 0.1, vert.b - tall * 0.1, -1)];
@@ -1333,6 +1361,10 @@ function photoTextShape(text, cut, font) {
   // תמונת עזר של הטקסט: 24 שורות, רוחב לפי האותיות
   const c = document.createElement('canvas');
   const g = c.getContext('2d', { willReadFrequently: true });
+  // בטלפון בעברית שורה מעורבת מוצגת מימין לשמאל: PIN יושב בצד שמאל
+  const dir = /[א-ת]/.test(text) ? 'rtl' : 'ltr';
+  g.textAlign = 'left';
+  g.direction = dir;
   const px = 40;
   g.font = `500 ${px}px ${font}, sans-serif`;
   const m = g.measureText(text);
@@ -1341,6 +1373,8 @@ function photoTextShape(text, cut, font) {
   const vis = cut ? Math.min(w, cut * h) : w;
   c.width = Math.max(4, Math.ceil(vis));
   c.height = Math.max(4, Math.ceil(h));
+  g.direction = dir;
+  g.textAlign = 'left';
   g.font = `500 ${px}px ${font}, sans-serif`;
   g.fillStyle = '#fff';
   g.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
@@ -1383,16 +1417,82 @@ function photoSame(a, b, cols, rows) {
   return best;
 }
 
-function photoReadText(src, h, q, sign, words) {
+// ערוץ אחד: מינימום או מקסימום בחלון ריבועי (לניקוי מה שדק מהרקע ולהפך)
+function photoMorph(a, w, h, r, max) {
+  const run = (src, n, m, sn, sm) => {
+    const o = new Float32Array(src.length);
+    const q = new Int32Array(n);
+    for (let j = 0; j < m; j++) {
+      let head = 0;
+      let tail = 0;
+      const at = (i) => (max ? src[j * sm + i * sn] : -src[j * sm + i * sn]);
+      for (let i = 0; i < n + r; i++) {
+        if (i < n) {
+          const v = at(i);
+          while (tail > head && at(q[tail - 1]) <= v) tail--;
+          q[tail++] = i;
+        }
+        const c = i - r;
+        if (c < 0) continue;
+        while (q[head] < c - r) head++;
+        o[j * sm + c * sn] = src[j * sm + q[head] * sn];
+      }
+    }
+    return o;
+  };
+  return run(run(a, w, h, 1, w), h, w, w, 1);
+}
+
+// האותיות בלבד: בלי הטפט שמתחתן ובלי הכפילות החלשה שהזכוכית מוסיפה
+function photoCleanText(src, h, q, sign) {
   const z = 3;
-  const im = photoWarp(src, h, q.cx - q.px - q.w / 2, q.cy - q.py - q.h / 2, q.w, q.h, z);
-  const L = [];
-  for (let i = 0; i < im.width * im.height; i++) L.push(sign * (im.data[i * 4] * 0.3 + im.data[i * 4 + 1] * 0.59 + im.data[i * 4 + 2] * 0.11));
-  const s = L.slice().sort((a, b) => a - b);
+  const pad = 2;
+  const im = photoWarp(src, h, q.cx - q.px - q.w / 2 - pad, q.cy - q.py - q.h / 2 - pad, q.w + pad * 2, q.h + pad * 2, z);
+  const w = im.width;
+  const hh = im.height;
+  const L = new Float32Array(w * hh);
+  for (let i = 0; i < L.length; i++) L[i] = sign * (im.data[i * 4] * 0.3 + im.data[i * 4 + 1] * 0.59 + im.data[i * 4 + 2] * 0.11);
+  const r = Math.max(4, Math.round(q.h * 0.28));
+  const base = photoMorph(photoMorph(L, w, hh, r, false), w, hh, r, true);
+  const v = L.map((p, i) => p - base[i]);
+  const s = Array.from(v).sort((a, b) => a - b);
+  const hi = Math.max(10, s[(s.length * 0.97) | 0]);
+  let on = 0;
+  for (let i = 0; i < v.length; i++) {
+    v[i] = Math.min(1, Math.max(0, (v[i] / hi - 0.42) / 0.33));
+    on += v[i];
+  }
+  const cols = Array.from({ length: w }, (_, x) => { let t = 0; for (let y = 0; y < hh; y++) t += v[y * w + x]; return t; });
+  const rows = Array.from({ length: hh }, (_, y) => { let t = 0; for (let x = 0; x < w; x++) t += v[y * w + x]; return t; });
+  const span = (a, min) => [a.findIndex((t) => t > min), a.length - 1 - a.slice().reverse().findIndex((t) => t > min)];
+  const [x0, x1] = span(cols, 1.2);
+  const [y0, y1] = span(rows, Math.max(1.5, (on / hh) * 0.22));
+  if (x0 < 0 || y0 < 0 || x1 - x0 < 8 || y1 - y0 < 8) return { v, w, x0: 0, x1: w - 1, y0: 0, y1: hh - 1 };
+  return { v, w, x0, x1, y0, y1 };
+}
+
+// הכיתוב כמו שהוא בתמונה, בלי ניקוי: טוב יותר לשורות ארוכות וקטנות
+function photoPlainText(src, h, q, sign) {
+  const im = photoWarp(src, h, q.cx - q.px - q.w / 2, q.cy - q.py - q.h / 2, q.w, q.h, 3);
+  const L = new Float32Array(im.width * im.height);
+  for (let i = 0; i < L.length; i++) L[i] = sign * (im.data[i * 4] * 0.3 + im.data[i * 4 + 1] * 0.59 + im.data[i * 4 + 2] * 0.11);
+  const s = Array.from(L).sort((a, b) => a - b);
   const lo = s[(s.length * 0.3) | 0];
   const hi = Math.max(lo + 10, s[(s.length * 0.97) | 0]);
-  const get = (x, y) => Math.min(1, Math.max(0, (L[y * im.width + x] - lo) / (hi - lo)));
-  const ratio = q.w / q.h;
+  return { v: L.map((p) => Math.min(1, Math.max(0, (p - lo) / (hi - lo)))), w: im.width, x0: 0, x1: im.width - 1, y0: 0, y1: im.height - 1 };
+}
+
+// קוראים בשתי הדרכים ולוקחים את הקריאה הבטוחה יותר
+function photoReadText(src, h, q, sign, words) {
+  const a = photoReadShape(photoPlainText(src, h, q, sign), q, words);
+  const b = photoReadShape(photoCleanText(src, h, q, sign), q, words);
+  return !a || (b && b.v > a.v) ? b : a;
+}
+
+function photoReadShape(T, q, words) {
+  const get = (x, y) => T.v[(y + T.y0) * T.w + x + T.x0];
+  const im = { width: T.x1 - T.x0 + 1, height: T.y1 - T.y0 + 1 };
+  const ratio = im.width / im.height;
   const rows = 12;
   const cols = Math.min(170, Math.max(16, Math.round(ratio * rows * 0.9)));
   const me = photoGridOf(get, im.width, im.height, cols, rows);
@@ -1540,7 +1640,231 @@ function photoBackground(flat, res) {
   const ref = res.color && res.sign > 0 ? res.color[0] * 0.3 + res.color[1] * 0.59 + res.color[2] * 0.11 : 255;
   const gain = ref / Math.max(120, (res.white || 255) - lift);
   if (c && c.solid) c.solid = c.solid.map((v) => Math.round(Math.min(255, Math.max(0, (v - lift) * gain))));
+  if (soft === 1) return photoRepaintSharp(flat, res, lift, gain);
   return photoRepaint(small, w, h, lift, gain, soft, res);
+}
+
+// טפט עם צורות חדות: מציירים אותו מחדש בנקודה לנקודה. מוחקים רק את הקווים של הספרות עצמן (ולא מלבן שלם),
+// מחליקים את השטחים ושומרים על הקצוות. כך יוצא ציור נקי בלי גרגירים ובלי מריחה
+function photoRepaintSharp(flat, res, lift, gain) {
+  const Z = PHOTO_Z;
+  const w = Math.round(flat.width / Z);
+  const h = Math.round(flat.height / Z);
+  const n = w * h;
+  const v = [0, 1, 2].map(() => new Float32Array(n));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (let t = 0; t < 3; t++) {
+        let s = 0;
+        for (let b = 0; b < Z; b++) for (let a = 0; a < Z; a++) s += flat.data[(Math.min(flat.height - 1, y * Z + b) * flat.width + Math.min(flat.width - 1, x * Z + a)) * 4 + t];
+        v[t][y * w + x] = s / Z / Z;
+      }
+    }
+  }
+  const mask = new Uint8Array(n);
+  const box = (cx, cy, rx, ry, f) => {
+    for (let y = Math.max(0, Math.floor(cy - ry)); y < Math.min(h, cy + ry); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x < Math.min(w, cx + rx); x++) f(y * w + x);
+  };
+  // כתב: מה שבולט מעל הרקע הקרוב ודק
+  const L = new Float32Array(n);
+  for (let i = 0; i < n; i++) L[i] = res.sign * (v[0][i] * 0.3 + v[1][i] * 0.59 + v[2][i] * 0.11);
+  const base = photoMorph(photoMorph(L, w, h, 5, false), w, h, 5, true);
+  const ink = new Float32Array(n);
+  const mark = (i) => { if (L[i] - base[i] > 9) ink[i] = 1; };
+  const G = res.grid;
+  const c = res.circle;
+  for (let i = 0; i < 12; i++) {
+    const x = G.cx + ((i % 3) - 1) * G.dx;
+    const y = G.y0 + Math.floor(i / 3) * G.dy;
+    if (c) box(x, y + c.oy, c.rx + 4, c.ry + 4, (j) => { mask[j] = 1; });
+    else box(x, y + (res.letters ? 7 : 0), 24, res.letters ? 30 : 22, mark);
+  }
+  if (res.dots) box(res.dots.cx, res.dots.y, ((res.dots.n - 1) * res.dots.step) / 2 + res.dots.size * 1.4, res.dots.size * 1.3, mark);
+  res.items.forEach((q) => box(q.cx, q.cy, q.w / 2 + 9, q.h / 2 + 8, mark));
+  box(res.W / 2, 0, res.W, 38, mark);
+  // גרגירי אבק ונצנוצים קטנים בכל המסך
+  for (let i = 0; i < n; i++) if (L[i] - base[i] > 26) ink[i] = 1;
+  const fat = photoMorph(ink, w, h, 2, true);
+  for (let i = 0; i < n; i++) if (fat[i]) mask[i] = 1;
+  // חור המצלמה, השוליים והפינות המעוגלות
+  box(res.W / 2, 24, 22, 26, (j) => { mask[j] = 1; });
+  const R = res.W * 0.17;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = Math.min(x, w - 1 - x);
+      const py = Math.min(y, h - 1 - y);
+      if (px < 7 || y < 26 || py < 9 || (px < R && py < R && Math.hypot(R - px, R - py) > R - 10)) mask[y * w + x] = 1;
+    }
+  }
+  photoFillHoles(v, mask, w, h);
+  photoDehaze(v, w, h);
+  let o = v.map((a) => a.map((q) => Math.min(255, Math.max(0, (q - lift * 0.4) * gain))));
+  for (let pass = 0; pass < 3; pass++) o = photoFlatten(o, w, h, pass ? 3 : 2, pass ? 15 : 24);
+  const img = new ImageData(w, h);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const y = o[0][i] * 0.3 + o[1][i] * 0.59 + o[2][i] * 0.11;
+    for (let t = 0; t < 3; t++) img.data[i * 4 + t] = y + (o[t][i] - y);
+    img.data[i * 4 + 3] = 255;
+    sum += y;
+  }
+  res.level = sum / n;
+  const a = document.createElement('canvas');
+  a.width = w;
+  a.height = h;
+  a.getContext('2d').putImageData(img, 0, 0);
+  const big = document.createElement('canvas');
+  big.width = w * 2.5;
+  big.height = h * 2.5;
+  const g = big.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(a, 0, 0, big.width, big.height);
+  return big.toDataURL('image/jpeg', 0.9);
+}
+
+// משלים חורים: כל נקודה חסרה נצבעת מהנקודות הידועות שמסביבה, מהשוליים פנימה,
+// ומעדיפה את הכיוון שבו הצבע רציף, כדי שקו בטפט ימשיך ישר דרך הספרה
+function photoFillHoles(v, mask, w, h) {
+  const rays = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 16), Math.sin((k * Math.PI) / 16)]);
+  const todo = [];
+  for (let i = 0; i < mask.length; i++) if (mask[i]) todo.push(i);
+  const fill = [0, 1, 2].map(() => new Float32Array(todo.length));
+  todo.forEach((i, at) => {
+    const x = i % w;
+    const y = (i / w) | 0;
+    let ws = 0;
+    const s = [0, 0, 0];
+    const hit = (dx, dy) => {
+      for (let r = 1; r < 90; r++) {
+        const X = Math.round(x + dx * r);
+        const Y = Math.round(y + dy * r);
+        if (X < 0 || Y < 0 || X >= w || Y >= h) return null;
+        const j = Y * w + X;
+        if (!mask[j]) return { j, r };
+      }
+      return null;
+    };
+    rays.forEach(([dx, dy]) => {
+      const a = hit(dx, dy);
+      const b = hit(-dx, -dy);
+      if (a && b) {
+        // שני הצדדים דומים = כנראה אותה צורה ממשיכה דרך החור
+        const diff = Math.abs(v[0][a.j] - v[0][b.j]) + Math.abs(v[1][a.j] - v[1][b.j]) + Math.abs(v[2][a.j] - v[2][b.j]);
+        const k = 1 / (a.r + b.r) ** 2 / (1 + (diff / 14) ** 2);
+        const f = a.r / (a.r + b.r);
+        for (let t = 0; t < 3; t++) s[t] += k * (v[t][a.j] * (1 - f) + v[t][b.j] * f);
+        ws += k;
+      } else if (a || b) {
+        const q = a || b;
+        const k = 0.02 / (q.r * q.r);
+        for (let t = 0; t < 3; t++) s[t] += k * v[t][q.j];
+        ws += k;
+      }
+    });
+    for (let t = 0; t < 3; t++) fill[t][at] = ws ? s[t] / ws : 0;
+  });
+  todo.forEach((i, at) => { for (let t = 0; t < 3; t++) v[t][i] = fill[t][at]; });
+}
+
+// ממוצע בחלון ריבועי
+function photoBox(a, w, h, r) {
+  const t = new Float32Array(a.length);
+  const o = new Float32Array(a.length);
+  const run = (src, dst, n, m, sn, sm) => {
+    for (let j = 0; j < m; j++) {
+      let s = 0;
+      let c = 0;
+      for (let i = 0; i < Math.min(n, r); i++) { s += src[j * sm + i * sn]; c++; }
+      for (let i = 0; i < n; i++) {
+        if (i + r < n) { s += src[j * sm + (i + r) * sn]; c++; }
+        if (i - r - 1 >= 0) { s -= src[j * sm + (i - r - 1) * sn]; c--; }
+        dst[j * sm + i * sn] = s / c;
+      }
+    }
+  };
+  run(a, t, w, h, 1, w);
+  run(t, o, h, w, w, 1);
+  return o;
+}
+
+// השתקפות: האור שבחדר מוסיף "ערפל" אפור על הזכוכית, חוץ מהמקום שבו הטלפון המצלם הסתיר אותו.
+// בצבע רווי הערוץ החלש אמור להיות כמעט אפס, ולכן מה שנמדד בו הוא הערפל. מורידים אותו.
+function photoDehaze(v, w, h) {
+  const n = w * h;
+  const low = new Float32Array(n);
+  for (let i = 0; i < n; i++) low[i] = Math.min(v[0][i], v[1][i], v[2][i]);
+  const calm = photoBox(low, w, h, 1);
+  const D = photoMorph(photoMorph(calm, w, h, 13, false), w, h, 12, true); // הלוך וחזור: הגבול נשאר במקומו
+  const s = Array.from(D).sort((a, b) => a - b);
+  // טפט בהיר באמת, או תאורה אחידה: אין מה לתקן
+  if (s[(n * 0.75) | 0] > 85 || s[(n * 0.55) | 0] - s[(n * 0.04) | 0] < 14) return;
+  const cap = Math.min(48, s[(n * 0.6) | 0] * 1.15);
+  for (let i = 0; i < n; i++) D[i] = Math.min(D[i], cap);
+  // מצמידים את גבולות הערפל לקצוות האמיתיים שבתמונה
+  const G = calm.map((q) => Math.min(q, cap * 1.6));
+  const r = 8;
+  const mg = photoBox(G, w, h, r);
+  const md = photoBox(D, w, h, r);
+  const gg = photoBox(G.map((q) => q * q), w, h, r);
+  const gd = photoBox(G.map((q, i) => q * D[i]), w, h, r);
+  const a = new Float32Array(n);
+  const b = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    a[i] = (gd[i] - mg[i] * md[i]) / (gg[i] - mg[i] * mg[i] + 30);
+    b[i] = md[i] - a[i] * mg[i];
+  }
+  const ma = photoBox(a, w, h, r);
+  const mb = photoBox(b, w, h, r);
+  const top = () => {
+    const y = [];
+    for (let i = 0; i < n; i += 7) y.push(v[0][i] * 0.3 + v[1][i] * 0.59 + v[2][i] * 0.11);
+    return y.sort((p, q) => p - q)[(y.length * 0.9) | 0];
+  };
+  const was = top();
+  for (let i = 0; i < n; i++) {
+    const q = Math.min(cap, low[i], Math.max(0, ma[i] * G[i] + mb[i])) * 0.8;
+    for (let t = 0; t < 3; t++) v[t][i] = Math.max(0, v[t][i] - q);
+  }
+  const up = Math.min(1.14, was / Math.max(1, top()));
+  for (let t = 0; t < 3; t++) for (let i = 0; i < n; i++) v[t][i] *= up;
+}
+
+// החלקה ששומרת קצוות: כל נקודה היא ממוצע של שכנות בצבע דומה לשלה
+function photoFlatten(v, w, h, r, tol) {
+  const o = v.map((a) => new Float32Array(a.length));
+  const lut = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) lut[i] = Math.exp(-((i / 2 / tol) ** 2) / 2);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const p0 = v[0][i];
+      const p1 = v[1][i];
+      const p2 = v[2][i];
+      let s0 = 0;
+      let s1 = 0;
+      let s2 = 0;
+      let ws = 0;
+      for (let b = -r; b <= r; b++) {
+        const Y = y + b;
+        if (Y < 0 || Y >= h) continue;
+        for (let a = -r; a <= r; a++) {
+          const X = x + a;
+          if (X < 0 || X >= w) continue;
+          const j = Y * w + X;
+          const d = (Math.abs(v[0][j] - p0) + Math.abs(v[1][j] - p1) + Math.abs(v[2][j] - p2)) * 1.4;
+          const k = d < 1023 ? lut[d | 0] : 0;
+          s0 += v[0][j] * k;
+          s1 += v[1][j] * k;
+          s2 += v[2][j] * k;
+          ws += k;
+        }
+      }
+      o[0][i] = s0 / ws;
+      o[1][i] = s1 / ws;
+      o[2][i] = s2 / ws;
+    }
+  }
+  return o;
 }
 
 // מטשטש תמונת מספרים (3 ערוצים) בשלושה מעברי ממוצע, שהם כמעט טשטוש גאוס
@@ -1667,6 +1991,24 @@ function photoReadAll(J) {
   if (need.some((q) => !q.text) && hasNativeLook()) {
     d = photoNative(true);
     read(need.filter((q) => !q.text), photoWords(d));
+  }
+  // שני כיתובים למטה: אחד חירום ואחד חזרה. בודקים איזה שיבוץ מתאים יותר לשניהם יחד
+  const last = J.res.items.filter((q) => q.kind === 'text' && q.cy > J.res.grid.y0 + J.res.grid.dy * 3.35);
+  if (last.length === 2 && Math.abs(last[0].cy - last[1].cy) < 16) {
+    const all = photoWords(d);
+    const of = (q, role) => photoReadText(J.src, J.h, q, J.res.sign, all.filter((x) => x.role === role)) || { v: 0 };
+    const A = [of(last[0], 'emer'), of(last[1], 'back')];
+    const B = [of(last[0], 'back'), of(last[1], 'emer')];
+    const pick = A[0].v + A[1].v >= B[0].v + B[1].v ? [A, 'emer', 'back'] : [B, 'back', 'emer'];
+    if (pick[0].every((r) => r.v > 0.3) && pick[0][0].v + pick[0][1].v > 0.85) {
+      last.forEach((q, i) => {
+        q.text = pick[0][i].text;
+        q.role = pick[i + 1];
+        q.score = pick[0][i].v;
+      });
+      // שני הכפתורים באותו לבן; אחד נראה חלש רק כשהטפט שמתחתיו בהיר
+      last[0].tone = last[1].tone = Math.max(last[0].tone, last[1].tone);
+    }
   }
   // "OK" על מקש הוא מילה ולא ציור
   const okWords = PHOTO_PHRASES.ok.concat(['ENTER', 'DONE', 'Next']).map((text) => ({ text, role: 'ok' }));

@@ -4537,3 +4537,8 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 /* מסך קטן: כרטיס ההרשמה נגלל במקום להיחתך למעלה */
 .license-lock-overlay { overflow-y: auto; }
 .license-lock-card { margin: auto; flex-shrink: 1; }
+.try-demo-code { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 18px; }
+.try-demo-code[hidden], .try-demo-err[hidden] { display: none; }
+.try-demo-code .license-reg-input { flex: 1 1 0; min-width: 0; width: auto; margin: 0; text-align: center; }
+.try-demo-open { min-width: 76px; border: 0; border-radius: 14px; background: #6366f1; color: #fff; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.try-demo-err { flex-basis: 100%; font-size: 14px; color: #fda4af; }

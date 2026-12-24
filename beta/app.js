@@ -6374,6 +6374,8 @@ function initDeviceLicenseGate() {
     if (promptText) promptText.style.display = state === 'form' ? '' : 'none';
     const demoBtn = document.getElementById('tryDemoBtn');
     if (demoBtn) demoBtn.style.display = state === 'form' || state === 'pending' ? '' : 'none';
+    const demoCode = document.getElementById('tryDemoCode');
+    if (demoCode && demoBtn.style.display === 'none') demoCode.hidden = true;
 
     if (state === 'pending') {
       if (regWaitingTitle) regWaitingTitle.textContent = 'הבקשה נשלחה וממתינה לאישור';
@@ -6542,7 +6544,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.3';
+const APP_VERSION = '16.4';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';

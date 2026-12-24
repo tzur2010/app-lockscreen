@@ -217,7 +217,45 @@
     $('.td-go').focus({ preventScroll: true });
   }
 
+  // קוד כניסה: ההדגמה מגלה את הסוד, אז היא נפתחת רק למי שקיבל קוד מהקוסם.
+  // בקובץ שמור רק גיבוב, כדי שהקוד לא יהיה כתוב באתר.
+  var OK_KEY = 'magic_demo_ok_v1';
+  var CODES = [1262641291121926, 8347930824018261];
+  function digest(s) {
+    var a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      a = Math.imul(a ^ s.charCodeAt(i), 2654435761);
+      b = Math.imul(b ^ s.charCodeAt(i), 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return 4294967296 * (2097151 & b) + (a >>> 0);
+  }
+  function allowed(v) {
+    return CODES.indexOf(digest('td1:' + String(v || '').toLowerCase().replace(/[^0-9a-zא-ת]/g, ''))) >= 0;
+  }
+  function saved() { try { return localStorage.getItem(OK_KEY) || ''; } catch (e) { return ''; } }
+
   window.TryDemo = { open: open, close: function () { close(false); }, isOpen: function () { return !!root; } };
   var btn = document.getElementById('tryDemoBtn');
-  if (btn) btn.addEventListener('click', function () { open(btn); });
+  var box = document.getElementById('tryDemoCode');
+  var inp = document.getElementById('tryDemoInput');
+  var err = document.getElementById('tryDemoErr');
+  if (btn && box && inp && err) {
+    btn.addEventListener('click', function () {
+      if (allowed(saved())) { open(btn); return; }
+      box.hidden = !box.hidden;
+      if (!box.hidden) inp.focus();
+    });
+    box.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!allowed(inp.value)) { err.hidden = false; inp.select(); return; }
+      try { localStorage.setItem(OK_KEY, inp.value); } catch (e2) {}
+      inp.value = '';
+      box.hidden = true;
+      inp.blur();
+      open(btn);
+    });
+    inp.addEventListener('input', function () { err.hidden = true; });
+  }
 })();

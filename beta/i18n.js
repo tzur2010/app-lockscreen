@@ -535,7 +535,10 @@
     'שפה': 'Language',
 
     // מסך הנעילה המזויף
-    'נסה עכשיו, בלי הרשמה': 'Try it now, no sign-up',
+    'קיבלת קוד הדגמה? נסה עכשיו': 'Got a demo code? Try it now',
+    'קוד הדגמה': 'Demo code',
+    'פתח': 'Open',
+    'הקוד לא נכון. בקש קוד ממי ששלח לך את הקישור.': 'Wrong code. Ask the person who sent you the link.',
     'החלק למעלה כדי לפתוח': 'Swipe up to unlock',
     'הזן קוד גישה': 'Enter Passcode',
     'הזן קוד PIN': 'Enter PIN',

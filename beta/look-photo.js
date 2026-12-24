@@ -639,6 +639,32 @@ function analyzeLockPhoto(img, W, H, hint) {
   return res;
 }
 
+// סמל שיש לו טבעת עגולה מסביב: מודדים אותה ומציירים עיגול מושלם במקום הקו המרוח שבצילום
+function photoRing(L, w, h, bg, peak) {
+  if (Math.abs(w / h - 1) > 0.12) return null;
+  const x = w / 2;
+  const y = h / 2;
+  const R = Math.min(w, h) / 2;
+  const at = (a, r) => (L[Math.min(h - 1, Math.max(0, Math.floor(y + Math.sin(a) * r))) * w + Math.min(w - 1, Math.max(0, Math.floor(x + Math.cos(a) * r)))] - bg) / (peak - bg);
+  const rs = [];
+  const lines = [];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    let top = 0;
+    let where = 0;
+    for (let r = R * 0.72; r < R; r += 0.5) if (at(a, r) > top) { top = at(a, r); where = r; }
+    if (top < 0.45) continue;
+    let ink = 0;
+    for (let r = Math.max(1, where - R * 0.24); r < Math.min(R, where + R * 0.24); r += 0.5) ink += Math.max(0, at(a, r)) * 0.5;
+    rs.push(where);
+    lines.push(ink / Math.max(0.6, Math.min(1, top)));
+  }
+  if (rs.length < 44) return null;
+  const r = photoMedian(rs);
+  if (rs.filter((q) => Math.abs(q - r) < R * 0.09).length < 41) return null;
+  return { x, y, r, line: Math.max(3, Math.min(r * 0.3, photoMedian(lines) * 0.85)) };
+}
+
 // סמל שאין לו גופן: צורה נקייה בצבע אחד שנגזרת מהתמונה (לא חתיכה מהתמונה עצמה)
 function photoIconMask(src, hm, q, sign, color) {
   const rgb = q.color || color || (sign > 0 ? [255, 255, 255] : [0, 0, 0]);
@@ -654,10 +680,15 @@ function photoIconMask(src, hm, q, sign, color) {
   const bg = photoMedian(edge);
   const sorted = Array.from(L).sort((a, b) => a - b);
   const peak = Math.max(bg + 12, sorted[Math.floor(n * 0.97)]);
+  const ring = q.kind === 'icon' ? photoRing(L, im.width, im.height, bg, peak) : null;
   for (let i = 0; i < n; i++) {
     // אותיות נשארות רכות יותר, אחרת הן נמרחות זו לזו
     const rel = (L[i] - bg) / (peak - bg);
-    const t = Math.min(1, Math.max(0, q.kind === 'text' ? (rel - 0.25) / 0.75 : (rel - 0.3) / 0.38));
+    const t = Math.min(1, Math.max(0, q.kind === 'text' ? (rel - 0.25) / 0.75 : (rel - 0.36) / 0.3));
+    if (ring && Math.hypot((i % im.width) + 0.5 - ring.x, Math.floor(i / im.width) + 0.5 - ring.y) > ring.r - ring.line * 1.1) {
+      im.data[i * 4 + 3] = 0;
+      continue;
+    }
     for (let k = 0; k < 3; k++) im.data[i * 4 + k] = rgb[k];
     im.data[i * 4 + 3] = Math.round(255 * t * t * (3 - 2 * t) * Math.min(1, q.tone + 0.05));
   }
@@ -665,6 +696,14 @@ function photoIconMask(src, hm, q, sign, color) {
   c.width = im.width;
   c.height = im.height;
   c.getContext('2d').putImageData(im, 0, 0);
+  if (ring) {
+    const g = c.getContext('2d');
+    g.strokeStyle = `rgba(${rgb.join(',')},${Math.min(1, q.tone + 0.05)})`;
+    g.lineWidth = ring.line;
+    g.beginPath();
+    g.arc(ring.x, ring.y, ring.r, 0, 7);
+    g.stroke();
+  }
   return { src: c.toDataURL('image/png'), w: q.w + pad * 2, h: q.h + pad * 2 };
 }
 
@@ -1454,25 +1493,91 @@ function photoBackground(flat, res) {
   const ref = res.color && res.sign > 0 ? res.color[0] * 0.3 + res.color[1] * 0.59 + res.color[2] * 0.11 : 255;
   const gain = ref / Math.max(120, (res.white || 255) - lift);
   if (c && c.solid) c.solid = c.solid.map((v) => Math.round(Math.min(255, Math.max(0, (v - lift) * gain))));
+  return photoRepaint(small, w, h, lift, gain, soft, res);
+}
+
+// מטשטש תמונת מספרים (3 ערוצים) בשלושה מעברי ממוצע, שהם כמעט טשטוש גאוס
+function photoSmooth(v, w, h, r) {
+  let a = v;
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [n, m, sn, sm] of [[w, h, 3, w * 3], [h, w, w * 3, 3]]) {
+      const o = new Float32Array(a.length);
+      for (let j = 0; j < m; j++) {
+        for (let t = 0; t < 3; t++) {
+          const at = (i) => a[j * sm + Math.min(n - 1, Math.max(0, i)) * sn + t];
+          let s = 0;
+          for (let i = -r; i <= r; i++) s += at(i);
+          for (let i = 0; i < n; i++) {
+            o[j * sm + i * sn + t] = s / (2 * r + 1);
+            s += at(i + r + 1) - at(i - r);
+          }
+        }
+      }
+      a = o;
+    }
+  }
+  return a;
+}
+
+// מציירים את הרקע מחדש: רק הצורות והצבעים, בלי הרעש, ההשתקפויות והגוון של המצלמה.
+// אף פיקסל של הצילום לא מוצג.
+function photoRepaint(small, w, h, lift, gain, soft, res) {
+  const lum = (r, g, b) => r * 0.3 + g * 0.59 + b * 0.11;
+  // האם הרקע באמת שחור (ואז הברק שעליו הוא מהצילום), או טפט צבעוני שצריך לשמור על הצבעים שלו
+  const raw = Array.from({ length: w * h }, (q, i) => i).sort((a, b) => lum(small[a * 3], small[a * 3 + 1], small[a * 3 + 2]) - lum(small[b * 3], small[b * 3 + 1], small[b * 3 + 2])).slice(0, (w * h * 0.5) | 0);
+  const low = [0, 1, 2].map((t) => raw.reduce((s, i) => s + small[i * 3 + t], 0) / raw.length);
+  const dark = lum(...low) < 46 && Math.max(...low) - Math.min(...low) < 22;
+  res.veil = low.map(Math.round);
+  if (!dark) lift *= 0.4;
+  let v = small.map((q) => Math.max(0, (q - lift) * gain));
+  v = photoSmooth(v, w, h, soft > 1 ? 3 : 2);
+  const Y = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) Y[i] = lum(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]);
+  const sorted = Array.from(Y).sort((a, b) => a - b);
+  // רקע כהה: כל מה שחלש וחסר צבע הוא חושך, השתקפות או אבק, ולא חלק מהטפט
+  if (dark) {
+    const veil = [0, 0, 0];
+    let n = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (Y[i] > sorted[(sorted.length * 0.55) | 0]) continue;
+      for (let t = 0; t < 3; t++) veil[t] += v[i * 3 + t];
+      n++;
+    }
+    for (let t = 0; t < 3; t++) veil[t] /= n || 1;
+    const vy = lum(...veil);
+    const base = [12, 12, 14];
+    for (let i = 0; i < w * h; i++) {
+      const p = [0, 1, 2].map((t) => v[i * 3 + t] - veil[t]);
+      const sat = Math.max(...p) - Math.min(...p);
+      const e = Math.max((sat - 11) / 34, (Y[i] - vy - 26) / 50);
+      const k = Math.min(1, Math.max(0, e));
+      const a = k * k * (3 - 2 * k);
+      for (let t = 0; t < 3; t++) v[i * 3 + t] = base[t] + Math.max(0, p[t] + vy * 0.5) * 1.18 * a;
+    }
+    v = photoSmooth(v, w, h, 2);
+  } else {
+    // רקע בהיר: צבע מעט רווי יותר, כי צילום של מסך מדהה אותו
+    for (let i = 0; i < w * h; i++) for (let t = 0; t < 3; t++) v[i * 3 + t] = Y[i] + (v[i * 3 + t] - Y[i]) * 1.12;
+  }
+  let sum = 0;
   const out = new ImageData(w, h);
   for (let i = 0; i < w * h; i++) {
-    for (let t = 0; t < 3; t++) out.data[i * 4 + t] = (small[i * 3 + t] - lift) * gain;
+    for (let t = 0; t < 3; t++) out.data[i * 4 + t] = v[i * 3 + t];
     out.data[i * 4 + 3] = 255;
+    sum += lum(out.data[i * 4], out.data[i * 4 + 1], out.data[i * 4 + 2]);
   }
+  res.level = sum / (w * h);
   const a = document.createElement('canvas');
   a.width = w;
   a.height = h;
   a.getContext('2d').putImageData(out, 0, 0);
-  const z = 2;
   const o = document.createElement('canvas');
-  o.width = w * z;
-  o.height = h * z;
+  o.width = w * 3;
+  o.height = h * 3;
   const g = o.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.drawImage(a, 0, 0, o.width, o.height);
-  g.filter = `blur(${soft}px)`;
-  g.drawImage(o, 0, 0);
-  return o.toDataURL('image/jpeg', 0.92);
+  return o.toDataURL('image/jpeg', 0.95);
 }
 
 function photoNative(full) {
@@ -1679,10 +1784,39 @@ function startPhotoJob(canvas) {
 
 // הקוסם בחר טפט משלו: הוא מחליף את הרקע שנלקח מהצילום
 function photoOwnWallpaper() {
-  if (!photoActive() || !config.look.photo.bg) return;
-  config.look.photo.bg = '';
-  saveConfig();
-  applyLook();
+  if (!photoActive()) return;
+  const p = config.look.photo;
+  if (p.bg) {
+    p.bg = '';
+    saveConfig();
+    applyLook();
+  }
+  if (p.level) setTimeout(photoMatchWallpaper, 0);
+}
+
+// הטפט המקורי נכנס חד ונקי, עם אותה כהות ואותו טשטוש שנמדדו בצילום
+function photoMatchWallpaper() {
+  const url = (/url\("?(.*?)"?\)$/.exec(getComputedStyle(phoneContainer).backgroundImage) || [])[1];
+  if (!url || !photoActive()) return;
+  const img = new Image();
+  img.onload = () => {
+    if (!photoActive()) return;
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 48;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const f = Math.max(24 / img.width, 48 / img.height);
+    g.drawImage(img, 12 - (img.width * f) / 2, 24 - (img.height * f) / 2, img.width * f, img.height * f);
+    const d = g.getImageData(0, 0, 24, 48).data;
+    let s = 0;
+    for (let i = 0; i < d.length; i += 4) s += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    const p = config.look.photo;
+    const dark = Math.round(100 * (1 - p.level / Math.max(1, s / (24 * 48))));
+    config.look.adj.bg = { dark: dark < 12 ? 0 : Math.min(85, dark), blur: p.sharp < 2.5 ? 20 : p.sharp < 6 ? 6 : 0 };
+    saveConfig();
+    applyLook();
+  };
+  img.src = url;
 }
 
 function closePhotoWizard() {
@@ -1964,6 +2098,8 @@ function photoFinish(wrong, len) {
   });
   photo.wrong = wrong;
   photo.bg = photoBackground(J.flat, res);
+  photo.level = Math.round(res.level || 0);
+  photo.sharp = r2(res.sharp || 0);
   if (res.circle && res.circle.solid) photo.circle.solid = res.circle.solid;
   const said = photo.items.map((q) => q.text || '').join('');
   if (/[א-תa-z]/i.test(said)) photo.rtl = /[א-ת]/.test(said);
@@ -1986,7 +2122,7 @@ function photoFinish(wrong, len) {
 
 // לחיצה ארוכה על הכפתור מראה את התמונה האמיתית מעל המסך, לבדיקת ההבדל
 function photoCompare(shot) {
-  ['photoPeek', 'photoFix'].forEach((id) => {
+  ['photoPeek', 'photoFix', 'photoWall'].forEach((id) => {
     const old = document.getElementById(id);
     if (old) old.remove();
   });
@@ -2011,6 +2147,10 @@ function photoCompare(shot) {
     photoStepCorners();
   });
   b.before(fix);
+  const wall = photoEl('button', 'photo-wall', 'יש לך את תמונת הטפט המקורית? בחר אותה וזה ייראה בול');
+  wall.id = 'photoWall';
+  wall.addEventListener('click', () => wallpaperFileInput.click());
+  document.querySelector('#lookPanel .look-foot').before(wall);
 }
 
 (function initPhotoLook() {

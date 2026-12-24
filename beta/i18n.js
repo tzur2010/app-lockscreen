@@ -314,6 +314,7 @@
     '✓ המסך מהתמונה שלך פעיל, כולל הרקע. אם תבחר למטה טפט מהגלריה, הוא יחליף את הרקע מהתמונה.': '✓ The screen from your photo is on, background included. Picking a wallpaper below replaces the photo background.',
     '1. סמן את פינות המסך': '1. Mark the screen corners',
     'גרור כל עיגול לפינה של המסך עצמו, לא של הכיסוי. אם הפינה עגולה, שים אותו איפה ששני הקצוות היו נפגשים.': 'Drag each circle to a corner of the screen itself, not the case. If the corner is round, place it where the two edges would meet.',
+    'יש לך את תמונת הטפט המקורית? בחר אותה וזה ייראה בול': 'Have the original wallpaper image? Pick it for a perfect match',
     'מחפש את המסך בתמונה...': 'Looking for the screen in the photo...', 'מסובב את התמונה...': 'Turning the photo...', 'מודד את המקשים...': 'Measuring the keys...', 'קורא את הכיתובים...': 'Reading the texts...', 'צובע את הרקע...': 'Painting the background...', 'המסך שלך מוכן': 'Your screen is ready', 'צילום מרחוק. עדיף לצלם מקרוב יותר': 'Taken from far away. Better get closer', 'התמונה מטושטשת. עדיף לצלם שוב': 'The photo is blurry. Better take it again', 'לא מדויק': 'Not accurate',
     'לא הצלחתי לראות את המקשים': 'I could not see the keys', 'צלם שוב ישר מלפנים, כל המסך בתמונה, בלי השתקפויות ובלי יד שמסתירה.': 'Take it again straight on, whole screen in frame, no reflections and no hand in the way.',
     'בחר תמונה אחרת': 'Pick another photo', 'אסמן לבד': 'I will mark it',

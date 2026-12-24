@@ -4491,3 +4491,4 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 .look-more .own-photo-btn:last-child { margin-bottom: 8px; }
 #lookStatus:empty { display: none; }
 .pw-main, .look-done { background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%) !important; color: #fff !important; }
+.photo-wall { width: 100%; min-height: 40px; background: none; border: 1px solid #3b4666; border-radius: 12px; color: #c4b5fd; font: inherit; font-size: 13px; font-weight: 600; }

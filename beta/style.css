@@ -4458,3 +4458,36 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 .pw-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #27304a; border-top-color: #22d3ee; animation: pwSpin .8s linear infinite; }
 @keyframes pwSpin { to { rotate: 360deg; } }
 .look-matcher.simple .look-chips, .look-matcher.simple .look-controls, .look-matcher.simple .look-frame, .look-matcher.simple #lookFound, .look-matcher.simple #lookResetBtn, .look-matcher.simple .look-touch { display: none !important; }
+
+/* ==========================================================================
+   15.3 - הגדרות נקיות: צבע אחד לפעולה הראשית, סמלים אחידים, והמנעול מתחת לחור המצלמה
+   ========================================================================== */
+.phone-container:not(.theme-ios).mode-pin-active .lock-icon,
+.phone-container:not(.theme-ios).mode-words-active .lock-icon,
+.phone-container:not(.theme-ios) .lock-icon { top: max(36px, calc(env(safe-area-inset-top, 0px) + 6px)); }
+.phone-container.samsung-oneui-lock.clock-mode-active:not(.theme-ios) .lock-icon { top: max(44px, calc(env(safe-area-inset-top, 0px) + 10px)); }
+
+.device-config-sheet .config-header { gap: 10px; padding-left: 16px; padding-right: 16px; }
+.device-config-sheet .config-header-start { flex: 1; min-width: 0; }
+.device-config-sheet .config-header-end { flex: none; gap: 8px; }
+.device-config-sheet .back-to-split-btn { flex: none; white-space: nowrap; }
+.device-config-sheet .selected-device-pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; padding: 0; color: var(--cfg-text-sub); }
+.device-config-sheet:not(.light-mode) .theme-icon-sun, .device-config-sheet.light-mode .theme-icon-moon, .device-config-sheet .header-guide-btn { color: var(--cfg-text-main); }
+
+.device-config-sheet .show-actions-bar { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.device-config-sheet .show-actions-bar .reset-show-btn,
+.device-config-sheet .show-actions-bar .preshow-btn,
+.device-config-sheet.light-mode .show-actions-bar .preshow-btn { display: flex; align-items: center; justify-content: center; gap: 7px; background: var(--cfg-btn-surface); border: 1px solid var(--cfg-btn-border); color: var(--cfg-text-main); box-shadow: none; font-weight: 700; }
+.show-actions-bar svg { flex: none; width: 18px; height: 18px; color: #a78bfa; }
+.settings-tab .tab-ico { display: grid; place-items: center; height: 24px; }
+.settings-tab .tab-ico svg { width: 21px; height: 21px; }
+.help-btn-grid .hb-ico svg { width: 22px; height: 22px; color: #a78bfa; }
+
+.device-config-sheet .own-photo-btn { background: var(--mg-grad); min-height: 50px; border-radius: 16px; font-size: 15px; }
+.device-config-sheet .own-photo-btn.alt { width: 100%; background: var(--cfg-btn-surface); border: 1px solid var(--cfg-btn-border); color: var(--cfg-text-main); min-height: 46px; font-family: inherit; }
+.look-more { border-top: 1px solid var(--cfg-divider); margin-top: 10px; }
+.look-more summary { cursor: pointer; padding: 14px 2px; font-size: 14px; font-weight: 700; color: var(--cfg-text-sub); }
+.look-more .toggle-sub-desc { margin: 8px 0 14px; }
+.look-more .own-photo-btn:last-child { margin-bottom: 8px; }
+#lookStatus:empty { display: none; }
+.pw-main, .look-done { background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 48%, #06b6d4 100%) !important; color: #fff !important; }

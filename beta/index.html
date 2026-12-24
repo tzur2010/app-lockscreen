@@ -319,7 +319,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
   <!-- רכישה מתוך תקופת הניסיון -->
   <div class="update-popup-overlay" id="buyOverlay" style="display: none;">
     <div class="update-popup-card tip-card">
-      <div class="update-popup-title" id="buyTitle">💰 רכישת Lockscreen</div>
+      <div class="update-popup-title" id="buyTitle">💰 רכישת Magic Lockscreen</div>
       <div class="pay-panel" id="buyPanel"></div>
       <button type="button" class="update-popup-btn secondary-btn" id="buyCloseBtn">סגור</button>
     </div>
@@ -418,7 +418,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
     <div class="device-config-sheet" id="deviceConfigSheet">
       <div class="config-header">
         <div class="config-header-start">
-          <button type="button" class="back-to-split-btn" id="backToSplitBtn">→ החלף מכשיר</button>
+          <button type="button" class="back-to-split-btn" id="backToSplitBtn">החלף מכשיר</button>
           <div class="selected-device-pill" id="selectedDevicePill">Samsung Galaxy</div>
         </div>
         <div class="config-header-end">
@@ -466,20 +466,20 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           <button type="button" class="trial-banner-btn" id="trialBuyBtn">לרכישה</button>
         </div>
         <div class="show-actions-bar">
-          <button type="button" class="reset-show-btn" id="resetShowBtn">🔄 מוכן לצופה הבא</button>
-          <button type="button" class="preshow-btn" id="preShowCheckBtn">✅ בדיקה לפני הופעה</button>
+          <button type="button" class="reset-show-btn" id="resetShowBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg><span>מוכן לצופה הבא</span></button>
+          <button type="button" class="preshow-btn" id="preShowCheckBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></svg><span>בדיקה לפני הופעה</span></button>
         </div>
 
         <!-- לשוניות: טריק (מה קורה) · פתיחה (מסך הבית אחרי הפתיחה) · הצצה (איך אתה יודע) · מראה · עוד -->
         <nav class="settings-tabs" id="settingsTabs" role="tablist">
-          <button type="button" class="settings-tab active" data-tab="trick" role="tab"><span class="tab-ico">🎯</span><span>טריק</span></button>
-          <button type="button" class="settings-tab" data-tab="reveal" role="tab"><span class="tab-ico">🏠</span><span>פתיחה</span></button>
-          <button type="button" class="settings-tab" data-tab="peek" role="tab"><span class="tab-ico">👁️</span><span>הצצה</span></button>
-          <button type="button" class="settings-tab" data-tab="look" role="tab"><span class="tab-ico">📱</span><span>מראה</span></button>
-          <button type="button" class="settings-tab" data-tab="more" role="tab"><span class="tab-ico">⚙️</span><span>עוד</span></button>
+          <button type="button" class="settings-tab active" data-tab="trick" role="tab"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 16v4M17 18h4"/></svg></span><span>טריק</span></button>
+          <button type="button" class="settings-tab" data-tab="reveal" role="tab"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M10 20v-6h4v6"/></svg></span><span>פתיחה</span></button>
+          <button type="button" class="settings-tab" data-tab="peek" role="tab"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></span><span>הצצה</span></button>
+          <button type="button" class="settings-tab" data-tab="look" role="tab"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M11 18.2h2"/></svg></span><span>מראה</span></button>
+          <button type="button" class="settings-tab" data-tab="more" role="tab"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span>עוד</span></button>
         </nav>
         <section class="settings-panel active" data-tab="trick">
-        <div class="oneui-section-header">🔓 הבסיס</div>
+        <div class="oneui-section-header">הבסיס</div>
         <div class="config-group oneui-card">
           <div class="clean-toggle-row oneui-row-with-sub">
             <div class="toggle-text-stack">
@@ -520,7 +520,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">✨ קסמים מיוחדים</div>
+        <div class="oneui-section-header">קסמים מיוחדים</div>
         <div class="config-group oneui-card">
           <!-- הוסתר בגרסה 7.6 (לא נמחק): תחליף לי את הסיסמה + הטלפון מזהה את הצופה -->
           <div class="retired-feature" style="display: none;">
@@ -837,7 +837,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">💾 רוטינות שמורות</div>
+        <div class="oneui-section-header">רוטינות שמורות</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
             <div class="toggle-sub-desc" style="margin-bottom: 8px;">שומרים את כל ההגדרות הנוכחיות בשם, ועוברים בין טריקים בלחיצה אחת.</div>
@@ -851,7 +851,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         </section>
 
         <section class="settings-panel" data-tab="reveal">
-        <div class="oneui-section-header">🏠 אחרי הפתיחה</div>
+        <div class="oneui-section-header">אחרי הפתיחה</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
             <span class="toggle-main-title">הטלפון נפתח למסך הבית האמיתי</span>
@@ -914,7 +914,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 
         <!-- הוסתר בגרסה 7.8 (לא נמחק): חשיפה בהתראה + חשיפה בשיחה נכנסת -->
         <div class="retired-feature" style="display: none;">
-        <div class="oneui-section-header">💥 חשיפה בהפתעה</div>
+        <div class="oneui-section-header">חשיפה בהפתעה</div>
         <div class="config-group oneui-card">
           <!-- חשיפה בהתראה -->
           <div class="clean-toggle-row oneui-row-with-sub">
@@ -982,7 +982,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         </section>
 
         <section class="settings-panel" data-tab="peek">
-        <div class="oneui-section-header">📋 מה הצופה הקליד</div>
+        <div class="oneui-section-header">מה הצופה הקליד</div>
         <div class="config-group oneui-card">
           <!-- תצוגה נקייה של הקוד האחרון שנקלט -->
           <div class="last-captured-pill">
@@ -999,7 +999,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           <div class="code-history-list" id="codeHistoryList"></div>
         </div>
 
-        <div class="oneui-section-header">👆 הצצה בטלפון עצמו</div>
+        <div class="oneui-section-header">הצצה בטלפון עצמו</div>
         <div class="config-group oneui-card">
           <div class="clean-toggle-row">
             <span class="toggle-main-title">הצצה בלחיצה ממושכת בשטח ריק (Hold Peek)</span>
@@ -1037,7 +1037,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">📡 הצצה מרחוק</div>
+        <div class="oneui-section-header">הצצה מרחוק</div>
         <div class="config-group oneui-card">
           <!-- הצצה לשעון החכם -->
           <div class="clean-toggle-row oneui-row-with-sub">
@@ -1083,7 +1083,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">🎯 תרגול</div>
+        <div class="oneui-section-header">תרגול</div>
         <div class="config-group oneui-card">
           <!-- מצב תרגול -->
           <div class="clean-toggle-row oneui-row-with-sub">
@@ -1101,31 +1101,27 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 
         <section class="settings-panel" data-tab="look">
         <div id="lookCard">
-        <div class="oneui-section-header">✨ בדיוק כמו הטלפון שלי</div>
+        <div class="oneui-section-header">בדיוק כמו הטלפון שלי</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
-            <button type="button" class="own-photo-btn look-main-btn" id="lookPhotoBtn">📷 בנה את המסך שלי מתמונה</button>
+            <button type="button" class="own-photo-btn look-main-btn" id="lookPhotoBtn">בנה את המסך שלי מתמונה</button>
             <input type="file" id="lookPhotoInput" accept="image/*" style="display: none;">
             <div class="toggle-sub-desc" style="margin: 6px 0 12px;">צלם מטלפון אחר את המסך שבו מקלידים קוד: ישר מלפנים, כל המסך בתמונה, בלי להקליד כלום. התמונה לא נשלחת לשום מקום.</div>
-            <button type="button" class="own-photo-btn look-main-btn" id="lookMatchBtn">✨ התאם לטלפון שלי</button>
-            <button type="button" class="own-photo-btn look-main-btn" id="lookHyperBtn" style="margin-top: 8px;">📱 מראה HyperOS (שיאומי · רדמי · פוקו)</button>
-            <div class="toggle-sub-desc" id="lookStatus" style="margin-top: 8px;"></div>
+            <div class="toggle-sub-desc" id="lookStatus"></div>
             <div class="look-links">
               <button type="button" class="reg-link-btn" id="lookOffBtn" style="display: none;">חזרה למראה הרגיל</button>
               <button type="button" class="reg-link-btn" id="lookReportBtn" style="display: none;">לא יצא מדויק? שלח דוח מראה</button>
             </div>
+          <details class="look-more">
+            <summary>אפשרויות נוספות</summary>
+            <button type="button" class="own-photo-btn alt" id="lookMatchBtn">התאם לטלפון שלי</button>
+            <div class="toggle-sub-desc">מזהה את הטלפון ולוקח ממנו את הגופן והכיתובים. לפני שמתחילים: צלם מטלפון אחר את המסך שבו אתה מקליד קוד, כדי להשוות ולתקן מה ששונה.</div>
+            <button type="button" class="own-photo-btn alt" id="lookHyperBtn">מראה HyperOS (שיאומי · רדמי · פוקו)</button>
+          </details>
           </div>
         </div>
         </div>
-        <div class="oneui-section-header">📱 דגם הטלפון</div>
-        <div class="config-group oneui-card">
-          <!-- בחירת דגם מכשיר -->
-          <div class="oneui-field-block">
-            <div class="model-presets-grid" id="modelPresetsGrid"></div>
-          </div>
-        </div>
-
-        <div class="oneui-section-header">🖼️ טפט</div>
+        <div class="oneui-section-header">טפט</div>
         <div class="config-group oneui-card">
           <div class="oneui-wallpaper-picker-row">
             <div class="toggle-text-stack">
@@ -1149,11 +1145,11 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
 
           <!-- הכי חשוב למראה אמיתי: הטפט שלך מהגלריה -->
           <div class="oneui-field-block" style="padding-top: 4px;">
-            <label for="wallpaperFileInput" class="own-photo-btn">📷 בחר תמונה מהגלריה שלך (הטפט האמיתי שלך)</label>
+            <label for="wallpaperFileInput" class="own-photo-btn alt">בחר תמונה מהגלריה שלך (הטפט האמיתי שלך)</label>
           </div>
         </div>
 
-        <div class="oneui-section-header">🔒 מסך הנעילה</div>
+        <div class="oneui-section-header">מסך הנעילה</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
             <label class="config-label" for="carrierTextInput">שם הספק בפינה למעלה (כמו אצלך במסך הנעילה)</label>
@@ -1229,17 +1225,24 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
             </div>
           </div>
         </div>
+        <div class="oneui-section-header">דגם הטלפון</div>
+        <div class="config-group oneui-card">
+          <!-- בחירת דגם מכשיר -->
+          <div class="oneui-field-block">
+            <div class="model-presets-grid" id="modelPresetsGrid"></div>
+          </div>
+        </div>
         </section>
 
         <section class="settings-panel" data-tab="more">
-        <div class="oneui-section-header">❓ עזרה</div>
+        <div class="oneui-section-header">עזרה</div>
         <div class="help-btn-grid">
-        <button type="button" class="guide-open-btn" id="openGuideBtn"><span class="hb-ico">📖</span><span>מדריך</span></button>
-        <button type="button" class="guide-open-btn" id="startTourBtn"><span class="hb-ico">🧭</span><span>סיור בהגדרות</span></button>
-        <button type="button" class="guide-open-btn" id="openWhatsNewBtn"><span class="hb-ico">🎉</span><span>מה חדש</span></button>
+        <button type="button" class="guide-open-btn" id="openGuideBtn"><span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 4.8v13c3-.3 6 .2 8 1.7 2-1.5 5-2 8-1.7v-13c-3-.3-6 .2-8 1.7z"/><path d="M12 6.5v13"/></svg></span><span>מדריך</span></button>
+        <button type="button" class="guide-open-btn" id="startTourBtn"><span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span><span>סיור בהגדרות</span></button>
+        <button type="button" class="guide-open-btn" id="openWhatsNewBtn"><span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/></svg></span><span>מה חדש</span></button>
         </div>
 
-        <div class="oneui-section-header">🌐 שפה / Language</div>
+        <div class="oneui-section-header">שפה / Language</div>
         <div class="config-group oneui-card">
           <div class="oneui-field-block">
             <div class="segmented-row" id="uiLangSelector">
@@ -1249,7 +1252,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">🔐 קוד אישי, טביעת אצבע וזיהוי פנים</div>
+        <div class="oneui-section-header">קוד אישי, טביעת אצבע וזיהוי פנים</div>
         <div class="config-group oneui-card">
           <div class="clean-toggle-row oneui-row-with-sub">
             <div class="toggle-text-stack">

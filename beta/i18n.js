@@ -31,6 +31,25 @@
   document.documentElement.dir = 'ltr';
 
   var D = {
+    'הבסיס': 'The basics',
+    'קסמים מיוחדים': 'Special tricks',
+    'אחרי הפתיחה': 'After unlocking',
+    'חשיפה בהפתעה': 'Surprise reveals',
+    'מה הצופה הקליד': 'What the spectator typed',
+    'הצצה בטלפון עצמו': 'Peek on the phone itself',
+    'הצצה מרחוק': 'Remote peek',
+    'תרגול': 'Practice',
+    'בדיוק כמו הטלפון שלי': 'Exactly like my phone',
+    'דגם הטלפון': 'Phone model',
+    'טפט': 'Wallpaper',
+    'מסך הנעילה': 'Lock screen',
+    'עזרה': 'Help',
+    'בנה את המסך שלי מתמונה': 'Build my screen from a photo',
+    'התאם לטלפון שלי': 'Match my phone',
+    'מראה HyperOS (שיאומי · רדמי · פוקו)': 'HyperOS look (Xiaomi · Redmi · POCO)',
+    'אפשרויות נוספות': 'More options',
+    'בחר תמונה מהגלריה שלך (הטפט האמיתי שלך)': 'Choose a photo from your gallery (your real wallpaper)',
+    'החלף מכשיר': 'Change device',
     // הרשמה ורישיון
     'הרשמה לאפליקציה': 'Sign up',
     'הזן שם מלא ומספר טלפון לקבלת אישור גישה': 'Enter your full name and phone number to request access',
@@ -339,7 +358,7 @@
     'הצצה': 'Peek',
     'אבטחה': 'Security',
     'עוד': 'More',
-    '🔄 מוכן לצופה הבא': '🔄 Ready for next spectator',
+    'מוכן לצופה הבא': 'Ready for next spectator',
     'רוטינות שמורות': 'Saved routines',
     'שומרים את כל ההגדרות הנוכחיות בשם, ועוברים בין טריקים בלחיצה אחת.': 'Save all current settings under a name and switch between tricks with one tap.',
     'שמור': 'Save',
@@ -576,7 +595,7 @@
     '💬 מה אומרים לקהל': '💬 What to say',
 
     // 5.5: בדיקה לפני הופעה
-    '✅ בדיקה לפני הופעה': '✅ Pre-show check',
+    'בדיקה לפני הופעה': 'Pre-show check',
     'בדוק שוב': 'Check again',
     'סגור': 'Close',
     'תקן': 'Fix',

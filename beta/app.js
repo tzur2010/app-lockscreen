@@ -1122,14 +1122,14 @@ function syncLookUI() {
   document.getElementById('lookReportBtn').style.display = hasNativeLook() ? '' : 'none';
   const hyper = hyperActive();
   document.getElementById('lookHyperBtn').style.display = hyper ? 'none' : '';
-  document.getElementById('lookMatchBtn').textContent = hyper || photoActive() ? 'כיוון ידני' : '✨ התאם לטלפון שלי';
+  document.getElementById('lookMatchBtn').textContent = hyper || photoActive() ? 'כיוון ידני' : 'התאם לטלפון שלי';
   st.textContent = on
     ? hyper
       ? '✓ מראה HyperOS פעיל. עכשיו בחר למטה את הטפט שלך מהגלריה.'
       : photoActive()
       ? '✓ המסך מהתמונה שלך פעיל, כולל הרקע. אם תבחר למטה טפט מהגלריה, הוא יחליף את הרקע מהתמונה.'
       : `✓ מותאם${config.look.phone ? ' ל-' + config.look.phone : ''}. עכשיו בחר למטה את הטפט שלך מהגלריה.`
-    : 'מזהה את הטלפון ולוקח ממנו את הגופן והכיתובים. לפני שמתחילים: צלם מטלפון אחר את המסך שבו אתה מקליד קוד, כדי להשוות ולתקן מה ששונה.';
+    : '';
 }
 
 function initLook() {
@@ -2432,7 +2432,7 @@ function applyConfigToUI() {
 
   if (selectedDevicePill) {
     selectedDevicePill.textContent =
-      config.osTheme === 'ios' ? `Apple ${currentModel.name}` : `${BRAND_LABELS[brand] ? BRAND_LABELS[brand] + ' ' : ''}${currentModel.name}`;
+      config.osTheme === 'ios' ? currentModel.name : brand === 'samsung' ? currentModel.name : `${BRAND_LABELS[brand] ? BRAND_LABELS[brand] + ' ' : ''}${currentModel.name}`;
   }
 
   renderModelPresetsGrid();
@@ -6202,7 +6202,7 @@ function initDeviceLicenseGate() {
     if (trialEndBox) trialEndBox.style.display = state === 'trialEnded' ? 'flex' : 'none';
     if (state === 'trialEnded') fillPayInfo();
     const titleEl = overlay.querySelector('.license-lock-title');
-    if (titleEl) titleEl.textContent = state === 'trialEnded' ? 'Lockscreen' : 'הרשמה לאפליקציה';
+    if (titleEl) titleEl.textContent = state === 'trialEnded' ? 'Magic Lockscreen' : 'הרשמה לאפליקציה';
     if (state === 'form') updateRegTrialNote();
     if (state === 'approved') {
       overlay.style.display = 'none';
@@ -6385,7 +6385,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '15.2';
+const APP_VERSION = '15.3';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9289,7 +9289,7 @@ function initTrickTips() {
 // ============================================================================
 const TOUR_DONE_KEY = 'magic_tour_done_v1';
 const TOUR_STEPS = [
-  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Lockscreen!\nההגדרות מחולקות ל-5 לשוניות:\n🎯 טריק - מה קורה בטלפון\n🏠 פתיחה - מסך הבית אחרי הפתיחה\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nSettings are split into 5 tabs:\n🎯 Trick - what happens on the phone\n🏠 Unlock - the home screen after unlocking\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
+  { target: '#settingsTabs', tab: 'trick', he: '👋 ברוך הבא ל-Magic Lockscreen!\nההגדרות מחולקות ל-5 לשוניות:\n🎯 טריק - מה קורה בטלפון\n🏠 פתיחה - מסך הבית אחרי הפתיחה\n👁️ הצצה - איך אתה יודע את הקוד\n📱 מראה - שהטלפון ייראה כמו שלך\n⚙️ עוד - עזרה, קוד אישי, גיבוי ושפה', en: '👋 Welcome to Lockscreen!\nSettings are split into 5 tabs:\n🎯 Trick - what happens on the phone\n🏠 Unlock - the home screen after unlocking\n👁️ Peek - how you learn the code\n📱 Look - make it look like your phone\n⚙️ More - help, personal code, backup and language' },
   { target: '.show-actions-bar', tab: 'trick', he: '🔄 שני הכפתורים האלה תמיד למעלה:\n"מוכן לצופה הבא" מאפס הכל בין צופים, ו"בדיקה לפני הופעה" מוודא שהכל מוכן.', en: '🔄 These two buttons are always at the top:\n"Ready for next spectator" resets everything between spectators, and "Pre-show check" makes sure everything is ready.' },
   { target: '#toggleForceUnlockMode', tab: 'trick', he: '🎯 פתיחה בכל קוד\nכשזה דולק, כל קוד שהצופה מקליד פותח את הטלפון.', en: '🎯 Unlock with any code\nWhen on, any code the spectator types unlocks the phone.' },
   { target: '#unlockAttemptModeSelector', tab: 'trick', he: '🔁 כאן בוחרים באיזה ניסיון הטלפון ייפתח.\nלמשל 2 = בפעם הראשונה "קוד שגוי", ובשנייה נפתח.', en: '🔁 Choose which attempt unlocks the phone.\nE.g. 2 = first try "wrong code", second try opens.' },
@@ -9391,6 +9391,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '15.3', icon: '✨', target: '#lookCard', he: ['הגדרות נקיות ופשוטות יותר', 'לשונית מראה מתחילה מכפתור אחד: "בנה את המסך שלי מתמונה". כל השאר מחכה ב"אפשרויות נוספות". והמנעול במסך הנעילה כבר לא נכנס מתחת למצלמה.'], en: ['Cleaner, simpler settings', 'The Look tab now starts with one button: "Build my screen from a photo". Everything else is under "More options". And the padlock on the lock screen no longer hides behind the camera.'] },
   { ver: '15.2', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, צורת המקשים והצבעים, השורה העליונה, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, key shapes and colours, status bar, delete and wrong code. The photo stays on your phone. (Android)'] },
   { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
@@ -9760,7 +9761,7 @@ function updateTrialBanner() {
 
 function openPayInfo() {
   const en = isEnglishUi();
-  document.getElementById('buyTitle').textContent = en ? '💰 Buy Lockscreen' : '💰 רכישת Lockscreen';
+  document.getElementById('buyTitle').textContent = en ? '💰 Buy Magic Lockscreen' : '💰 רכישת Magic Lockscreen';
   document.getElementById('buyCloseBtn').textContent = en ? 'Close' : 'סגור';
   renderPayPanel(document.getElementById('buyPanel'));
   document.getElementById('buyOverlay').style.display = 'flex';

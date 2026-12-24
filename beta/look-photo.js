@@ -577,7 +577,7 @@ function analyzeLockPhoto(img, W, H, hint) {
     const h = q.y1 - q.y0;
     const text = (h < 30 && q.n >= 3 && w / h > 1.8) || (h < 26 && h >= 6 && w / h > 2.6);
     const cx = (q.x0 + q.x1) / 2;
-    return { kind: text ? 'text' : 'icon', cx: Math.abs(cx - W / 2) < 5 ? W / 2 : cx, cy: (q.y0 + q.y1) / 2, w, h, ink: q.ink / (w * h), tone: q.max > digitMax * 0.76 ? 1 : (q.max / digitMax) * 0.9, max: q.max, px: -((((q.y0 + q.y1) / 2 - g.y0) / g.dy) * g.sx) + mid - g.cx, py: -((cx - mid) / g.dx) * g.sy };
+    return { kind: text ? 'text' : 'icon', cx: Math.abs(cx - W / 2) < 5 ? W / 2 : cx, cy: (q.y0 + q.y1) / 2, w, h, ink: q.ink / (w * h), tone: q.max > digitMax * (w < 60 && h < 15 ? 0.55 : 0.76) ? 1 : (q.max / digitMax) * 0.9, max: q.max, px: -((((q.y0 + q.y1) / 2 - g.y0) / g.dy) * g.sx) + mid - g.cx, py: -((cx - mid) / g.dx) * g.sy };
   }).filter((q) => (q.kind === 'text' ? q.w > 16 && q.h >= 6 : q.w >= 9 && q.h >= 9 && q.max > digitMax * 0.45))
     .sort((a, b) => b.max * Math.sqrt(b.w * b.h) - a.max * Math.sqrt(a.w * a.h)).slice(0, 9).sort((a, b) => a.cy - b.cy);
   // ניחוש התפקיד של כל חלק. המשתמש יכול לשנות
@@ -1122,6 +1122,22 @@ function photoRefineRaw(g) {
 }
 
 // ממקום המקשים לארבע פינות המסך. W,H = גודל המסך של הטלפון הזה, cutY = גובה מרכז חור המצלמה אם ידוע
+function photoHalf(a) {
+  const w = a.width >> 1;
+  const h = a.height >> 1;
+  const o = new ImageData(w, h);
+  const s = a.width * 4;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * 2 * s + x * 8;
+      const j = (y * w + x) * 4;
+      for (let t = 0; t < 3; t++) o.data[j + t] = (a.data[i + t] + a.data[i + 4 + t] + a.data[i + s + t] + a.data[i + s + 4 + t]) / 4;
+      o.data[j + 3] = 255;
+    }
+  }
+  return o;
+}
+
 function photoFindScreen(src, W, H, cutY, turned) {
   // בתמונה מטושטשת ההילה של הספרות נדבקת, וסף גבוה יותר מפריד אותן
   const g = photoRawGrid(src) || (turned ? null : photoRawGrid(src, 0.45));
@@ -1144,11 +1160,19 @@ function photoFindScreen(src, W, H, cutY, turned) {
   const F = [g.h[0] / 100, g.h[1] / 100 / k, g.h[2], g.h[3] / 100, g.h[4] / 100 / k, g.h[5], g.h[6] / 100, g.h[7] / 100 / k];
   const X0 = -280;
   const Y0 = -680;
-  const im = photoWarp(src, F, X0, Y0, 560, 1400, 1);
+  // דוגמים כפול וממצעים: מנקה את הגרגירים של תמונה חשוכה
+  const im = photoHalf(photoWarp(src, F, X0, Y0, 560, 1400, 2));
   const w = im.width;
   const hh = im.height;
   const L = new Float32Array(w * hh);
   for (let i = 0; i < L.length; i++) L[i] = im.data[i * 4] * 0.3 + im.data[i * 4 + 1] * 0.59 + im.data[i * 4 + 2] * 0.11;
+  // תמונה חשוכה או בהירה מדי: מביאים את עוצמת הספרות לרמה קבועה, כדי שכל המדידות יהיו באותו קנה מידה
+  const pad = [];
+  for (let y = Math.max(0, -20 - Y0); y < Math.min(hh, 320 * k - Y0); y += 1) for (let x = 155; x < 405; x += 1) pad.push(L[y * w + x]);
+  pad.sort((a, b) => a - b);
+  const loud = g.sign > 0 ? pad[(pad.length * 0.995) | 0] : pad[(pad.length * 0.5) | 0];
+  const gain = Math.min(2.6, Math.max(0.75, 215 / Math.max(1, loud)));
+  for (let i = 0; i < L.length; i++) L[i] = Math.min(255, L[i] * gain);
   const at = (x, y) => L[Math.min(hh - 1, Math.max(0, Math.round(y - Y0))) * w + Math.min(w - 1, Math.max(0, Math.round(x - X0)))];
   // מעבר לאורך קו: dir מצביע פנימה למסך. חיובי = בפנים בהיר יותר (מסך מול מסגרת שחורה)
   const edge = (vert, pos, a, b, dir, lean = 0) => {
@@ -1201,8 +1225,31 @@ function photoFindScreen(src, W, H, cutY, turned) {
     for (let q = -5; q <= 5; q++) if (e[d + q] && e[d + q].inn > e[m].inn) m = d + q;
     return m;
   };
-  let xl = side.s ? -peak(eL, side.d) : -side.d;
-  let xr = side.s ? peak(eR, side.d) : side.d;
+  // הקצה האמיתי הוא הקו החזק הפנימי ביותר. קווים חזקים אחריו הם גוף הטלפון, כיסוי שקוף או הצל שלו
+  const inner = (e) => {
+    let most = 0;
+    for (let d = 160; d <= 235; d++) most = Math.max(most, e[d].inn);
+    for (let d = 160; d <= 235; d++) {
+      const q = e[d];
+      if (q.inn < Math.max(4.5, most * 0.22) || q.ci < 0.7) continue;
+      let m = d;
+      for (let n = d; n <= d + 7; n++) if (e[n] && e[n].inn > e[m].inn) m = n;
+      return m;
+    }
+    return 0;
+  };
+  let nl = inner(eL);
+  let nr = inner(eR);
+  if (nl && nr && Math.abs(nl - nr) > 14) {
+    // צד אחד נתפס רחוק מדי: הולכים לפי מי שקרוב יותר
+    if (nl > nr) nl = 0;
+    else nr = 0;
+  }
+  if (nl && !nr) nr = peak(eR, nl);
+  if (nr && !nl) nl = peak(eL, nr);
+  if (nl && nr) side = { d: (nl + nr) / 2, s: side.s || 3 };
+  let xl = nl && nr ? -nl : side.s ? -peak(eL, side.d) : -side.d;
+  let xr = nl && nr ? nr : side.s ? peak(eR, side.d) : side.d;
   const width = xr - xl;
   const u = width / W; // יחידות לנקודה
   const tall = H * u;
@@ -1233,12 +1280,44 @@ function photoFindScreen(src, W, H, cutY, turned) {
       break;
     }
   }
+  const rimMax = Math.round(width * 0.13);
+  // קו עליון ברור: הפנימי ביותר מעל המקשים שחוצה כמעט את כל הרוחב, ומיד מעליו שחור
+  const clear = (from, to, dir) => {
+    let best = null;
+    for (const lean of [0, -0.012, 0.012, -0.024, 0.024, -0.036, 0.036]) {
+      const e = {};
+      const a = Math.min(from, to) - 9 - rimMax;
+      const b = Math.max(from, to) + 9 + rimMax;
+      for (let y = a; y <= b; y++) e[y] = edge(false, y, xa, xb, dir, lean);
+      let most = 0;
+      for (let y = Math.min(from, to); y <= Math.max(from, to); y++) if (e[y].ci > 0.7) most = Math.max(most, e[y].inn);
+      for (let y = from; dir > 0 ? y >= to : y <= to; y -= dir) {
+        const q = e[y];
+        if (q.inn < Math.max(7, most * 0.3) || q.ci < 0.74 || q.lv > 62) continue;
+        let m = y;
+        for (let n = 0; n <= 7; n++) if (e[y - dir * n].inn > e[m].inn) m = y - dir * n;
+        // ואחרי השחור חייב לבוא משהו בהיר: שולחן, מסגרת או כיסוי. אחרת זה קו שבתוך הטפט
+        let after = 0;
+        for (let n = 2; n <= rimMax; n++) if (e[m - dir * n] && e[m - dir * n].co > 0.6) after = Math.max(after, e[m - dir * n].out);
+        if (after < 5) continue;
+        const s = e[m].inn * e[m].ci * Math.exp(-((lean / 0.014) ** 2));
+        if (!best || s > best.s) best = { y: m, s, lean, after, v: e[m].inn, ci: e[m].ci };
+        break;
+      }
+    }
+    return best;
+  };
+  const topLine = clear(Math.round(-width * 0.72), Math.round(Math.max(Y0 + 12, -width * 1.6)), 1);
+  // שורה שנמצאת עמוק בתוך המסך היא כותרת ולא שורת מצב
+  if (topLine && status !== null && (status - topLine.y > 52 * u || status < topLine.y)) {
+    status = null;
+    tilt = 0;
+  }
   const want = status === null ? -tall * 0.46 : status - (cutY || 21) * u;
   const spread = status === null ? tall * 0.05 : (cutY ? 5 : 8) * u;
   // הטלפון שבתמונה יכול להיות קצר או ארוך מהטלפון הזה, ולכן כל קצה נמצא בנפרד:
   // מבפנים המסך, אחריו פס שחור דק, ואחריו השולחן (או מסגרת בהירה)
   const rimSide = side.s && dOut < 245 ? Math.max(4, dOut - side.d) : width * 0.03;
-  const rimMax = Math.round(width * 0.13);
   // בצילום קצת עקום הקצוות נטויים, ולכן בודקים כמה שיפועים
   const rows = (lean, from, to, dir) => {
     const e = {};
@@ -1275,7 +1354,8 @@ function photoFindScreen(src, W, H, cutY, turned) {
       if (free && e[t].co > 0.7 && (!farT || o > farT.v + 0.4)) farT = { v: o, t, lean };
     }
   }
-  if (vert.a < 4) {
+  // הקצה שנמצא רחוק מגבול הטלפון עצמו: זה קו שבתוך המסך
+  if (vert.a < 4 || (free && farT && farT.v > 8 && vert.t - farT.t > rimMax)) {
     if (farT && farT.v > 8) Object.assign(vert, { t: farT.t + rimSide, lean: farT.lean });
     else Object.assign(vert, { t: want, lean: tilt });
   }
@@ -1292,7 +1372,10 @@ function photoFindScreen(src, W, H, cutY, turned) {
     return m ? m.y : at;
 
   };
-  if (free) vert.t = inward(vert.t, vert.lean, 1);
+  // גבול הטלפון ברור ורחוק מהקו שנמצא: הקו הוא חלק מהטפט
+  const fake = topLine && farT && farT.v > 14 && topLine.after < farT.v * 0.5 && topLine.y - farT.t > rimMax;
+  if (topLine && !fake) Object.assign(vert, { t: topLine.y, lean: topLine.lean, a: topLine.v });
+  else if (free) vert.t = inward(vert.t, vert.lean, 1);
   let low = null;
   let far = null;
   const b1 = Math.round(Math.max(vert.t + width * 1.62, 100 * k * 3 + 45));
@@ -1313,6 +1396,8 @@ function photoFindScreen(src, W, H, cutY, turned) {
   if (low && low.bb >= 4.5 && (low.r > 4 || !far || far.v < 8)) Object.assign(vert, { b: low.b, leanB: low.lean });
   // מסך שחור מול מסגרת שחורה: אין קצה פנימי, אז הולכים מקצה הטלפון פנימה
   else if (far && far.v > 8) Object.assign(vert, { b: far.b - rimSide * 1.3, leanB: far.lean });
+  const lowLine = clear(b1, b2, -1);
+  if (lowLine) Object.assign(vert, { b: lowLine.y, leanB: lowLine.lean });
   vert.bb = low ? low.bb : 0;
   // כל קצה יכול להיות מעט נטוי: מודדים אותו בשני חצאים
   const line = (isV, pos, a, b, dir, slope) => {
@@ -1327,7 +1412,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
     };
     const p = half(a, mid);
     const q = half(mid, b);
-    if (p.v < (isV ? 5 : 10) || q.v < (isV ? 5 : 10) || (!isV && Math.abs(p.o - q.o) > 4)) return [[a, pos + (slope || 0) * (a - mid)], [b, pos + (slope || 0) * (b - mid)]];
+    if (p.v < (isV ? 5 : 10) || q.v < (isV ? 5 : 10) || (!isV && Math.abs(p.o - q.o) > 2)) return [[a, pos + (slope || 0) * (a - mid)], [b, pos + (slope || 0) * (b - mid)]];
     return [[(a + mid) / 2, pos + p.o], [(mid + b) / 2, pos + q.o]];
   };
   const lv = [line(true, xl, vert.t + tall * 0.1, vert.b - tall * 0.1, 1), line(true, xr, vert.t + tall * 0.1, vert.b - tall * 0.1, -1)];
@@ -1344,7 +1429,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
     }
     return photoMap(F, x, y);
   };
-  return { corners: [cross(lv[0], lh[0]), cross(lv[1], lh[0]), cross(lv[1], lh[1]), cross(lv[0], lh[1])], asp: Math.min(2.45, Math.max(1.6, (vert.b - vert.t) / width)), info: { rimSide, low, far,  k, width, tilt: tilt * 100, side: side.s, dOut, status, want, top: vert.t, a: vert.a, bb: vert.bb } };
+  return { corners: [cross(lv[0], lh[0]), cross(lv[1], lh[0]), cross(lv[1], lh[1]), cross(lv[0], lh[1])], asp: Math.min(2.45, Math.max(1.6, (vert.b - vert.t) / width)), info: { rimSide, low, far, k, width, tilt: tilt * 100, side: side.s, dOut, status, want, top: vert.t, a: vert.a, bb: vert.bb } };
 }
 
 // ---------- מה כתוב: משווים את הטקסט שבתמונה לניסוחים המוכרים ולכיתובים של הטלפון עצמו ----------
@@ -1693,11 +1778,14 @@ function photoRepaintSharp(flat, res, lift, gain) {
     for (let x = 0; x < w; x++) {
       const px = Math.min(x, w - 1 - x);
       const py = Math.min(y, h - 1 - y);
-      if (px < 7 || y < 26 || py < 9 || (px < R && py < R && Math.hypot(R - px, R - py) > R - 10)) mask[y * w + x] = 1;
+      if (px < 4 || y < 26 || py < 6 || (px < R && py < R && Math.hypot(R - px, R - py) > R - 7)) mask[y * w + x] = 1;
     }
   }
   photoFillHoles(v, mask, w, h);
-  photoDehaze(v, w, h);
+  if (photoDehaze(v, w, h)) {
+    lift = 0;
+    gain = 1;
+  }
   let o = v.map((a) => a.map((q) => Math.min(255, Math.max(0, (q - lift * 0.4) * gain))));
   for (let pass = 0; pass < 3; pass++) o = photoFlatten(o, w, h, pass ? 3 : 2, pass ? 15 : 24);
   const img = new ImageData(w, h);
@@ -1793,12 +1881,18 @@ function photoDehaze(v, w, h) {
   const n = w * h;
   const low = new Float32Array(n);
   for (let i = 0; i < n; i++) low[i] = Math.min(v[0][i], v[1][i], v[2][i]);
-  const calm = photoBox(low, w, h, 1);
-  const D = photoMorph(photoMorph(calm, w, h, 13, false), w, h, 12, true); // הלוך וחזור: הגבול נשאר במקומו
-  const s = Array.from(D).sort((a, b) => a - b);
+  const sorted = (a) => Float32Array.from(a).sort();
+  const s = sorted(photoMorph(photoMorph(photoBox(low, w, h, 1), w, h, 13, false), w, h, 12, true));
   // טפט בהיר באמת, או תאורה אחידה: אין מה לתקן
-  if (s[(n * 0.75) | 0] > 85 || s[(n * 0.55) | 0] - s[(n * 0.04) | 0] < 14) return;
-  const cap = Math.min(48, s[(n * 0.6) | 0] * 1.15);
+  if (s[(n * 0.75) | 0] > 85 || s[(n * 0.55) | 0] - s[(n * 0.04) | 0] < 14) return false;
+  // השתקפות היא אור שנוסף לאור, ולכן מחסרים אותה בעוצמת אור ולא בערכי הצבע: כך צבע בהיר כמעט לא משתנה
+  const lin = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) lin[i] = 255 * (i / 1023) ** 2.2;
+  for (let t = 0; t < 3; t++) for (let i = 0; i < n; i++) v[t][i] = lin[Math.min(1023, Math.max(0, Math.round((v[t][i] / 255) * 1023)))];
+  for (let i = 0; i < n; i++) low[i] = Math.min(v[0][i], v[1][i], v[2][i]);
+  const calm = photoBox(low, w, h, 1);
+  const D = photoMorph(photoMorph(calm, w, h, 13, false), w, h, 12, true);
+  const cap = Math.min(40, sorted(D)[(n * 0.62) | 0] * 1.7);
   for (let i = 0; i < n; i++) D[i] = Math.min(D[i], cap);
   // מצמידים את גבולות הערפל לקצוות האמיתיים שבתמונה
   const G = calm.map((q) => Math.min(q, cap * 1.6));
@@ -1810,23 +1904,29 @@ function photoDehaze(v, w, h) {
   const a = new Float32Array(n);
   const b = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    a[i] = (gd[i] - mg[i] * md[i]) / (gg[i] - mg[i] * mg[i] + 30);
+    a[i] = (gd[i] - mg[i] * md[i]) / (gg[i] - mg[i] * mg[i] + 1.5);
     b[i] = md[i] - a[i] * mg[i];
   }
   const ma = photoBox(a, w, h, r);
   const mb = photoBox(b, w, h, r);
-  const top = () => {
-    const y = [];
-    for (let i = 0; i < n; i += 7) y.push(v[0][i] * 0.3 + v[1][i] * 0.59 + v[2][i] * 0.11);
-    return y.sort((p, q) => p - q)[(y.length * 0.9) | 0];
-  };
-  const was = top();
+  // הגוון של ההשתקפות עצמה, לפי המקומות הכהים שמכוסים בה
+  const tint = [0, 0, 0];
+  let c = 0;
+  for (let i = 0; i < n; i++) if (D[i] > cap * 0.8 && Math.max(v[0][i], v[1][i], v[2][i]) < cap * 2.2) { for (let t = 0; t < 3; t++) tint[t] += v[t][i]; c++; }
+  const least = Math.min(...tint);
+  const k = c > n * 0.01 ? tint.map((q) => Math.min(1.5, q / least)) : [1, 1, 1];
   for (let i = 0; i < n; i++) {
-    const q = Math.min(cap, low[i], Math.max(0, ma[i] * G[i] + mb[i])) * 0.8;
-    for (let t = 0; t < 3; t++) v[t][i] = Math.max(0, v[t][i] - q);
+    const q = Math.min(cap, low[i], Math.max(0, ma[i] * G[i] + mb[i])) * 0.95;
+    for (let t = 0; t < 3; t++) v[t][i] = 255 * (Math.max(0, v[t][i] - q * k[t]) / 255) ** (1 / 2.2);
+    // כמעט שחור: בלי כתמי צבע שנשארו מההשתקפות
+    const m = Math.max(v[0][i], v[1][i], v[2][i]);
+    if (m < 60) {
+      const y = (v[0][i] + v[1][i] + v[2][i]) / 3;
+      const f = Math.max(0, (m - 25) / 35);
+      for (let t = 0; t < 3; t++) v[t][i] = y + (v[t][i] - y) * f;
+    }
   }
-  const up = Math.min(1.14, was / Math.max(1, top()));
-  for (let t = 0; t < 3; t++) for (let i = 0; i < n; i++) v[t][i] *= up;
+  return true;
 }
 
 // החלקה ששומרת קצוות: כל נקודה היא ממוצע של שכנות בצבע דומה לשלה
@@ -1993,20 +2093,31 @@ function photoReadAll(J) {
     read(need.filter((q) => !q.text), photoWords(d));
   }
   // שני כיתובים למטה: אחד חירום ואחד חזרה. בודקים איזה שיבוץ מתאים יותר לשניהם יחד
-  const last = J.res.items.filter((q) => q.kind === 'text' && q.cy > J.res.grid.y0 + J.res.grid.dy * 3.35);
+  const last = J.res.items.filter((q) => (q.kind === 'text' || (!['fp', 'ok'].includes(q.role) && q.w / q.h > 1.6 && q.h < 26)) && q.cy > J.res.grid.y0 + J.res.grid.dy * 3.35);
   if (last.length === 2 && Math.abs(last[0].cy - last[1].cy) < 16) {
     const all = photoWords(d);
     const of = (q, role) => photoReadText(J.src, J.h, q, J.res.sign, all.filter((x) => x.role === role)) || { v: 0 };
     const A = [of(last[0], 'emer'), of(last[1], 'back')];
     const B = [of(last[0], 'back'), of(last[1], 'emer')];
     const pick = A[0].v + A[1].v >= B[0].v + B[1].v ? [A, 'emer', 'back'] : [B, 'back', 'emer'];
+    // כפתור אחד ברור מאוד מספיק כדי לדעת מה השני, גם אם חצי ממנו נבלע בטפט
+    const e = pick[1] === 'emer' ? 0 : 1;
+    const other = pick[0][1 - e];
+    const known = pick[0][e].v > 0.6 && pick[0][e].v - (e ? A[1].v : B[0].v) > 0.15;
+    if (known && other.v < 0.4) {
+      const heb = /[א-ת]/.test(pick[0][e].text);
+      const word = heb ? (Math.abs(last[1 - e].w / last[e].w - 0.76) < 0.2 ? 'חזור' : '') : '';
+      if (word || other.text) Object.assign(other, { text: other.v > 0.3 || !word ? other.text : word, v: Math.max(other.v, 0.31) });
+    }
     if (pick[0].every((r) => r.v > 0.3) && pick[0][0].v + pick[0][1].v > 0.85) {
       last.forEach((q, i) => {
+        q.kind = 'text';
         q.text = pick[0][i].text;
         q.role = pick[i + 1];
         q.score = pick[0][i].v;
       });
       // שני הכפתורים באותו לבן; אחד נראה חלש רק כשהטפט שמתחתיו בהיר
+      if (known) last[1 - e].ink = last[e].ink; // אותו עובי אותיות
       last[0].tone = last[1].tone = Math.max(last[0].tone, last[1].tone);
     }
   }

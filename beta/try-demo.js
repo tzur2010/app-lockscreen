@@ -18,7 +18,7 @@
     go: 'Hand me the phone', swipe: 'Swipe up to unlock', pin: 'Enter PIN', sos: 'Emergency call', back: 'Back', del: 'Delete',
     revT: 'The code you thought of:', revP: 'The phone opened with a code you made up, and the magician knows it.',
     revN: 'This is one trick from the app. On Android it opens to your real home screen.',
-    want: 'I want this', close: 'Close', again: 'Try again', x: 'Close the demo', loc: 'en-GB'
+    want: 'I want this', close: 'Close', again: 'Try again', x: 'Close the demo', loc: 'en-US'
   };
   var CSS = [
     '#tryDemo{position:fixed;inset:0;z-index:100500;overflow:hidden;background:#07060f;color:#fff;font-family:inherit;-webkit-user-select:none;user-select:none;touch-action:none}',

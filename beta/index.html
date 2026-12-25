@@ -58,6 +58,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <li data-he="פותחים את Lockscreen מהאייקון החדש במסך הבית" data-en="Open Lockscreen from the new icon on your home screen"></li>
       </ol>
       <p class="iig-warn" id="iigNotSafari" style="display:none;" data-he="⚠️ פתחת בדפדפן אחר - צריך לפתוח את הקישור ב-Safari." data-en="⚠️ You opened this in another browser - open the link in Safari."></p>
+      <button type="button" class="iig-demo" id="iigDemo" data-he="קיבלת קוד הדגמה? נסה עכשיו" data-en="Got a demo code? Try it now"></button>
       <button type="button" class="iig-skip" id="iigSkip" data-he="המשך בכל זאת בדפדפן" data-en="Continue in the browser anyway"></button>
     </div>
   </div>
@@ -79,6 +80,11 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
       document.getElementById('iigSkip').onclick = function () {
         try { sessionStorage.setItem('iig_skip', '1'); } catch (e) {}
         gate.style.display = 'none';
+      };
+      // בודק עם קוד הדגמה: בלי התקנה, ישר לשדה הקוד
+      document.getElementById('iigDemo').onclick = function () {
+        gate.style.display = 'none';
+        document.getElementById('tryDemoBtn').click();
       };
     })();
   </script>
@@ -718,7 +724,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
               <input type="file" id="predictPaperFileInput" accept="image/*" capture="environment" hidden>
             </label>
             <div class="toggle-sub-desc live-read-status" id="predictPaperStatus"></div>
-            <label class="config-label">שפת הזיהוי</label>
+            <label class="config-label gp-lang-label">שפת הזיהוי</label>
             <div class="segmented-row voice-lang-selector">
               <button type="button" class="seg-pill" data-vlang="he">עברית</button>
               <button type="button" class="seg-pill" data-vlang="en">English</button>

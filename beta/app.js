@@ -573,7 +573,7 @@ const DEFAULT_CONFIG = {
   cardTrick: false,             // 🃏 "הקלף בטלפון": הצופה אומר קלף - הטפט הופך לקלף שלו
   galleryPredict: false,        // 📸 "התמונה כבר הייתה שם": המילה של הצופה בתמונה "מהבוקר" בגלריה האמיתית
   galleryPredictAgo: 2,         // התמונה "צולמה" לפני X דקות (2 = תמיד ראשונה בגלריה)
-  galleryPredictTpl: '{מילה}',  // מה כתוב על הפתק
+  galleryPredictTpl: isEnglishUi() ? '{code}' : '{מילה}',  // מה כתוב על הפתק
   galleryPredictSource: 'voice', // 'voice' (מה שהצופה אומר) או 'code' (הקוד שהוא מקליד - 100%)
   remoteTrick: false,           // 🗣️ "שלט רחוק סודי": מילת קוד של הקוסם - קופצת הודעה / מתחלפת התמונה
   remoteWord: 'וואלה',          // מילת הקוד
@@ -3258,7 +3258,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function fillWordTemplate(tpl, word) {
-  return /\{(מילה|word)\}/i.test(tpl) ? tpl.replace(/\{(מילה|word)\}/gi, word) : `${tpl} ${word}`.trim();
+  return /\{(מילה|קוד|word|code)\}/i.test(tpl) ? tpl.replace(/\{(מילה|קוד|word|code)\}/gi, word) : `${tpl} ${word}`.trim();
 }
 
 (function () {
@@ -3562,7 +3562,7 @@ function hasNativeGalleryPredict() {
 
 function galleryPredictText(word) {
   const tpl = String(config.galleryPredictTpl || '{מילה}');
-  return /\{(מילה|word)\}/i.test(tpl) ? tpl.replace(/\{(מילה|word)\}/gi, word) : `${tpl} ${word}`.trim();
+  return /\{(מילה|קוד|word|code)\}/i.test(tpl) ? tpl.replace(/\{(מילה|קוד|word|code)\}/gi, word) : `${tpl} ${word}`.trim();
 }
 
 function loadImg(src) {
@@ -3580,7 +3580,8 @@ function loadImg(src) {
 // כל אות בתיבה 0..1; קו הכתיבה ב-0.72.
 // ----------------------------------------------------------------------------
 const HANDWRITING_KEY = 'magic_handwriting_v1';
-const HAND_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ך', 'ל', 'מ', 'ם', 'נ', 'ן', 'ס', 'ע', 'פ', 'ף', 'צ', 'ץ', 'ק', 'ר', 'ש', 'ת', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+// באנגלית הפתק הוא תמיד הקוד - מספיק לכתוב את הספרות
+const HAND_LETTERS = isEnglishUi() ? ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] : ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ך', 'ל', 'מ', 'ם', 'נ', 'ן', 'ס', 'ע', 'פ', 'ף', 'צ', 'ץ', 'ק', 'ר', 'ש', 'ת', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 function loadHandwriting() {
   try {
@@ -3935,7 +3936,7 @@ window.onPredictionPhotoSaved = function (ok, tag, info) {
       setTimeout(() => {
         let opened = false;
         try { opened = Boolean(window.AndroidNative.openPredictionPhoto && window.AndroidNative.openPredictionPhoto()); } catch (e) {}
-        if (!opened && st) st.textContent += '\n⚠️ הגלריה לא נפתחה אוטומטית - פתח אותה ידנית, אלבום "מצלמה".';
+        if (!opened && st) st.textContent += (isEnglishUi() ? '\n⚠️ The Gallery did not open by itself - open it yourself, Camera album.' : '\n⚠️ הגלריה לא נפתחה אוטומטית - פתח אותה ידנית, אלבום "מצלמה".');
       }, 500);
     }
     return;
@@ -6373,7 +6374,7 @@ function initDeviceLicenseGate() {
     if (regWaitingBox) regWaitingBox.style.display = state === 'pending' || state === 'checking' ? 'flex' : 'none';
     if (promptText) promptText.style.display = state === 'form' ? '' : 'none';
     const demoBtn = document.getElementById('tryDemoBtn');
-    if (demoBtn) demoBtn.style.display = state === 'form' || state === 'pending' ? '' : 'none';
+    if (demoBtn) demoBtn.style.display = ['form', 'pending', 'checking'].includes(state) ? '' : 'none'; // גם בזמן בדיקה: ההדגמה לא צריכה אינטרנט
     const demoCode = document.getElementById('tryDemoCode');
     if (demoCode && demoBtn.style.display === 'none') demoCode.hidden = true;
 
@@ -6544,7 +6545,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.5';
+const APP_VERSION = '16.6';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8415,11 +8416,11 @@ function syncNewRevealsUI() {
       : 'הצופה אומר מילה בקול. הכי אמין עם מילים רגילות: חיה, עיר, צבע, פרי. שמות של מפורסמים - פחות.';
   }
   // במצב "קוד" לא צריך את שדות המיקרופון
-  document.querySelectorAll('#galleryPredictExtra .voice-lang-selector, #galleryPredictExtra .heard-log-box').forEach((el) => {
+  document.querySelectorAll('#galleryPredictExtra .voice-lang-selector, #galleryPredictExtra .gp-lang-label, #galleryPredictExtra .heard-log-box').forEach((el) => {
     el.style.display = gpSrc === 'code' ? 'none' : '';
   });
   const gpTpl = document.getElementById('galleryPredictTplInput');
-  if (gpTpl && document.activeElement !== gpTpl) gpTpl.value = config.galleryPredictTpl || '{מילה}';
+  if (gpTpl && document.activeElement !== gpTpl) gpTpl.value = isEnglishUi() ? (config.galleryPredictTpl || '{code}').replace('{מילה}', '{code}') : config.galleryPredictTpl || '{מילה}';
   const hlList = document.getElementById('heardLogList');
   if (hlList) {
     let arr = [];
@@ -8444,12 +8445,14 @@ function syncNewRevealsUI() {
     const he = HAND_LETTERS.filter((l) => /[֐-׿]/.test(l));
     const doneHe = he.filter((l) => hw[l]).length;
     const doneAll = HAND_LETTERS.filter((l) => hw[l]).length;
-    hwSt.textContent = doneHe === he.length
+    const hwReady = isEnglishUi() ? doneAll === HAND_LETTERS.length : doneHe === he.length;
+    if (isEnglishUi()) hwSt.textContent = hwReady ? '✓ Your handwriting is ready - the note will be in your handwriting' : doneAll ? `${HAND_LETTERS.length - doneAll} digits left. Until then a code with a missing digit uses a regular font.` : 'No handwriting yet - the note will use a pen-style font.';
+    else hwSt.textContent = hwReady
       ? `✓ כתב היד שלך מוכן (${doneAll}/${HAND_LETTERS.length}) - הפתק ייכתב בכתב היד שלך`
       : doneAll
         ? `חסרות עוד ${he.length - doneHe} אותיות. מילה עם אות חסרה תיכתב בגופן רגיל.`
         : 'בלי כתב יד - הפתק ייכתב בגופן שנראה כמו עט.';
-    hwSt.className = 'toggle-sub-desc live-read-status ' + (doneHe === he.length ? 'good' : doneAll ? 'warn' : '');
+    hwSt.className = 'toggle-sub-desc live-read-status ' + (hwReady ? 'good' : doneAll ? 'warn' : '');
   }
   const ppSt = document.getElementById('predictPaperStatus');
   if (ppSt) {
@@ -9382,8 +9385,9 @@ const TRICK_TIPS = {
     en: ['🔮 My phone knew', 'Setup (once): allow the microphone. In the "Look" tab pick your real wallpaper photo, and in the phone settings delete the lock-screen "Contact information" (the word appears in its place). An earphone is highly recommended.\n\n1. "Save & Close" - the screen goes black, as if the phone is off. Put it on the table.\n2. "Say out loud the name of a celebrity - anyone you like." (or a city, an animal, a friend\'s name)\n3. The spectator says a word. You stay silent! (the last word spoken is the one that appears)\n4. With an earphone: you secretly hear "got: ..." - only then turn it on (the wallpaper is already changed).\n5. "Funny... look at my phone." Press the side button twice: the first press really turns the screen off (no visible change), the second turns on the REAL lock screen - with the word in the line at the bottom.\n\n💡 Tips:\n• After the spectator says the word - don\'t talk until you press the button.\n• A quiet place works best. Needs internet.\n• "Ready for next spectator" restores your normal wallpaper.', '"Name a celebrity... Rihanna? Funny. Look at the reminder I have on my phone from this morning..."']
   },
   toggleGalleryPredict: {
-    he: ['📸 התמונה כבר הייתה שם', 'הכנה (פעם אחת): לאשר מיקרופון. מומלץ: "צלם דף ריק מהמחברת שלך". אוזנייה - מומלץ מאוד. צריך אינטרנט.\nלפני ההופעה: "🧪 נסה עכשיו" ופתח את הגלריה - לוודא שהתמונה מופיעה ראשונה.\n\n1. "שמור וסגור". הטלפון מקשיב.\n2. "תגיד בקול שם של מפורסם - מי שבא לך." (המשפט חייב לכלול "תגיד" - זה הסימן לטלפון)\n3. הצופה עונה. רק התשובה הראשונה שלו אחרי "תגיד" נשמרת.\n4. באוזנייה: "נקלט: ..." - התמונה כבר בגלריה, ומעכשיו מותר לך לדבר חופשי (רק בלי עוד "תגיד").\n   שמעת מילה לא נכונה? "תגיד שוב?" - והוא עונה מחדש.\n5. "הבוקר כתבתי משהו וצילמתי. תפתח לי את הגלריה." פותחים את הטלפון (מסך הבית האמיתי) ונותנים לו לפתוח את הגלריה בעצמו.\n6. התמונה האחרונה - "מהבוקר" - פתק עם המילה שלו. אפשר אפילו ללחוץ על "פרטים".\n\n💡 "מוכן לצופה הבא" מוחק את התמונה מהגלריה.\n\n👂 הטלפון מקשיב דרך המיקרופון שלו - תחזיק אותו קרוב לצופה (לא ליד הפה שלך).\n🛟 גיבוי בקול: לא שמעת "נקלט"? תגיד לצופה בטבעיות "אמרת ריהאנה, נכון?" - מה שאחרי "אמרת" נשמר.\n🛟 גיבוי בהקלדה (רק בנעילה "סיסמה"): מקלידים את המילה בתור הסיסמה - היא נכנסת לפתק והטלפון נפתח.', '"הבוקר כתבתי משהו על פתק וצילמתי... תגיד שם של מפורסם. ריהאנה? תפתח לי את הגלריה. מה צילמתי הבוקר?"'],
-    en: ['📸 The photo was already there', 'Setup (once): allow the microphone. Recommended: "Snap a blank page from your notebook". An earphone is highly recommended. Needs internet.\nBefore the show: "🧪 Try now" and open the Gallery - make sure the photo shows first.\n\n1. "Save & Close". The phone listens.\n2. "Say out loud the name of a celebrity - anyone you like." (the sentence must include "say" - that is the cue)\n3. The spectator answers. Only their first answer after "say" is saved.\n4. In your earphone: "got: ..." - the photo is in the Gallery and you can talk freely (just no more "say").\n   Heard the wrong word? "Say it again?" - and they answer again.\n5. "I wrote something this morning and took a photo. Open my Gallery." Unlock (real home screen) and let them open the Gallery themselves.\n6. The newest photo - "from this morning" - is a note with their word. They can even tap "Details".\n\n💡 "Ready for next spectator" deletes the photo.\n\n👂 The phone listens through its own microphone - keep it close to the spectator.\n🛟 Voice backup: no "got"? Say naturally "You said Rihanna, right?" - whatever follows "said" is saved.\n🛟 Typing backup (Password lock only): type the word as the password - it goes on the note and the phone unlocks.', '"I wrote something on a note this morning and took a picture... name a celebrity. Rihanna? Open my Gallery. What did I shoot this morning?"']
+    he: ['📸 התמונה כבר הייתה שם', 'הכנה (פעם אחת): לחץ על "🧪 נסה עכשיו", אשר גישה אם הטלפון מבקש, ופתח את הגלריה. צריך לראות שם את הפתק. מומלץ גם לכתוב את הספרות בכתב היד שלך ולצלם דף ריק מהמחברת שלך.\n\n1. "שמור וסגור" ובוחרים נעילת קוד.\n2. "תחשוב על מספר ותקליד אותו כקוד." הצופה מקליד, והטלפון נפתח למסך הבית האמיתי.\n3. "כתבתי משהו קודם וצילמתי. תפתח את הגלריה."\n4. התמונה האחרונה היא פתק עם המספר שלו. כדי שהיא תהיה ראשונה, השאר "לפני 2 דק׳". אם בחרת שעה מוקדמת יותר, תמונות שצילמת מאז יופיעו לפניה.\n\n💡 "מוכן לצופה הבא" מוחק את התמונה מהגלריה.', '"כתבתי משהו על פתק וצילמתי אותו... תחשוב על מספר ותקליד אותו. נפתח? עכשיו תפתח את הגלריה. מה צילמתי?"'],
+    en: ['📸 The photo was already there', 'Setup (once): tap "🧪 Try it now", allow access if the phone asks, and open the Gallery. You should see the note there. It is also worth writing the digits in your own handwriting and taking a photo of a blank page from your notebook.\n\n1. "Save & Close" and pick a PIN lock.\n2. "Think of a number and type it as the code." The spectator types it and the phone unlocks to the real home screen.\n3. "I wrote something down earlier and took a photo. Open the Gallery."\n4. The newest photo is a note with their number. To keep it first, leave "2 min ago" on. If you choose an earlier time, photos you took since then will appear before it.\n\n💡 "Ready for next spectator" deletes the photo from the Gallery.', '"I wrote something on a note and took a picture of it... Think of a number and type it in. It opened? Now open the Gallery. What did I shoot?"']
+
   },
   toggleCardTrick: {
     he: ['🃏 הקלף בטלפון', 'הכנה: לאשר מיקרופון. צריך אינטרנט. אוזנייה - מומלץ.\n\n1. "שמור וסגור" - מסך הנעילה מופיע. מניחים את הטלפון הפוך על השולחן.\n2. הצופה בוחר קלף מהחפיסה.\n3. "תגיד בקול איזה קלף בחרת." ("שבע לב", "מלכה עלה", "אס יהלום")\n4. עם אוזנייה: שומעים בסתר "נקלט: ..." - הקלף כבר מוכן.\n5. "תהפוך את הטלפון שלי." הטפט של מסך הנעילה הוא הקלף שלו.\n\n💡 טיפים:\n• אחרי שהצופה אמר את הקלף - לא להגיד קלף אחר בקול.\n• "מוכן לצופה הבא" מחזיר את הטפט הרגיל.', '"איזה קלף בחרת? שבע לב? ...מוזר. תהפוך את הטלפון שלי."'],
@@ -9565,7 +9569,7 @@ const WHATS_NEW = [
   { ver: '15.2', icon: '📷', target: '#lookCard', he: ['מסך הנעילה שלך, מתמונה', 'מצלמים את מסך הקוד מטלפון אחר, בוחרים את התמונה, וזהו. האפליקציה בונה ממנה לבד מסך שעובד: רקע, צורת המקשים והצבעים, השורה העליונה, מחיקה וקוד שגוי. התמונה נשארת בטלפון. (אנדרואיד)'], en: ['Your lock screen, from a photo', 'Photograph your PIN screen with another phone, pick the photo, done. The app builds a working screen from it by itself: background, key shapes and colours, status bar, delete and wrong code. The photo stays on your phone. (Android)'] },
   { ver: '14.1', icon: '📱', target: '#lookCard', he: ['מראה HyperOS + קוד 8 ספרות', 'מסך הקוד של שיאומי, רדמי ופוקו באנגלית, נבנה לפי טלפון אמיתי. לוחצים פעם אחת ובוחרים את הטפט שלך. וחדש בבחירת הנעילה: קוד של 8 ספרות. (אנדרואיד)'], en: ['HyperOS look + 8-digit PIN', 'The Xiaomi, Redmi and POCO PIN screen in English, built from a real phone. One tap, then pick your own wallpaper. Also new in the lock chooser: an 8-digit PIN. (Android)'] },
   { ver: '13.8', icon: '👀', target: '#toggleAfterPeek', he: ['הצצה אחרי הפתיחה + קוד בכל אורך', 'לא הספקת להציץ? אחרי שהטלפון נפתח הקוד מחכה במגירת ההתראות, בתוך התראה שנראית כמו גיבוי. וחדש בבחירת הנעילה: קוד PIN בכל אורך. (אנדרואיד)'], en: ['Peek after unlocking + any PIN length', 'Missed the peek? After the phone unlocks, the code waits in the notification shade inside what looks like a backup notification. Also new in the lock chooser: a PIN of any length. (Android)'] },
-  { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה אומר מילה, פותח את הגלריה האמיתית - והתמונה האחרונה, "מהבוקר", היא פתק עם המילה שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator says a word, opens the real Gallery - and the newest photo, "from this morning", is a note with their word. (Android)'] },
+  { ver: '10.5', icon: '📸', target: '#toggleGalleryPredict', he: ['התמונה כבר הייתה שם', 'הצופה מקליד קוד שהוא בחר, פותח את הגלריה האמיתית - והתמונה האחרונה היא פתק עם המספר שלו. (אנדרואיד)'], en: ['The photo was already there', 'The spectator types a code they chose, opens the real Gallery - and the newest photo is a note with their number. (Android)'] },
   { ver: '8.0', icon: '🎧', target: '#toggleLiveRead', he: ['קריאה בזמן אמת', 'אתה עם הגב, הצופה מקליד קוד - ואתה אומר כל ספרה ברגע שהוא לוחץ עליה. הספרות נלחשות לך באוזניית בלוטות\'.'], en: ['Live reading', 'Your back is turned, the spectator types a code - and you name every digit the moment it is pressed. The digits are whispered into your Bluetooth earphone.'] },
   { ver: '7.9', icon: '🛡️', target: null, he: ['ליטוש לפני הופעות', 'עברנו על כל מסך בכל סוג טלפון. באייפון מוצג רק מה שעובד שם, והכל אמין יותר מתמיד.'], en: ['Polished for shows', 'We went over every screen on every phone type. On iPhone you see only what works there, and everything is more reliable than ever.'] },
   { ver: '7.8', icon: '✨', target: null, he: ['מראה חדש מהרגע הראשון', 'גם ההרשמה, בחירת הטלפון וכל החלונות בעיצוב החדש. האפליקציה ממוקדת: רק מה שעובד בצורה מושלמת.'], en: ['A new look from the first second', 'Sign-up, phone selection and every window now share the new design. The app is focused: only what works perfectly.'] },

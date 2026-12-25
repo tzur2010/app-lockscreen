@@ -1089,7 +1089,35 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="oneui-section-header">תרגול</div>
+        <div class="config-group oneui-card" id="numberLinkCard" hidden>
+          <div class="clean-toggle-row oneui-row-with-sub">
+            <div class="toggle-text-stack">
+              <span class="toggle-main-title">🔢 שלח את המספר לקישור שלי</span>
+              <span class="toggle-sub-desc">כל קוד PIN שהצופה מקליד נשלח לקישור הפרטי שלך. שני רטטים קצרים = הגיע. רטט ארוך = לא הגיע. לכבות אחרי ההופעה.</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleNumberLink">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="oneui-field-block" style="padding-top: 0;">
+            <div id="numberLinkConnect">
+              <input type="text" id="numberLinkInput" class="feedback-textarea gallery-text-input" dir="ltr" autocomplete="off" spellcheck="false" placeholder="הדבק כאן את הקישור">
+              <button type="button" class="media-upload-btn" id="numberLinkSaveBtn" style="width: 100%; margin-top: 8px;">חבר</button>
+            </div>
+            <div id="numberLinkActions" hidden>
+              <div class="remote-peek-actions">
+                <button type="button" class="media-upload-btn" id="numberLinkNowBtn">מה כתוב עכשיו?</button>
+                <button type="button" class="media-upload-btn" id="numberLinkResetBtn">חזרה למספר ההתחלתי</button>
+              </div>
+              <div class="remote-peek-actions">
+                <button type="button" class="media-clear-btn" id="numberLinkCutBtn">ביטול החיבור</button>
+              </div>
+            </div>
+            <div class="toggle-sub-desc" id="numberLinkStatus" role="status" style="margin-top: 6px; min-height: 16px;"></div>
+          </div>
+        </div>
+        <div class="oneui-section-header" id="practiceHeader">תרגול</div>
         <div class="config-group oneui-card">
           <!-- מצב תרגול -->
           <div class="clean-toggle-row oneui-row-with-sub">

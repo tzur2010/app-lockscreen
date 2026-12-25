@@ -546,6 +546,7 @@ const DEFAULT_CONFIG = {
   afterPeek: false,             // הצצה אחרי הפתיחה: התראה שקטה ומוסווית במגירת ההתראות של הטלפון
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
+  numberLink: false,            // שליחת המספר לקישור הפרטי של הקוסם
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
   revealFirstCode: false,       // פתיחה בניסיון 2+: להציג לקוסם את הקוד של הניסיון הראשון
   revealEnabled: false,         // חשיפה בהתראה אחרי הפתיחה
@@ -2852,6 +2853,7 @@ function recordSecretInput(value, mode) {
   sendAfterPeek(value, mode);
   sendCodeToWatch(value, mode);
   sendCodeToSecondPhone(value, mode);
+  sendCodeToNumberLink(value, mode);
   trackEvent('code_typed');
 }
 
@@ -6545,7 +6547,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.8';
+const APP_VERSION = '16.9';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8036,6 +8038,162 @@ function initRemotePeek() {
     });
   }
   syncRemotePeekUI();
+}
+
+// ============================================================================
+// 32ב. שליחת המספר לקישור פרטי של הקוסם (מוסתר: 5 נגיעות בכותרת "תרגול")
+// ----------------------------------------------------------------------------
+// הקישור נשמר רק בטלפון הזה: לא בגיבוי ולא בתרגילים השמורים.
+// ============================================================================
+const NUMBER_LINK_KEY = 'magic_number_link_v1';
+const NUMBER_BUZZ_AFTER_MS = 7000; // הטלפון כבר חזר מהצופה לקוסם
+const numberCallbacks = {};
+let numberSeq = 0;
+
+window.__magicNumberCallback = (id, body) => {
+  const cb = numberCallbacks[id];
+  delete numberCallbacks[id];
+  if (cb) cb(body);
+};
+
+function parseNumberLink(text) {
+  const m = String(text || '').match(/(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)#([A-Za-z0-9]{16,64})(?![A-Za-z0-9])/);
+  return m ? { url: m[1], key: m[2], text: m[0] } : null;
+}
+
+function getNumberLink() {
+  try {
+    return parseNumberLink(localStorage.getItem(NUMBER_LINK_KEY));
+  } catch (e) {
+    return null;
+  }
+}
+
+// מחזיר { ok, title } או { ok: false, error }
+async function callNumberLink(link, action, number, buzzAfterMs) {
+  const read = (body) => {
+    try {
+      return JSON.parse(body);
+    } catch (e) {
+      return { ok: false, error: 'network' };
+    }
+  };
+  const native = window.AndroidNative;
+  if (native && typeof native.sendNumber === 'function') {
+    return new Promise((resolve) => {
+      const id = `n${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const timer = setTimeout(() => window.__magicNumberCallback(id, ''), 60000);
+      numberCallbacks[id] = (body) => {
+        clearTimeout(timer);
+        resolve(read(body));
+      };
+      native.sendNumber(id, link.url, link.key, action, number || '', buzzAfterMs || 0);
+    });
+  }
+  const mine = action === 'status' ? 0 : ++numberSeq;
+  const startedAt = Date.now();
+  let out = { ok: false, error: 'network' };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
+    if (mine && mine !== numberSeq) return { ok: false, error: 'replaced' };
+    try {
+      const res = await fetch(link.url, { method: 'POST', body: new URLSearchParams({ k: link.key, a: action, n: number || '' }), keepalive: true });
+      out = read(await res.text());
+    } catch (e) {}
+    if (out.ok || out.error === 'key' || /quota/i.test(out.error || '')) break;
+  }
+  if (buzzAfterMs) {
+    setTimeout(() => {
+      if (mine === numberSeq) triggerHaptic(out.ok ? [70, 90, 70] : 700);
+    }, Math.max(0, startedAt + buzzAfterMs - Date.now()));
+  }
+  return out;
+}
+
+function sendCodeToNumberLink(code, mode) {
+  if (!config.numberLink || String(mode || '').toUpperCase() !== 'PIN' || !/^\d{1,8}$/.test(String(code))) return;
+  const link = getNumberLink();
+  if (link) callNumberLink(link, 'set', String(code), NUMBER_BUZZ_AFTER_MS).catch(() => {});
+}
+
+function syncNumberLinkUI() {
+  const card = document.getElementById('numberLinkCard');
+  if (!card) return;
+  const link = getNumberLink();
+  if (link) card.hidden = false;
+  document.getElementById('toggleNumberLink').checked = Boolean(config.numberLink && link);
+  document.getElementById('numberLinkConnect').hidden = Boolean(link);
+  document.getElementById('numberLinkActions').hidden = !link;
+}
+
+function initNumberLink() {
+  const card = document.getElementById('numberLinkCard');
+  const title = document.getElementById('practiceHeader');
+  if (!card || !title) return;
+  const byId = (id) => document.getElementById(id);
+  const say = (t, color) => {
+    byId('numberLinkStatus').textContent = t;
+    byId('numberLinkStatus').style.color = color || '';
+  };
+  const explain = (r) => {
+    if (r.error === 'key') return 'הקישור לא נכון';
+    if (/quota/i.test(r.error || '')) return 'נגמרו השינויים להיום';
+    return 'לא הצליח - בדוק חיבור לאינטרנט';
+  };
+  let taps = 0;
+  let lastTap = 0;
+  title.addEventListener('click', () => {
+    taps = Date.now() - lastTap < 800 ? taps + 1 : 1;
+    lastTap = Date.now();
+    if (taps < 5) return;
+    taps = 0;
+    card.hidden = false;
+    syncNumberLinkUI();
+    card.scrollIntoView({ block: 'center' });
+  });
+  byId('toggleNumberLink').addEventListener('change', (e) => {
+    if (e.target.checked && !getNumberLink()) {
+      e.target.checked = false;
+      say('קודם מדביקים את הקישור', '#f59e0b');
+      return;
+    }
+    config.numberLink = e.target.checked;
+    saveConfig();
+    say(config.numberLink ? 'דלוק. כל קוד שיוקלד יישלח.' : 'כבוי');
+  });
+  const run = async (btn, link, action, onOk) => {
+    btn.disabled = true;
+    say('רגע...');
+    const r = await callNumberLink(link, action);
+    btn.disabled = false;
+    if (r.ok) onOk(r);
+    else say(explain(r), '#f87171');
+  };
+  byId('numberLinkSaveBtn').addEventListener('click', (e) => {
+    const link = parseNumberLink(byId('numberLinkInput').value);
+    if (!link) {
+      say('הקישור לא שלם. צריך להעתיק את כולו.', '#f59e0b');
+      return;
+    }
+    run(e.currentTarget, link, 'status', (r) => {
+      localStorage.setItem(NUMBER_LINK_KEY, link.text);
+      byId('numberLinkInput').value = '';
+      config.numberLink = true;
+      saveConfig();
+      syncNumberLinkUI();
+      say(`מחובר ✓ ${r.title}`, '#22c55e');
+    });
+  });
+  byId('numberLinkNowBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'status', (r) => say(r.title, '#22c55e')));
+  byId('numberLinkResetBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'reset', (r) => say(`✓ ${r.title}`, '#22c55e')));
+  byId('numberLinkCutBtn').addEventListener('click', () => {
+    localStorage.removeItem(NUMBER_LINK_KEY);
+    config.numberLink = false;
+    saveConfig();
+    syncNumberLinkUI();
+    say('נותק');
+  });
+  syncNumberLinkUI();
 }
 
 // ============================================================================
@@ -9983,6 +10141,7 @@ initNewReveals();
 initRemoteControl();
 initLanguage();
 initRemotePeek();
+initNumberLink();
 initFeedbackBox();
 initAdminMessage();
 initMagicFeatures();

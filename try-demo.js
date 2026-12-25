@@ -18,7 +18,7 @@
     go: 'Hand me the phone', swipe: 'Swipe up to unlock', pin: 'Enter PIN', sos: 'Emergency call', back: 'Back', del: 'Delete',
     revT: 'The code you thought of:', revP: 'The phone opened with a code you made up, and the magician knows it.',
     revN: 'This is one trick from the app. On Android it opens to your real home screen.',
-    want: 'I want this', close: 'Close', again: 'Try again', x: 'Close the demo', loc: 'en-GB'
+    want: 'I want this', close: 'Close', again: 'Try again', x: 'Close the demo', loc: 'en-US'
   };
   var CSS = [
     '#tryDemo{position:fixed;inset:0;z-index:100500;overflow:hidden;background:#07060f;color:#fff;font-family:inherit;-webkit-user-select:none;user-select:none;touch-action:none}',
@@ -160,7 +160,7 @@
     root = null;
     document.removeEventListener('keydown', onKey, true);
     var name = document.getElementById('regNameInput');
-    if (goForm && name && name.offsetParent) name.focus();
+    if (goForm && !document.documentElement.classList.contains('ios-android-only') && name && name.offsetParent) name.focus();
     else if (opener && opener.offsetParent) opener.focus();
   }
 
@@ -184,7 +184,7 @@
       document.head.appendChild(st);
     }
     var form = document.getElementById('regFormSection');
-    var canReg = !!(form && form.offsetParent);
+    var canReg = !!(form && form.offsetParent) && !document.documentElement.classList.contains('ios-android-only');
     root = document.createElement('div');
     root.id = 'tryDemo';
     root.dir = en ? 'ltr' : 'rtl';

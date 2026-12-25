@@ -45,41 +45,38 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
   <link rel="stylesheet" href="fake-settings.css">
 </head>
 <body>
-  <!-- אייפון: אם האפליקציה נפתחה בתוך Safari (ולא מהאייקון) - קודם מוסיפים למסך הבית.
-       אחרת ההרשמה נשמרת "בתוך Safari" בלבד, ובפתיחה מהאייקון היא מבקשת שוב קוד. -->
+  <!-- האפליקציה לאנדרואיד בלבד. מי שנכנס מאייפון רואה הסבר + הדגמה, בלי התקנה ובלי הרשמה.
+       מי שכבר קיבל גישה באייפון ממשיך כרגיל. -->
   <div class="ios-install-gate" id="iosInstallGate" style="display:none;">
     <div class="iig-card">
-      <div class="iig-icon">📲</div>
-      <h2 class="iig-title" data-he="עוד צעד אחד" data-en="One more step"></h2>
-      <p class="iig-sub" data-he="כדי שהאפליקציה תיראה בדיוק כמו מסך נעילה אמיתי (בלי הסרגל של Safari) ותזכור אותך - מוסיפים אותה למסך הבית:" data-en="So the app looks exactly like a real lock screen (no Safari bar) and remembers you - add it to your home screen:"></p>
-      <ol class="iig-steps">
-        <li data-he="לוחצים על כפתור השיתוף ⬆️ בסרגל של Safari" data-en="Tap the Share button ⬆️ in Safari's bar"></li>
-        <li data-he="בוחרים &quot;הוסף למסך הבית&quot; ← &quot;הוסף&quot;" data-en="Choose &quot;Add to Home Screen&quot; → &quot;Add&quot;"></li>
-        <li data-he="פותחים את Lockscreen מהאייקון החדש במסך הבית" data-en="Open Lockscreen from the new icon on your home screen"></li>
-      </ol>
-      <p class="iig-warn" id="iigNotSafari" style="display:none;" data-he="⚠️ פתחת בדפדפן אחר - צריך לפתוח את הקישור ב-Safari." data-en="⚠️ You opened this in another browser - open the link in Safari."></p>
-      <button type="button" class="iig-skip" id="iigSkip" data-he="המשך בכל זאת בדפדפן" data-en="Continue in the browser anyway"></button>
+      <div class="iig-icon">📱</div>
+      <h2 class="iig-title" data-he="האפליקציה לאנדרואיד בלבד" data-en="Android phones only"></h2>
+      <p class="iig-sub" data-he="באייפון היא לא עובדת. יש לך טלפון אנדרואיד? פתח בו את אותו קישור." data-en="It does not work on iPhone. Got an Android phone? Open the same link there."></p>
+      <div id="iigDemoSlot"></div>
     </div>
   </div>
   <script>
     (function () {
-      var u = navigator.userAgent || '';
-      var ios = /iPhone|iPod/.test(u) || (/iPad/.test(u)) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
-      var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-      if (!ios || standalone) return;
-      try { if (sessionStorage.getItem('iig_skip') === '1') return; } catch (e) {}
+      var root = document.documentElement;
+      if (!root.classList.contains('real-ios')) return;
+      try {
+        var lic = JSON.parse(localStorage.getItem('magic_license_state_v3') || '{}');
+        if (lic && (lic.status === 'approved' || lic.status === 'trial')) return;
+      } catch (e) {}
+      root.classList.add('ios-android-only');
       var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
       var langs = [].concat(navigator.languages || [], navigator.language || []);
       var he = /^(Asia\/Jerusalem|Asia\/Tel_Aviv)$/.test(tz) || langs.some(function (l) { return /^(he|iw)/i.test(l); });
       var gate = document.getElementById('iosInstallGate');
       gate.dir = he ? 'rtl' : 'ltr';
       [].forEach.call(gate.querySelectorAll('[data-he]'), function (el) { el.textContent = he ? el.getAttribute('data-he') : el.getAttribute('data-en'); });
-      if (/CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram/.test(u)) document.getElementById('iigNotSafari').style.display = '';
       gate.style.display = 'flex';
-      document.getElementById('iigSkip').onclick = function () {
-        try { sessionStorage.setItem('iig_skip', '1'); } catch (e) {}
-        gate.style.display = 'none';
-      };
+      // כפתור ההדגמה ושדה הקוד עוברים ממסך ההרשמה לכאן
+      document.addEventListener('DOMContentLoaded', function () {
+        var slot = document.getElementById('iigDemoSlot');
+        slot.appendChild(document.getElementById('tryDemoBtn'));
+        slot.appendChild(document.getElementById('tryDemoCode'));
+      });
     })();
   </script>
 
@@ -177,7 +174,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
       <div class="guide-body">
         <details open>
           <summary>🚀 התחלה מהירה</summary>
-          <p>1. בוחרים את הטלפון שלך: Samsung, Pixel, Xiaomi או iPhone, ואת הדגם.<br>2. מגדירים בהגדרות מה שרוצים.<br>3. לוחצים <b>"שמור וסגור"</b> ובוחרים סוג נעילה: קוד 4 או 6 ספרות, סיסמה, דפוס או החלקה.<br>4. מסך הנעילה מוכן. נותנים את הטלפון לצופה.</p>
+          <p>1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi, ואת הדגם.<br>2. מגדירים בהגדרות מה שרוצים.<br>3. לוחצים <b>"שמור וסגור"</b> ובוחרים סוג נעילה: קוד 4 או 6 ספרות, סיסמה, דפוס או החלקה.<br>4. מסך הנעילה מוכן. נותנים את הטלפון לצופה.</p>
         </details>
         <details>
           <summary>🔐 איך חוזרים להגדרות (בסתר)</summary>
@@ -197,11 +194,11 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         </details>
         <details>
           <summary>🏠 אחרי הפתיחה: מסך הבית</summary>
-          <p>באנדרואיד: הטלפון יוצא באמת למסך הבית האמיתי שלך.<br>באייפון: אפל לא מאפשרת לאף אפליקציה לצאת לבד למסך הבית, לכן מוצג צילום של מסך הבית שלך - עם השעה והסוללה האמיתיות למעלה.<br>פעם אחת: במסך הבית לוחצים צד + עוצמה למעלה, ואז לשונית פתיחה ← "בחר צילום של מסך הבית שלך".</p>
+          <p>הטלפון יוצא באמת למסך הבית האמיתי שלך.</p>
         </details>
         <details>
           <summary>🎧 קריאה בזמן אמת</summary>
-          <p>1. אוזניית בלוטות' אחת באוזן, מחוברת לטלפון. בהגדרות: "🔊 בדיקת אוזנייה".<br>2. נותנים לצופה את הטלפון ומסתובבים עם הגב: "תקליד קוד, ספרה אחרי ספרה".<br>3. כל ספרה נלחשת לך באוזנייה ברגע שהיא נלחצת - אומרים אותה בקול, לאט.<br>💡 באנדרואיד: בלי אוזנייה הטלפון שותק לגמרי. באייפון: בודקים אוזנייה לפני כל הופעה.</p>
+          <p>1. אוזניית בלוטות' אחת באוזן, מחוברת לטלפון. בהגדרות: "🔊 בדיקת אוזנייה".<br>2. נותנים לצופה את הטלפון ומסתובבים עם הגב: "תקליד קוד, ספרה אחרי ספרה".<br>3. כל ספרה נלחשת לך באוזנייה ברגע שהיא נלחצת - אומרים אותה בקול, לאט.<br>💡 בלי אוזנייה הטלפון שותק לגמרי.</p>
         </details>
         <details>
           <summary>🎂 תאריך לידה</summary>          <p>1. אומרים לצופה: "תחשוב על מישהו שאתה אוהב, ותקליד כקוד את תאריך הלידה שלו: יום, חודש ושנה - 6 ספרות. אל תגיד לי של מי." (15 במרץ 1992 = 150392)<br>2. לחיצה ארוכה במסך: מתחת לקוד מופיעים מזל, גיל ויום בשבוע.<br>3. אם כתוב "❌ לא תאריך" - הצופה לא הקליד תאריך: עוברים לחשיפה רגילה של הקוד.<br>4. סדר החשיפה: קודם מי זה לפי הגיל ("מישהו צעיר... הילד שלך?"), אחר כך המזל, ובסוף היום שבו נולד.<br>💡 לעולם לא חושפים את התאריך עצמו - ככה זה קריאת מחשבות ולא "ראית את הקוד".</p>
@@ -392,7 +389,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
               <circle cx="24" cy="36.5" r="3.2" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2"/>
             </svg>
           </div>
-          <h2 class="split-title">אנדרואיד</h2>
+          <h2 class="split-title">בחר את הטלפון שלך</h2>
           <div class="split-brands">
             <button type="button" class="split-brand" data-brand="samsung">Samsung</button>
             <button type="button" class="split-brand" data-brand="pixel">Pixel</button>
@@ -718,7 +715,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
               <input type="file" id="predictPaperFileInput" accept="image/*" capture="environment" hidden>
             </label>
             <div class="toggle-sub-desc live-read-status" id="predictPaperStatus"></div>
-            <label class="config-label">שפת הזיהוי</label>
+            <label class="config-label gp-lang-label">שפת הזיהוי</label>
             <div class="segmented-row voice-lang-selector">
               <button type="button" class="seg-pill" data-vlang="he">עברית</button>
               <button type="button" class="seg-pill" data-vlang="en">English</button>

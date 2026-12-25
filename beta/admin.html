@@ -608,11 +608,6 @@
               <span class="mono link-text" id="androidLink"></span>
               <button type="button" class="btn btn-ghost" data-copy="androidLink">העתק</button>
             </div>
-            <div class="link-row">
-              <span class="link-label">🍎 אייפון</span>
-              <span class="mono link-text" id="iosLink"></span>
-              <button type="button" class="btn btn-ghost" data-copy="iosLink">העתק</button>
-            </div>
             <div>
               <label class="field-label" for="inviteTemplate">הודעת ההזמנה</label>
               <textarea class="input-field" id="inviteTemplate"></textarea>
@@ -713,31 +708,32 @@
       'היי {שם}! 🎉\n' +
       'הבקשה שלך אושרה והאפליקציה פתוחה ומוכנה לפעולה!\n\n' +
       '🪄 *איך מתחילים:*\n' +
-      '1. בוחרים Samsung או iPhone ואת הדגם.\n' +
+      '1. בוחרים את הטלפון שלך ואת הדגם.\n' +
       '2. בהגדרות יש 5 לשוניות: טריק, הצצה, מראה, אבטחה ועוד.\n' +
       '3. לוחצים "שמור וסגור", בוחרים סוג נעילה ונותנים את הטלפון לצופה.\n' +
       '4. *חזרה להגדרות בסתר:* לחיצה ארוכה של 3 שניות על השעון.\n\n' +
       '📖 בהגדרות יש כפתור *?* עם מדריך מלא לכל הטריקים.\n' +
       '💬 אשמח לשמוע מה דעתך דרך "שלח משוב" (לשונית עוד).\n\n' +
       'בהצלחה! ✨';
+    // נוסח ששמרת בעבר והבטיח אייפון - מתוקן לבד
+    const noIphone = (s) => s && s.replace('(אנדרואיד ואייפון)', '(אנדרואיד בלבד)').replace('(Android & iPhone)', '(Android only)').replace('סמסונג, אייפון,', 'סמסונג,').replace('Samsung, iPhone,', 'Samsung,');
     const INVITE_KEY = 'magic_admin_invite_template_v1';
     const ANDROID_LINK = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
-    const IOS_LINK = 'https://tzur2010.github.io/app-lockscreen/';
-    // עמוד התקנה חכם: מזהה אנדרואיד/אייפון ומראה רק את מה שצריך, צעד אחרי צעד
+    // עמוד התקנה חכם: צעד אחרי צעד (לאנדרואיד בלבד)
     const GET_LINK = 'https://tzur2010.github.io/app-lockscreen/get.html';
     const DEFAULT_INVITE =
       'היי! 🪄 מזמין אותך לנסות את Lockscreen - אפליקציית מסך נעילה לקוסמים.\n\n' +
-      '📲 התקנה (אנדרואיד ואייפון) - פותחים את הקישור ועוקבים אחרי ההוראות:\n' + GET_LINK + '\n\n' +
+      '📲 התקנה (אנדרואיד בלבד) - פותחים את הקישור ועוקבים אחרי ההוראות:\n' + GET_LINK + '\n\n' +
       'אחרי ההתקנה ממלאים שם וטלפון, ואני מאשר אותך 🙂';
 
     const VIP_TPL_KEY = 'admin_vip_template_v2'; // v2: נוסח מעודכן לגרסה 7.8
     const DEFAULT_VIP_TPL =
       'היי {שם}, מה שלומך? 🙂\n' +
-      'פיתחתי אפליקציה לקוסמים בשם *Lockscreen* - מסך נעילה מזויף שנראה בדיוק כמו של הטלפון שלך (סמסונג, אייפון, פיקסל ושיאומי).\n\n' +
+      'פיתחתי אפליקציה לקוסמים בשם *Lockscreen* - מסך נעילה מזויף שנראה בדיוק כמו של הטלפון שלך (סמסונג, פיקסל ושיאומי).\n\n' +
       '🔓 הצופה מקליד קוד סודי משלו - הטלפון נפתח בדיוק בקוד שהוא בחר, ואתה יודע אותו בסתר (נגיעה במסך, רטט בכיס, שעון חכם או טלפון שני).\n' +
       '🎂 ויש טריק *תאריך לידה*: הצופה מקליד תאריך לידה של מישהו שהוא אוהב - ואתה יודע מזל, גיל ובאיזה יום בשבוע נולד.\n\n' +
       'אשמח מאוד שתנסה - *בחינם, לתמיד*, בלי שום התחייבות. דעה של קוסם ברמה שלך שווה לי הרבה 🙏\n\n' +
-      '📲 התקנה בלחיצה (אנדרואיד ואייפון):\n{קישור}\n\n' +
+      '📲 התקנה בלחיצה (אנדרואיד בלבד):\n{קישור}\n\n' +
       '⭐ קוד ההזמנה האישי שלך: *{קוד}*\n' +
       '(בהרשמה לוחצים "יש לך קוד הזמנה?" - ונכנסים מיד)\n\n' +
       'כל שאלה - אני פה.';
@@ -746,17 +742,17 @@
     const VIP_TPL_KEY_EN = 'admin_vip_template_en_v2';
     const DEFAULT_VIP_TPL_EN =
       'Hi {name}! 🙂\n' +
-      'I\'ve built an app for magicians called *Lockscreen* - a fake lock screen that looks exactly like your own phone\'s (Samsung, iPhone, Pixel and Xiaomi).\n\n' +
+      'I\'ve built an app for magicians called *Lockscreen* - a fake lock screen that looks exactly like your own phone\'s (Samsung, Pixel and Xiaomi).\n\n' +
       '🔓 The spectator types their own secret passcode - the phone unlocks on exactly the code they chose, and you secretly know it (touch the screen, a buzz in your pocket, a smartwatch or a second phone).\n' +
       '🎂 Plus a *Birthday* trick: the spectator types the birthday of someone they love - and you know the star sign, the age and the weekday they were born.\n\n' +
       'I\'d love for you to try it - *free, forever*, no strings attached. The opinion of a magician at your level means a lot to me 🙏\n\n' +
-      '📲 One-tap install (Android & iPhone):\n{link}\n\n' +
+      '📲 One-tap install (Android only):\n{link}\n\n' +
       '⭐ Your personal invite code: *{code}*\n' +
       '(At sign-up tap "Have an invite code?" - and you\'re in right away)\n\n' +
       'Any questions - I\'m here.';
     const INVITE_EN =
       'Hi! 🪄 I\'d like to invite you to try Lockscreen - a lock screen app for magicians.\n\n' +
-      '📲 Install (Android & iPhone) - open the link and follow the steps:\n' + GET_LINK + '?lang=en\n\n' +
+      '📲 Install (Android only) - open the link and follow the steps:\n' + GET_LINK + '?lang=en\n\n' +
       'After installing, enter your name and phone number and you\'re in 🙂\n' +
       '(Tip: in the app, More tab → Language → English)';
 
@@ -1523,8 +1519,7 @@
     // ---------------- הזמנה ----------------
     $('androidLink').textContent = ANDROID_LINK;
     $('getLink').textContent = GET_LINK;
-    $('iosLink').textContent = IOS_LINK;
-    const getInvite = () => localStorage.getItem(INVITE_KEY) || DEFAULT_INVITE;
+    const getInvite = () => noIphone(localStorage.getItem(INVITE_KEY)) || DEFAULT_INVITE;
     $('inviteTemplate').value = getInvite();
 
     async function copyText(text, okMsg) {
@@ -1916,7 +1911,7 @@
     // ההודעה לקוסם VIP: הקישור כולל את הקוד, כך שעמוד ההתקנה מציג לו אותו עם כפתור העתקה
     const vipLang = () => ($('vipLang') && $('vipLang').value === 'en' ? 'en' : 'he');
     const getVipTemplate = (lang) =>
-      lang === 'en' ? localStorage.getItem(VIP_TPL_KEY_EN) || DEFAULT_VIP_TPL_EN : localStorage.getItem(VIP_TPL_KEY) || DEFAULT_VIP_TPL;
+      lang === 'en' ? noIphone(localStorage.getItem(VIP_TPL_KEY_EN)) || DEFAULT_VIP_TPL_EN : noIphone(localStorage.getItem(VIP_TPL_KEY)) || DEFAULT_VIP_TPL;
     function vipMessage(label, code, lang = 'he') {
       const first = String(label || '').trim().split(/\s+/)[0] || '';
       const link = `${GET_LINK}?c=${encodeURIComponent(code)}${lang === 'en' ? '&lang=en' : ''}`;

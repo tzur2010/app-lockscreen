@@ -160,7 +160,7 @@
     root = null;
     document.removeEventListener('keydown', onKey, true);
     var name = document.getElementById('regNameInput');
-    if (goForm && name && name.offsetParent) name.focus();
+    if (goForm && !document.documentElement.classList.contains('ios-android-only') && name && name.offsetParent) name.focus();
     else if (opener && opener.offsetParent) opener.focus();
   }
 
@@ -184,7 +184,7 @@
       document.head.appendChild(st);
     }
     var form = document.getElementById('regFormSection');
-    var canReg = !!(form && form.offsetParent);
+    var canReg = !!(form && form.offsetParent) && !document.documentElement.classList.contains('ios-android-only');
     root = document.createElement('div');
     root.id = 'tryDemo';
     root.dir = en ? 'ltr' : 'rtl';

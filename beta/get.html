@@ -30,8 +30,6 @@
     .note { font-size: 13px; color: #94a3b8; margin-top: 10px; }
     .warn { background: rgba(251,146,60,.1); border-color: rgba(251,146,60,.4); }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-    .tab { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: transparent; color: #cbd5e1; font: inherit; font-weight: 700; cursor: pointer; }
-    .tab.on { background: linear-gradient(135deg, #8b5cf6, #06b6d4); border-color: transparent; color: #fff; }
     .hide { display: none !important; }
     .foot { text-align: center; font-size: 12px; color: #64748b; margin-top: 18px; }
     .foot a { color: #94a3b8; }
@@ -53,11 +51,6 @@
     <div class="vip-sub" data-t="vipSub"></div>
   </div>
 
-  <div class="tabs" id="tabs">
-    <button type="button" class="tab" data-os="android">🤖 Android</button>
-    <button type="button" class="tab" data-os="ios">🍎 iPhone</button>
-  </div>
-
   <!-- אנדרואיד -->
   <section id="androidBox" class="hide">
     <div class="card">
@@ -76,23 +69,12 @@
     </div>
   </section>
 
-  <!-- אייפון -->
+  <!-- אייפון: האפליקציה לאנדרואיד בלבד -->
   <section id="iosBox" class="hide">
-    <div class="card warn hide" id="notSafari">
-      <h2 data-t="nsTitle"></h2>
-      <div style="font-size:14px; color:#cbd5e1;" data-t="nsText"></div>
+    <div class="card warn">
+      <h2 data-t="iosTitle"></h2>
+      <div style="font-size:14px; color:#cbd5e1;" data-t="iosText"></div>
       <button type="button" class="btn btn-soft" id="copyLinkBtn" style="margin-top:10px;" data-t="copyLink"></button>
-    </div>
-    <div class="card">
-      <h2 data-t="iStepsTitle"></h2>
-      <ol>
-        <li data-t="i1"></li>
-        <li data-t="i2"></li>
-        <li data-t="i3"></li>
-        <li data-t="i4"></li>
-        <li data-t="i5"></li>
-      </ol>
-      <a class="btn btn-main" id="openAppBtn" href="./" style="margin-top:12px;" data-t="openApp"></a>
     </div>
   </section>
 
@@ -127,16 +109,9 @@
         a3: 'אם מופיע "מטעמי אבטחה..." - לוחצים <b>"הגדרות"</b>, מדליקים <b>"אפשר ממקור זה"</b> וחוזרים אחורה.',
         a4: 'לוחצים <b>"התקן"</b>. אם Play Protect שואל - <b>"פרטים נוספים" ← "התקן בכל זאת"</b>.',
         a5: 'פותחים את <b>Lockscreen</b>, ממלאים שם וטלפון - וזהו 🎩',
-        nsTitle: '⚠️ צריך לפתוח את העמוד הזה ב-Safari',
-        nsText: 'באייפון מוסיפים את האפליקציה למסך הבית רק מ-Safari. מעתיקים את הקישור, פותחים את Safari ומדביקים בשורת הכתובת.',
+        iosTitle: '📱 האפליקציה לאנדרואיד בלבד',
+        iosText: 'היא לא עובדת באייפון. יש לך טלפון אנדרואיד? העתק את הקישור ופתח אותו שם.',
         copyLink: '📋 העתק קישור',
-        iStepsTitle: 'איך מתקינים באייפון (פעם אחת)',
-        i1: 'אם העמוד נפתח בתוך וואטסאפ - קודם לוחצים על סמל ה-<b>Safari</b> (מצפן) כדי לפתוח בספארי. ואז לוחצים <b>"פתח את Lockscreen"</b> למטה.',
-        i2: 'בעמוד שנפתח לוחצים על כפתור <b>השיתוף</b> (ריבוע עם חץ למעלה, בתחתית המסך).',
-        i3: 'גוללים ובוחרים <b>"הוסף למסך הבית"</b> ← <b>"הוסף"</b>.',
-        i4: 'פותחים את <b>Lockscreen</b> מהמסך הבית (לא מ-Safari) וממלאים שם וטלפון.',
-        i5: '📸 חשוב, פעם אחת: צלמו את מסך הבית שלכם (<b>צד + עוצמה למעלה</b>), ובאפליקציה: לשונית <b>🏠 פתיחה</b> ← <b>&quot;בחר צילום של מסך הבית שלך&quot;</b>. ככה אחרי הפתיחה הצופה רואה את מסך הבית שלכם 🎩',
-        openApp: '🍎 פתח את Lockscreen',
         fmTitle: '🎬 הדקה הראשונה - ככה מגיעים ל&quot;וואו&quot;',
         fm1: 'בוחרים את הטלפון <b>שלך</b> ואת הדגם.',
         fm2: 'לשונית <b>מראה</b> ← <b>&quot;בנה את המסך שלי מתמונה&quot;</b>. מצלמים את מסך הקוד שלך מטלפון אחר, והאפליקציה בונה אותו.',
@@ -161,16 +136,9 @@
         a3: 'If you see "For your security..." - tap <b>"Settings"</b>, turn on <b>"Allow from this source"</b> and go back.',
         a4: 'Tap <b>"Install"</b>. If Play Protect asks - <b>"More details" → "Install anyway"</b>.',
         a5: 'Open <b>Lockscreen</b>, enter your name and phone - done 🎩',
-        nsTitle: '⚠️ Open this page in Safari',
-        nsText: 'On iPhone you can add the app to the home screen only from Safari. Copy the link, open Safari and paste it in the address bar.',
+        iosTitle: '📱 Android phones only',
+        iosText: 'The app does not work on iPhone. Got an Android phone? Copy the link and open it there.',
         copyLink: '📋 Copy link',
-        iStepsTitle: 'How to install on iPhone (once)',
-        i1: 'If this page opened inside WhatsApp - first tap the <b>Safari</b> (compass) icon to open it in Safari. Then tap <b>"Open Lockscreen"</b> below.',
-        i2: 'On the page that opens tap the <b>Share</b> button (square with an up arrow, at the bottom).',
-        i3: 'Scroll and choose <b>"Add to Home Screen"</b> → <b>"Add"</b>.',
-        i4: 'Open <b>Lockscreen</b> from the home screen (not from Safari) and enter your name and phone.',
-        i5: '📸 Important, once: screenshot your home screen (<b>side + volume up</b>), then in the app: <b>🏠 Unlock</b> tab → <b>&quot;Pick a screenshot of your home screen&quot;</b>. That way, after unlocking, the spectator sees your home screen 🎩',
-        openApp: '🍎 Open Lockscreen',
         fmTitle: '🎬 Your first minute - straight to the &quot;wow&quot;',
         fm1: 'Pick <b>your</b> phone and model.',
         fm2: '<b>Look</b> tab → <b>&quot;Build my screen from a photo&quot;</b>. Photograph your PIN screen with another phone and the app builds it.',
@@ -186,9 +154,6 @@
     const params = new URLSearchParams(location.search);
     const ua = navigator.userAgent || '';
     const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-    const isAndroid = /Android/i.test(ua);
-    // באייפון: דפדפן בתוך אפליקציה (וואטסאפ/אינסטגרם/פייסבוק) או דפדפן שאינו Safari
-    const notSafari = isIOS && (/CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram|Line\//i.test(ua) || !/Safari/i.test(ua));
     // שפה: לפי הקישור (?lang=en), אחרת עברית לכל מי שבישראל (גם אם הטלפון באנגלית)
     let tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
@@ -214,7 +179,6 @@
     function showOs(os) {
       document.getElementById('androidBox').classList.toggle('hide', os !== 'android');
       document.getElementById('iosBox').classList.toggle('hide', os !== 'ios');
-      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.dataset.os === os));
     }
 
     async function copy(text, btn) {
@@ -238,12 +202,11 @@
       document.getElementById('vipCard').classList.remove('hide');
       document.getElementById('vipCode').textContent = validCode;
     }
-    document.getElementById('notSafari').classList.toggle('hide', !notSafari);
-    // בטלפון מכירים את סוג המכשיר - לא צריך לשונית בחירה
-    if (isAndroid || isIOS) document.getElementById('tabs').classList.add('hide');
+    // באייפון אין מה להתקין - מציגים רק את ההסבר
+    document.getElementById('firstMinute').classList.toggle('hide', isIOS);
+    document.getElementById('vipCard').classList.toggle('hide', isIOS || !validCode);
     showOs(isIOS ? 'ios' : 'android');
 
-    document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showOs(t.dataset.os)));
     document.getElementById('copyCodeBtn').addEventListener('click', (e) => copy(validCode, e.currentTarget));
     document.getElementById('copyLinkBtn').addEventListener('click', (e) => copy(location.href, e.currentTarget));
     document.getElementById('langBtn').addEventListener('click', () => {

@@ -31,6 +31,10 @@
   document.documentElement.dir = 'ltr';
 
   var D = {
+    'בחר את הטלפון שלך': 'Choose your phone',
+    '1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi, ואת הדגם.': '1. Choose your phone: Samsung, Pixel or Xiaomi, and the model.',
+    'הטלפון יוצא באמת למסך הבית האמיתי שלך.': 'The phone really exits to your real home screen.',
+    '💡 בלי אוזנייה הטלפון שותק לגמרי.': '💡 Without an earphone the phone stays completely silent.',
     // 📸 התמונה כבר הייתה שם (מופיע רק באפליקציה המותקנת)
     '📸 התמונה כבר הייתה שם': '📸 The photo was already there',
     'הצופה מקליד קוד שהוא בוחר. הטלפון נפתח, הוא פותח את הגלריה האמיתית - והתמונה האחרונה, שכאילו צולמה מוקדם יותר, היא פתק בכתב היד שלך עם בדיוק המספר שלו. בלי מיקרופון - עובד תמיד.': 'The spectator types any code they choose. The phone unlocks, they open the real Gallery - and the latest photo, which looks like it was taken earlier, is a handwritten note with exactly their number. No microphone needed.',

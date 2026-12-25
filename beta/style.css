@@ -3913,11 +3913,6 @@ html.real-ios .phone-container .camera-punch-hole { visibility: hidden !importan
 .iig-icon { font-size: 54px; margin-bottom: 10px; }
 .iig-title { font-size: 26px; font-weight: 800; margin: 0 0 10px; }
 .iig-sub { font-size: 15.5px; line-height: 1.6; color: rgba(255,255,255,.85); margin: 0 0 18px; }
-.iig-steps { text-align: start; margin: 0 0 18px; padding-inline-start: 24px; font-size: 16px; line-height: 1.55; }
-.iig-steps li { margin-bottom: 12px; background: rgba(255,255,255,.08); border-radius: 14px; padding: 10px 12px; }
-.iig-warn { font-size: 14px; color: #fde68a; background: rgba(250,204,21,.12); border-radius: 12px; padding: 8px 10px; margin: 0 0 14px; }
-.iig-demo { width: 100%; min-height: 50px; margin: 14px 0 2px; border-radius: 16px; border: 1.5px solid rgba(165, 180, 252, .6); background: rgba(99, 102, 241, .18); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
-.iig-skip { background: none; border: none; color: rgba(255,255,255,.55); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 8px; }
 /* הודעה: "פתיחה בכל קוד" כבתה בסתר */
 .force-off-notice { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 86px); z-index: 9500; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #3b2a06; border: 1px solid rgba(250,204,21,.55); color: #fde68a; font-size: 13.5px; font-weight: 600; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.4); direction: inherit; }
 .force-off-notice span { flex: 1; }
@@ -4547,3 +4542,10 @@ html.real-ios.ios-band .phone-container .fake-homescreen.has-custom-image { back
 /* באנגלית: חץ החזרה בצד שמאל ופונה שמאלה */
 html[lang="en"] .samsung-back-btn { margin-left: 0 !important; margin-right: auto !important; }
 html[lang="en"] .samsung-back-btn svg { transform: scaleX(-1); }
+
+/* אנדרואיד בלבד: בוחרים רק בין טלפוני אנדרואיד. (מי שכבר קיבל גישה באייפון עדיין רואה את שתי האפשרויות) */
+html:not(.real-ios) .split-ios { display: none; }
+html:not(.real-ios) .split-divider, html:not(.real-ios) .split-samsung .split-badge { display: none; }
+html:not(.real-ios) .split-samsung { pointer-events: none; cursor: default; } /* רק הכפתורים נלחצים, לא הרקע */
+html:not(.real-ios) .split-brands { pointer-events: auto; flex-direction: column; align-items: stretch; width: min(280px, 74vw); gap: 12px; margin-top: 22px; }
+html:not(.real-ios) .split-brand { min-height: 58px; font-size: 18px; }

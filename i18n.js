@@ -32,7 +32,7 @@
 
   var D = {
     'בחר את הטלפון שלך': 'Choose your phone',
-    '1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi, ואת הדגם.': '1. Choose your phone: Samsung, Pixel or Xiaomi, and the model.',
+    '1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi (גם Redmi ו-POCO), ואת הדגם.': '1. Choose your phone: Samsung, Pixel or Xiaomi (Redmi and POCO too), and the model.',
     'הטלפון יוצא באמת למסך הבית האמיתי שלך.': 'The phone really exits to your real home screen.',
     '💡 בלי אוזנייה הטלפון שותק לגמרי.': '💡 Without an earphone the phone stays completely silent.',
     // 📸 התמונה כבר הייתה שם (מופיע רק באפליקציה המותקנת)

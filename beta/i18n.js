@@ -78,17 +78,20 @@
     'הצצה מרחוק': 'Remote peek',
     'תרגול': 'Practice',
     '🔢 שלח את המספר לקישור שלי': '🔢 Send the number to my link',
-    'כל קוד PIN שהצופה מקליד נשלח לקישור הפרטי שלך. שני רטטים קצרים = הגיע. רטט ארוך = לא הגיע. לכבות אחרי ההופעה.': 'Every PIN the spectator types is sent to your private link. Two short buzzes = it arrived. One long buzz = it did not. Turn it off after the show.',
+    'המספר שהצופה מקליד נשלח לקישור הפרטי שלך. שני רטטים קצרים = הגיע. רטט ארוך = לא הגיע. לכבות אחרי ההופעה.': 'The number the spectator types is sent to your private link. Two short buzzes = it arrived. One long buzz = it did not. Turn it off after the show.',
     'הדבק כאן את הקישור': 'Paste the link here',
     'חבר': 'Connect',
     'מה כתוב עכשיו?': 'What does it say now?',
     'חזרה למספר ההתחלתי': 'Back to the first number',
     'ביטול החיבור': 'Disconnect',
+    'איזה מספר לשלוח': 'Which number to send',
+    'כל פעם': 'All',
+    'כל מספר נשלח, והאחרון הוא זה שנשאר.': 'Every number is sent, and the last one stays.',
     'כבוי': 'Off',
     'נותק': 'Disconnected',
     'רגע...': 'One moment...',
     'קודם מדביקים את הקישור': 'Paste the link first',
-    'דלוק. כל קוד שיוקלד יישלח.': 'On. Every typed code will be sent.',
+    'דלוק': 'On',
     'הקישור לא נכון': 'Wrong link',
     'הקישור לא שלם. צריך להעתיק את כולו.': 'The link is incomplete. Copy all of it.',
     'נגמרו השינויים להיום': 'No changes left for today',
@@ -717,10 +720,13 @@
   };
 
   var ORD = { 'הראשון': '1st', 'השני': '2nd', 'השלישי': '3rd', 'הרביעי': '4th', 'החמישי': '5th' };
+  var NTH = { 'הראשונה': 'first', 'השנייה': 'second', 'השלישית': 'third', 'הרביעית': 'fourth', 'החמישית': 'fifth' };
   var KIND = { 'קוד': 'Code', 'סיסמה': 'Password', 'דפוס': 'Pattern' };
 
   // טקסטים עם מספרים / ערכים משתנים
   var R = [
+    [/^רק המספר מהפעם (\S+) יישלח\.$/, function (m, o) { return 'Only the number from the ' + NTH[o] + ' time is sent.'; }],
+    [/^שים לב: הטלפון נפתח כבר בפעם (\S+), אז המספר לא יישלח\.$/, function (m, o) { return 'Note: the phone already opens the ' + NTH[o] + ' time, so the number will not be sent.'; }],
     [/^רשמי \((.+)\)$/, 'Official ($1)'],
     [/^(קוד|סיסמה|דפוס) · (.*)$/, function (m, k, t) { return KIND[k] + ' · ' + t; }],
     [/^גרסה מותקנת: (\S+) · 🧪 בודק בטא$/, 'Installed version: $1 · 🧪 Beta tester'],

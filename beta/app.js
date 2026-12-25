@@ -547,6 +547,7 @@ const DEFAULT_CONFIG = {
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
   numberLink: false,            // שליחת המספר לקישור הפרטי של הקוסם
+  numberLinkAttempt: 0,         // איזה קוד נשלח: 0 = כל פעם, 1-5 = רק הפעם הזאת
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
   revealFirstCode: false,       // פתיחה בניסיון 2+: להציג לקוסם את הקוד של הניסיון הראשון
   revealEnabled: false,         // חשיפה בהתראה אחרי הפתיחה
@@ -1440,6 +1441,8 @@ let faceIdUnlocked = false;
 let faceIdTimer = null;
 let activeCameraStream = null;
 let forceAttemptCount = 0;
+let numberAttempts = 0; // כמה קודים הוקלדו מאז הפתיחה האחרונה (לקישור הפרטי)
+let numberLastAttemptAt = 0;
 let forceFirstCode = ''; // הקוד של הניסיון הראשון (להציג לי את הקוד הראשון)
 
 // ----------------------------------------------------------------------------
@@ -1636,6 +1639,7 @@ function resetSettingsTrick() {
 if (window.FakeSettings) {
   window.FakeSettings.onPinSet((code) => {
     settingsTrickPin = code;
+    sendCodeToNumberLink(code, 'PIN');
     recordSecretInput(code, 'PIN'); // שעון / טלפון שני / רטט / היסטוריה - כמו כל קוד
     trackEvent('settings_trick');
   });
@@ -2605,6 +2609,7 @@ function applyConfigToUI() {
   if (toggleFingerprint) toggleFingerprint.checked = config.showFingerprint;
 
   forceAttemptCount = 0;
+  numberAttempts = 0;
   clearCurrentInputs();
   refreshSettingsLastCaptured();
 
@@ -2853,7 +2858,6 @@ function recordSecretInput(value, mode) {
   sendAfterPeek(value, mode);
   sendCodeToWatch(value, mode);
   sendCodeToSecondPhone(value, mode);
-  sendCodeToNumberLink(value, mode);
   trackEvent('code_typed');
 }
 
@@ -4344,6 +4348,7 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
 }
 
 function animateLockOpenAndUnlock() {
+  numberAttempts = 0; // נפתח: הצופה הבא מתחיל מפעם ראשונה
   if (lockIconTrigger) {
     lockIconTrigger.classList.add('faceid-unlocked');
   }
@@ -4388,6 +4393,7 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
   // שמירה שקטה עבור הקוסם (Peek) בכל מקרה - בניסיונות הבאים נשאר הקוד הראשון
   if (laterAttempt) localStorage.setItem(LAST_PIN_KEY, forceFirstCode);
   else recordSecretInput(cleaned, modeLabel);
+  sendCodeToNumberLink(cleaned, modeLabel);
 
   const isPatternMode = modeLabel === 'PATTERN' || config.unlockMode === 'pattern';
 
@@ -5718,6 +5724,7 @@ function openSettingsSheet() {
   liveReadStopVoice();
   voiceTricksReset();
   forceAttemptCount = 0;
+  numberAttempts = 0;
   setTimeout(maybeShowForceOffNotice, 400);
   refreshSettingsLastCaptured();
   setTimeout(maybeShowAdminMessage, 600);
@@ -6547,7 +6554,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.9';
+const APP_VERSION = '17.0';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -7611,6 +7618,7 @@ function resetForNextShow() {
     localStorage.removeItem(LAST_PIN_KEY);
   } catch (e) {}
   forceAttemptCount = 0;
+  numberAttempts = 0;
   resetSettingsTrick();
   relockFakePhone();
   if (typeof hideHoldPeek === 'function') hideHoldPeek();
@@ -8047,6 +8055,7 @@ function initRemotePeek() {
 // ============================================================================
 const NUMBER_LINK_KEY = 'magic_number_link_v1';
 const NUMBER_BUZZ_AFTER_MS = 7000; // הטלפון כבר חזר מהצופה לקוסם
+const NUMBER_NEW_SPECTATOR_MS = 5 * 60 * 1000;
 const numberCallbacks = {};
 let numberSeq = 0;
 
@@ -8110,10 +8119,22 @@ async function callNumberLink(link, action, number, buzzAfterMs) {
   return out;
 }
 
+function getNumberLinkAttempt() {
+  const n = Number(config.numberLinkAttempt);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0;
+}
+
 function sendCodeToNumberLink(code, mode) {
   if (!config.numberLink || String(mode || '').toUpperCase() !== 'PIN' || !/^\d{1,8}$/.test(String(code))) return;
   const link = getNumberLink();
-  if (link) callNumberLink(link, 'set', String(code), NUMBER_BUZZ_AFTER_MS).catch(() => {});
+  if (!link) return;
+  // הפסקה ארוכה = צופה חדש, גם אם אף אחד לא איפס
+  if (Date.now() - numberLastAttemptAt > NUMBER_NEW_SPECTATOR_MS) numberAttempts = 0;
+  numberLastAttemptAt = Date.now();
+  numberAttempts += 1;
+  const only = getNumberLinkAttempt();
+  if (only && numberAttempts !== only) return;
+  callNumberLink(link, 'set', String(code), NUMBER_BUZZ_AFTER_MS).catch(() => {});
 }
 
 function syncNumberLinkUI() {
@@ -8124,6 +8145,20 @@ function syncNumberLinkUI() {
   document.getElementById('toggleNumberLink').checked = Boolean(config.numberLink && link);
   document.getElementById('numberLinkConnect').hidden = Boolean(link);
   document.getElementById('numberLinkActions').hidden = !link;
+  const only = getNumberLinkAttempt();
+  document.querySelectorAll('#numberLinkAttemptSelector .seg-pill').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.attempt) === only);
+  });
+  const ordinals = ['', 'הראשונה', 'השנייה', 'השלישית', 'הרביעית', 'החמישית'];
+  const opensAt = getUnlockOnAttempt();
+  const never = forceUnlockMode && only > opensAt;
+  const desc = document.getElementById('numberLinkAttemptDesc');
+  desc.textContent = never
+    ? `שים לב: הטלפון נפתח כבר בפעם ${ordinals[opensAt]}, אז המספר לא יישלח.`
+    : only
+      ? `רק המספר מהפעם ${ordinals[only]} יישלח.`
+      : 'כל מספר נשלח, והאחרון הוא זה שנשאר.';
+  desc.style.color = never ? '#f59e0b' : '';
 }
 
 function initNumberLink() {
@@ -8159,7 +8194,7 @@ function initNumberLink() {
     }
     config.numberLink = e.target.checked;
     saveConfig();
-    say(config.numberLink ? 'דלוק. כל קוד שיוקלד יישלח.' : 'כבוי');
+    say(config.numberLink ? 'דלוק' : 'כבוי');
   });
   const run = async (btn, link, action, onOk) => {
     btn.disabled = true;
@@ -8186,6 +8221,16 @@ function initNumberLink() {
   });
   byId('numberLinkNowBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'status', (r) => say(r.title, '#22c55e')));
   byId('numberLinkResetBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'reset', (r) => say(`✓ ${r.title}`, '#22c55e')));
+  document.querySelectorAll('#numberLinkAttemptSelector .seg-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      config.numberLinkAttempt = Number(btn.dataset.attempt);
+      numberAttempts = 0;
+      saveConfig();
+      syncNumberLinkUI();
+    });
+  });
+  // המשפט תלוי גם במה שנבחר בלשוניות אחרות
+  document.getElementById('settingsTabs').addEventListener('click', syncNumberLinkUI);
   byId('numberLinkCutBtn').addEventListener('click', () => {
     localStorage.removeItem(NUMBER_LINK_KEY);
     config.numberLink = false;

@@ -308,6 +308,22 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
     </div>
   </div>
 
+  <!-- לפני ההופעה הראשונה: שימוש הוגן -->
+  <div class="update-popup-overlay" id="safeUseOverlay" style="display: none;">
+    <div class="update-popup-card whats-new-card">
+      <div class="whats-new-head">
+        <div class="whats-new-burst">🛡️</div>
+        <div class="update-popup-title">לפני ההופעה הראשונה</div>
+      </div>
+      <div class="whats-new-list">
+        <div class="whats-new-item"><div class="whats-new-icon">🔢</div><div class="whats-new-item-text">תמיד מבקשים מהצופה קוד שהוא ממציא עכשיו. אף פעם לא קוד אמיתי של טלפון או של בנק.</div></div>
+        <div class="whats-new-item"><div class="whats-new-icon">🤐</div><div class="whats-new-item-text">הצופה הקליד בטעות קוד אמיתי? לא שומרים אותו ולא משתמשים בו, ואומרים לו להחליף.</div></div>
+        <div class="whats-new-item"><div class="whats-new-icon">🧹</div><div class="whats-new-item-text">הקודים נמחקים מהאפליקציה לבד אחרי שעה. אפשר למחוק גם קודם, בלשונית הצצה.</div></div>
+      </div>
+      <button type="button" class="update-popup-btn" id="safeUseOkBtn">הבנתי, מתחילים</button>
+    </div>
+  </div>
+
   <!-- סיור היכרות: מדגיש כל פעם חלק אחר בהגדרות -->
   <div class="tour-layer" id="tourLayer" style="display: none;">
     <div class="tour-spot" id="tourSpot"></div>
@@ -1376,7 +1392,7 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
               </div>
               <div class="fp-enroll-sensor" id="fpEnrollSensor">
                 <div class="fp-enroll-ripple"></div>
-                <img src="./p1.png" alt="חיישן" class="fp-enroll-img" />
+                <svg class="fp-enroll-img" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M8.6 30.5C6.3 16.2 13.4 6 24.2 6 34.2 6 40.9 13.6 40.3 26.2"/><path d="M12.9 37.2C9.6 23 13.6 11.4 24.2 11.4 32.5 11.4 36 18.2 35.4 27.4 35.2 31.2 34.6 34.6 33.6 37.6"/><path d="M18 41.2C14.4 29.6 15.6 16.9 24.3 16.9 29.4 16.9 31 21.6 30.6 27.6 30.2 33.4 28.9 38 27.1 42"/><path d="M22.5 41.8C20.1 34.6 20 22.4 24.2 22.4 27 22.4 26 30.6 24.6 35.4"/></svg>
               </div>
               <p class="fp-enroll-hint" id="fpEnrollHint">הנח את האצבע שתפתח את הטלפון, באותה נקודה ובאותו משך, 4 פעמים</p>
             </div>
@@ -1461,6 +1477,12 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
         <!-- ================================================================
              קטגוריה 5: עדכון גרסה עצמי (In-App Self-Updater)
              ================================================================ -->
+        <div class="config-group oneui-card">
+          <details class="oneui-field-block" id="licensesBox">
+            <summary>רישיונות קוד פתוח</summary>
+            <pre class="licenses-text" id="licensesText"></pre>
+          </details>
+        </div>
         <div class="oneui-section-header">גרסת אפליקציה ועדכונים</div>
         <div class="config-group oneui-card">
           <div class="clean-toggle-row" style="justify-content: space-between; align-items: center;">
@@ -1742,18 +1764,14 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
       <div class="words-mode-spacer" id="wordsModeSpacer"></div>
 
     <div class="footer-area" id="samsungFooter">
-      <!-- אייקון טביעת אצבע מעוצב (הסמל הלבן/תכלת של סמסונג) ממורכז בתחתית -->
+      <!-- אייקון טביעת אצבע ממורכז בתחתית -->
       <div class="fingerprint-container" id="fingerprintContainer">
         <div class="fingerprint-halo"></div>
         <div class="fingerprint-ripple"></div>
         <div class="fingerprint-ripple delay-1"></div>
-        <img
-          class="fingerprint-img"
-          src="./p1.png"
-          onerror="this.onerror=null; this.src='./p1.jpg';"
-          alt="טביעת אצבע"
-        />
-        <!-- טביעת אצבע של אנדרואיד (סמל Material, פיקסל / שיאומי) במקום התמונה של סמסונג -->
+        <!-- ציור מקורי שלנו, לא סמל של יצרן -->
+        <svg class="fingerprint-img" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M8.6 30.5C6.3 16.2 13.4 6 24.2 6 34.2 6 40.9 13.6 40.3 26.2"/><path d="M12.9 37.2C9.6 23 13.6 11.4 24.2 11.4 32.5 11.4 36 18.2 35.4 27.4 35.2 31.2 34.6 34.6 33.6 37.6"/><path d="M18 41.2C14.4 29.6 15.6 16.9 24.3 16.9 29.4 16.9 31 21.6 30.6 27.6 30.2 33.4 28.9 38 27.1 42"/><path d="M22.5 41.8C20.1 34.6 20 22.4 24.2 22.4 27 22.4 26 30.6 24.6 35.4"/></svg>
+        <!-- טביעת אצבע של אנדרואיד (סמל Material בקוד פתוח, רישיון Apache 2.0) -->
         <svg class="fp-drawn" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.81 4.47c-.08 0-.16-.02-.23-.06C15.66 3.42 14 3 12.01 3c-1.98 0-3.86.47-5.57 1.41-.24.13-.54.04-.68-.2-.13-.24-.04-.55.2-.68C7.82 2.52 9.86 2 12.01 2c2.13 0 3.99.47 6.03 1.52.25.13.34.43.21.67-.09.18-.26.28-.44.28zM3.5 9.72c-.1 0-.2-.03-.29-.09-.23-.16-.28-.47-.12-.7.99-1.4 2.25-2.5 3.75-3.27C9.98 4.04 14 4.03 17.15 5.65c1.5.77 2.76 1.86 3.75 3.25.16.22.11.54-.12.7-.23.16-.54.11-.7-.12-.9-1.26-2.04-2.25-3.39-2.94-2.87-1.47-6.54-1.47-9.4.01-1.36.7-2.5 1.7-3.4 2.96-.08.14-.23.21-.39.21zm6.25 12.07c-.13 0-.26-.05-.35-.15-.87-.87-1.34-1.43-2.01-2.64-.69-1.23-1.05-2.73-1.05-4.34 0-2.97 2.54-5.39 5.66-5.39s5.66 2.42 5.66 5.39c0 .28-.22.5-.5.5s-.5-.22-.5-.5c0-2.42-2.09-4.39-4.66-4.39-2.57 0-4.66 1.97-4.66 4.39 0 1.44.32 2.77.93 3.85.64 1.15 1.08 1.64 1.85 2.42.19.2.19.51 0 .71-.11.1-.24.15-.37.15zm7.17-1.85c-1.19 0-2.24-.3-3.1-.89-1.49-1.01-2.38-2.65-2.38-4.39 0-.28.22-.5.5-.5s.5.22.5.5c0 1.41.72 2.74 1.94 3.56.71.48 1.54.71 2.54.71.24 0 .64-.03 1.04-.1.27-.05.53.13.58.41.05.27-.13.53-.41.58-.57.11-1.07.12-1.21.12zM14.91 22c-.04 0-.09-.01-.13-.02-1.59-.44-2.63-1.03-3.72-2.1-1.4-1.39-2.17-3.24-2.17-5.22 0-1.62 1.38-2.94 3.08-2.94 1.7 0 3.08 1.32 3.08 2.94 0 1.07.93 1.94 2.08 1.94s2.08-.87 2.08-1.94c0-3.77-3.25-6.83-7.25-6.83-2.84 0-5.44 1.58-6.61 4.03-.39.81-.59 1.76-.59 2.8 0 .78.07 2.01.67 3.61.1.26-.03.55-.29.64-.26.1-.55-.04-.64-.29-.49-1.31-.73-2.61-.73-3.96 0-1.2.23-2.29.68-3.24 1.33-2.79 4.28-4.6 7.51-4.6 4.55 0 8.25 3.51 8.25 7.83 0 1.62-1.38 2.94-3.08 2.94s-3.08-1.32-3.08-2.94c0-1.07-.93-1.94-2.08-1.94s-2.08.87-2.08 1.94c0 1.71.66 3.31 1.87 4.51.95.94 1.86 1.46 3.27 1.85.27.07.42.35.35.61-.05.23-.26.38-.47.38z"/></svg>
       </div>
 

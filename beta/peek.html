@@ -151,6 +151,15 @@
 
       function show(data) {
         if (!data || !data.code) return;
+        if (data.mode === 'CLEARED') { // הקוד נמחק אוטומטית אחרי שעה
+          lastAt = Number(data.at) || lastAt;
+          history = [];
+          $('history').innerHTML = '';
+          $('code').style.display = 'none';
+          $('mode').textContent = '';
+          $('wait').style.display = '';
+          return;
+        }
         var at = Number(data.at) || 0;
         if (at && at <= lastAt) return;
         lastAt = at;

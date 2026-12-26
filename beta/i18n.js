@@ -31,6 +31,12 @@
   document.documentElement.dir = 'ltr';
 
   var D = {
+    'לפני ההופעה הראשונה': 'Before your first show',
+    'תמיד מבקשים מהצופה קוד שהוא ממציא עכשיו. אף פעם לא קוד אמיתי של טלפון או של בנק.': 'Always ask the spectator to make up a code on the spot. Never a real phone or bank code.',
+    'הצופה הקליד בטעות קוד אמיתי? לא שומרים אותו ולא משתמשים בו, ואומרים לו להחליף.': 'They typed a real code by mistake? Do not keep it or use it, and tell them to change it.',
+    'הקודים נמחקים מהאפליקציה לבד אחרי שעה. אפשר למחוק גם קודם, בלשונית הצצה.': 'Codes delete themselves from the app after one hour. You can also clear them earlier, in the Peek tab.',
+    'הבנתי, מתחילים': 'Got it, start',
+    'רישיונות קוד פתוח': 'Open source licenses',
     'בחר את הטלפון שלך': 'Choose your phone',
     '1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi (גם Redmi ו-POCO), ואת הדגם.': '1. Choose your phone: Samsung, Pixel or Xiaomi (Redmi and POCO too), and the model.',
     'הטלפון יוצא באמת למסך הבית האמיתי שלך.': 'The phone really exits to your real home screen.',

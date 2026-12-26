@@ -1,5 +1,5 @@
 // להעלות את המספר בכל עדכון כדי לנקות מטמון ישן
-const CACHE_NAME = 'magic-lockscreen-v17.2';
+const CACHE_NAME = 'magic-lockscreen-v17.3';
 const ASSETS = [
   './',
   './index.html',
@@ -11,8 +11,7 @@ const ASSETS = [
   './try-demo.js',
   './fake-settings.css',
   './firebase-config.js',
-  './manifest.json',
-  './p1.png'
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {

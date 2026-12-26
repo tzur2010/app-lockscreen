@@ -4551,3 +4551,17 @@ html:not(.real-ios) .split-brands { pointer-events: auto; flex-direction: column
 html:not(.real-ios) .split-brand { min-height: 58px; font-size: 18px; }
 
 #numberLinkCard[hidden], #numberLinkCard [hidden] { display: none !important; }
+
+/* מקשים: בלי זום בשתי אצבעות, כדי שהקלדה בשני אגודלים לא תתבטל */
+.phone-container .key-btn { touch-action: none; }
+
+/* טלפונים קצרים או תצוגה מוגדלת: החץ למטה יושב בשורה של טביעת האצבע ולא נחתך */
+@media (max-height: 690px) {
+  .phone-container:not(.theme-ios):not(.look-photo) .bottom-bar { position: absolute; left: 0; right: 0; bottom: 22px; pointer-events: none; }
+  .phone-container:not(.theme-ios):not(.look-photo) .samsung-back-btn { pointer-events: auto; }
+}
+@media (max-height: 610px) {
+  .phone-container:not(.theme-ios):not(.look-on) .keypad { gap: 8px 20px; }
+  .phone-container:not(.theme-ios):not(.look-on) .key-btn { width: 56px; height: 56px; }
+  .phone-container:not(.theme-ios):not(.look-on) .key-number { font-size: 26px; }
+}

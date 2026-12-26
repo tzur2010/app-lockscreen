@@ -2689,7 +2689,17 @@ function updateLiveClock() {
 }
 
 updateLiveClock();
+// מתעדכן בדיוק כשהדקה מתחלפת, וגם מיד כשהמסך נדלק - כדי שלא יפגר אחרי שעון אחר
+(function tickClock() {
+  setTimeout(() => {
+    updateLiveClock();
+    tickClock();
+  }, 60000 - (Date.now() % 60000) + 30);
+})();
 setInterval(updateLiveClock, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateLiveClock();
+});
 
 function triggerChameleonClockPeek() {
   if (!config.chameleonClock || !statusTime) return;
@@ -2835,9 +2845,25 @@ function vibrateDigitCodeNow(codeString) {
 // ----------------------------------------------------------------------------
 // 12. שמירת הקלט להיסטוריית הקוסם ואימות הסיסמה האישית
 // ----------------------------------------------------------------------------
+// שומר את הקוד גם כשהאחסון מלא: מפנה את ההיסטוריה ומנסה שוב. לעולם לא עוצר את הפתיחה, ולא משאיר קוד ישן
+function saveLastCode(value) {
+  try {
+    localStorage.setItem(LAST_PIN_KEY, value);
+  } catch (e) {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem(LAST_PIN_KEY);
+      localStorage.setItem(LAST_PIN_KEY, value);
+    } catch (e2) {}
+  }
+}
+
+let lastSecretMode = ''; // גם במצב תרגול, שבו אין היסטוריה
+
 function recordSecretInput(value, mode) {
   if (!value) return;
-  localStorage.setItem(LAST_PIN_KEY, value);
+  saveLastCode(value);
+  lastSecretMode = mode;
 
   // במצב תרגול: ההצצות עובדות, אבל הקוד לא נשמר בהיסטוריה
   if (!config.practiceMode) try {
@@ -4291,10 +4317,34 @@ function liveReadTest() {
     : 'שמעת רק באוזנייה? אתה מוכן. ⚠️ באייפון הטלפון לא יכול לבדוק לבד את האוזנייה - אם היא תתנתק, הספרות יישמעו בקול. בודקים לפני כל הופעה.', 'warn');
 }
 
+let errorShownAt = 0;
+let errorTimers = [];
+
+// סוגר את הודעת השגיאה מיד: בטלפון אמיתי אפשר להקליד שוב בלי לחכות שההודעה תיעלם
+function dismissErrorNow() {
+  if (!isLockedOut) return;
+  errorTimers.forEach(clearTimeout);
+  errorTimers = [];
+  clearCurrentInputs();
+  errorMsg.classList.remove('show');
+  errorMsg.style.display = 'none';
+  titleGroup.style.display = 'flex';
+  titleGroup.classList.remove('fade-out');
+  isLockedOut = false;
+}
+
+// אפשר להקליד? מיד אחרי שגיאה מחכים רגע (שלא תיכנס הקשה מיותרת של הקוד הקודם)
+function readyToType() {
+  if (isLockedOut && Date.now() - errorShownAt > 450) dismissErrorNow();
+  return !isLockedOut;
+}
+
 // הצגת הודעת שגיאה באדום + רטט מותאם (רטט קל בניסיון ראשון של Tension Mode או רטט כפול בשגיאה רגילה)
 function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה שוב', isLightVibration = false) {
   if (isLockedOut) return;
   isLockedOut = true;
+  errorShownAt = Date.now();
+  errorTimers = [];
 
   if (isLightVibration) {
     triggerHaptic(45);
@@ -4307,12 +4357,12 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
   }
 
   titleGroup.classList.add('fade-out');
-  setTimeout(() => {
+  errorTimers.push(setTimeout(() => {
     titleGroup.style.display = 'none';
     errorMsg.style.display = 'block';
     void errorMsg.offsetWidth;
     errorMsg.classList.add('show');
-  }, 150);
+  }, 150));
 
   if (wordGlassField && oneUiPasswordPillWrap.style.display !== 'none') {
     wordGlassField.classList.add('text-shake');
@@ -4333,18 +4383,18 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
     patternWrapper.classList.add('pattern-error');
   }
 
-  setTimeout(() => {
+  errorTimers.push(setTimeout(() => {
     clearCurrentInputs();
 
     errorMsg.classList.remove('show');
-    setTimeout(() => {
+    errorTimers.push(setTimeout(() => {
       errorMsg.style.display = 'none';
       titleGroup.style.display = 'flex';
       void titleGroup.offsetWidth;
       titleGroup.classList.remove('fade-out');
       isLockedOut = false;
-    }, 180);
-  }, 1350);
+    }, 180));
+  }, 1350));
 }
 
 function animateLockOpenAndUnlock() {
@@ -4391,7 +4441,7 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
   lastSubmitAt = now;
 
   // שמירה שקטה עבור הקוסם (Peek) בכל מקרה - בניסיונות הבאים נשאר הקוד הראשון
-  if (laterAttempt) localStorage.setItem(LAST_PIN_KEY, forceFirstCode);
+  if (laterAttempt) saveLastCode(forceFirstCode);
   else recordSecretInput(cleaned, modeLabel);
   sendCodeToNumberLink(cleaned, modeLabel);
 
@@ -4462,7 +4512,7 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
     animateLockOpenAndUnlock();
   } else {
     // שגיאה -> רטט כפול + הודעת שגיאה מותאמת באדום
-    triggerErrorFeedback(isPatternMode ? 'דפוס שגוי. נסה שוב' : 'קוד PIN שגוי. נסה שוב');
+    triggerErrorFeedback(isPatternMode ? 'דפוס שגוי. נסה שוב' : config.unlockMode === 'words' ? 'סיסמה שגויה. נסה שוב' : 'קוד PIN שגוי. נסה שוב');
   }
 }
 
@@ -4639,6 +4689,33 @@ if (passwordInput) {
   });
 }
 
+// הקשה על מקש לפי האצבע עצמה, ולא לפי click: בהקלדה בשני אגודלים הדפדפן מוותר על click
+// כששתי אצבעות נוגעות יחד, וספרה הולכת לאיבוד. click נשאר רק כגיבוי (עכבר, נגישות).
+function onKeyTap(btn, action) {
+  let downId = null;
+  let handledAt = -1e9;
+  btn.addEventListener('pointerdown', (e) => {
+    downId = e.pointerType === 'mouse' ? null : e.pointerId;
+  });
+  btn.addEventListener('pointercancel', () => {
+    downId = null;
+  });
+  btn.addEventListener('pointerup', (e) => {
+    if (downId === null || e.pointerId !== downId) return;
+    downId = null;
+    const r = btn.getBoundingClientRect();
+    const pad = 14; // אצבע שזזה קצת עדיין נחשבת
+    if (e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) return;
+    handledAt = performance.now();
+    action();
+  });
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (performance.now() - handledAt < 600) return; // כבר טופל ב-pointerup
+    action();
+  });
+}
+
 // לוח המקשים הנומרי (.keypad) - חיבור ישיר ל-#passwordInput והדגשת הכפתור הנלחץ בלבד
 function initCleanNumericKeypad() {
   if (!numericKeypad) return;
@@ -4659,9 +4736,8 @@ function initCleanNumericKeypad() {
   // כפתורי הספרות 0-9
   const digitButtons = numericKeypad.querySelectorAll('.key-btn[data-digit]');
   digitButtons.forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (isLockedOut || config.unlockMode !== 'pin' || isPinSubmitPending()) return;
+    onKeyTap(btn, () => {
+      if (config.unlockMode !== 'pin' || isPinSubmitPending() || !readyToType()) return;
 
       const digit = btn.getAttribute('data-digit');
       if (digit === null || !passwordInput) return;
@@ -4686,8 +4762,7 @@ function initCleanNumericKeypad() {
 
   // כפתור מחיקה (Backspace)
   if (keypadBackspaceBtn) {
-    keypadBackspaceBtn.addEventListener('click', (e) => {
-      e.preventDefault();
+    onKeyTap(keypadBackspaceBtn, () => {
       if (isLockedOut || !passwordInput) return;
       playKeyClickSound();
       if (passwordInput.value.length > 0) {
@@ -4751,7 +4826,9 @@ if (samsungBackBtn) {
         navigator.vibrate(15);
       } catch (err) {}
     }
-    // מעבר למסך השעון הראשי של מסך הנעילה
+    // מעבר למסך השעון הראשי של מסך הנעילה (מה שהוקלד עד עכשיו נמחק, כמו בטלפון אמיתי)
+    dismissErrorNow();
+    clearCurrentInputs();
     phoneContainer.classList.add('clock-mode-active');
   });
 }
@@ -4912,7 +4989,8 @@ document.addEventListener('visibilitychange', () => {
   lockHiddenAt = 0;
   if (setupOverlay.classList.contains('open') || fakeHomescreen.classList.contains('unlocked')) return;
   if (splitChoiceScreen && splitChoiceScreen.offsetParent !== null) return;
-  if (isLockedOut || (window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
+  dismissErrorNow();
+  if ((window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
   if (passwordInput && passwordInput.value) clearCurrentInputs();
   clockDragReset(false);
   phoneContainer.classList.add('clock-mode-active');
@@ -4999,7 +5077,7 @@ function hitTestPatternNode(clientX, clientY) {
 
 if (patternWrapper) {
   patternWrapper.addEventListener('pointerdown', (e) => {
-    if (isLockedOut || config.unlockMode !== 'pattern') return;
+    if (config.unlockMode !== 'pattern' || !readyToType()) return;
     e.preventDefault();
     patternWrapper.setPointerCapture(e.pointerId);
     activePatternNodes = [];
@@ -5025,6 +5103,11 @@ if (patternWrapper) {
     renderPatternPolyline(null);
 
     if (activePatternNodes.length === 0) return;
+    // כמו באנדרואיד: פחות מ-4 נקודות זה לא דפוס. מוצג "שגוי", בלי לפתוח ובלי לספור ניסיון
+    if (activePatternNodes.length < 4) {
+      triggerErrorFeedback('דפוס שגוי. נסה שוב', true);
+      return;
+    }
     const code = activePatternNodes.join('');
     verifyAndSubmitPasscode(code, 'PATTERN');
   };
@@ -5093,6 +5176,7 @@ function showHoldPeek() {
       lastMode = history[history.length - 1].mode;
     }
   } catch (e) {}
+  if (lastSecretMode) lastMode = lastSecretMode;
 
   if (lastMode === 'PATTERN') {
     renderMiniPatternPeek(lastCode);
@@ -6554,7 +6638,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '17.1';
+const APP_VERSION = '17.2';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9770,6 +9854,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '17.2', icon: '✅', target: null, he: ['מסך הנעילה מתנהג יותר כמו אמיתי', 'הקלדה מהירה בשני אגודלים לא מפספסת ספרות. אחרי קוד שגוי אפשר להקליד שוב כמעט מיד. דפוס של פחות מ-4 נקודות כבר לא פותח. השעון מתחלף בדיוק בזמן, והמסך מסודר גם בטלפונים קצרים.'], en: ['The lock screen behaves more like a real one', 'Fast two-thumb typing no longer misses digits. After a wrong code you can type again almost at once. A pattern with fewer than 4 dots no longer opens. The clock changes exactly on time, and the screen fits short phones too.'] },
   { ver: '17.1', icon: '📺', target: '#numberLinkCard', he: ['המספר מחכה בטלפון של הצופה', 'הצופה בוחר מספר ומקליד אותו אצלך. אחר כך הוא פותח יוטיוב בטלפון שלו, ומוצא סרטון ישן שלך שהשם שלו הוא בדיוק המספר הזה. מחברים סרטון משלך פעם אחת, עם הדרכה.'], en: ['The number is waiting on their phone', 'The spectator picks a number and types it on your phone. Then they open YouTube on their own phone and find an old video of yours with exactly that number as its title. You connect your own video once, with a guide.'] },
   { ver: '16.2', icon: '👆', target: null, he: ['ההחלקה זזה עם האצבע', 'מסך השעון זז עכשיו יחד עם האצבע, וחוזר למקום אם עוזבים באמצע. נגיעה כבר לא פותחת, רק החלקה. אחרי שמכבים ומדליקים את המסך חוזרים לשעון. וצליל המקשים כבוי. רוצה אותו? הדלק אותו בהגדרות.'], en: ['The swipe follows your finger', 'The clock screen now moves with your finger and springs back if you let go early. A tap no longer opens it, only a swipe. Turning the screen off and on returns to the clock. And the keypad sound is off. Want it? Turn it on in the settings.'] },
   { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
@@ -9856,7 +9941,7 @@ function renderWhatsNew(items, version, manual) {
   document.getElementById('whatsNewTitle').textContent = en ? `What's new in v${version}` : `מה חדש בגרסה ${version}`;
   document.getElementById('whatsNewSub').textContent = manual
     ? en ? 'The latest features' : 'החידושים האחרונים באפליקציה'
-    : en ? `${items.length} new things since your last version` : `${items.length} דברים חדשים מאז הגרסה הקודמת שלך`;
+    : en ? `${items.length} new thing${items.length === 1 ? "" : "s"} since your last version` : `${items.length === 1 ? "דבר חדש אחד" : items.length + " דברים חדשים"} מאז הגרסה הקודמת שלך`;
   document.getElementById('whatsNewDoneBtn').textContent = en ? "Great, let's go" : 'מעולה, בוא נתחיל';
   const list = document.getElementById('whatsNewList');
   list.innerHTML = '';

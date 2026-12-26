@@ -6554,7 +6554,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '17.0';
+const APP_VERSION = '17.1';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -8049,7 +8049,7 @@ function initRemotePeek() {
 }
 
 // ============================================================================
-// 32ב. שליחת המספר לקישור פרטי של הקוסם (מוסתר: 5 נגיעות בכותרת "תרגול")
+// 32ב. שליחת המספר לקישור פרטי של הקוסם (הקסם עם היוטיוב)
 // ----------------------------------------------------------------------------
 // הקישור נשמר רק בטלפון הזה: לא בגיבוי ולא בתרגילים השמורים.
 // ============================================================================
@@ -8076,6 +8076,12 @@ function getNumberLink() {
   } catch (e) {
     return null;
   }
+}
+
+// ההדרכה נפתחת במחשב. בבטא פותחים את הדף של הבטא.
+function getConnectGuideLink() {
+  const base = useBetaChannel() ? BETA_BASE_URL : BETA_BASE_URL.replace('beta/', '');
+  return `${base}connect.html#open${config.uiLang === 'en' ? '-en' : ''}`;
 }
 
 // מחזיר { ok, title } או { ok: false, error }
@@ -8141,7 +8147,6 @@ function syncNumberLinkUI() {
   const card = document.getElementById('numberLinkCard');
   if (!card) return;
   const link = getNumberLink();
-  if (link) card.hidden = false;
   document.getElementById('toggleNumberLink').checked = Boolean(config.numberLink && link);
   document.getElementById('numberLinkConnect').hidden = Boolean(link);
   document.getElementById('numberLinkActions').hidden = !link;
@@ -8163,8 +8168,7 @@ function syncNumberLinkUI() {
 
 function initNumberLink() {
   const card = document.getElementById('numberLinkCard');
-  const title = document.getElementById('practiceHeader');
-  if (!card || !title) return;
+  if (!card) return;
   const byId = (id) => document.getElementById(id);
   const say = (t, color) => {
     byId('numberLinkStatus').textContent = t;
@@ -8173,19 +8177,10 @@ function initNumberLink() {
   const explain = (r) => {
     if (r.error === 'key') return 'הקישור לא נכון';
     if (/quota/i.test(r.error || '')) return 'נגמרו השינויים להיום';
+    if (r.error === 'owner') return 'הסרטון לא נמצא בערוץ שלך';
+    if (r.error === 'service') return 'חסר שלב 3 בהדרכה: הוספת יוטיוב';
     return 'לא הצליח - בדוק חיבור לאינטרנט';
   };
-  let taps = 0;
-  let lastTap = 0;
-  title.addEventListener('click', () => {
-    taps = Date.now() - lastTap < 800 ? taps + 1 : 1;
-    lastTap = Date.now();
-    if (taps < 5) return;
-    taps = 0;
-    card.hidden = false;
-    syncNumberLinkUI();
-    card.scrollIntoView({ block: 'center' });
-  });
   byId('toggleNumberLink').addEventListener('change', (e) => {
     if (e.target.checked && !getNumberLink()) {
       e.target.checked = false;
@@ -8204,6 +8199,21 @@ function initNumberLink() {
     if (r.ok) onOk(r);
     else say(explain(r), '#f87171');
   };
+  byId('numberLinkGuideBtn').addEventListener('click', async () => {
+    const text = getConnectGuideLink();
+    try {
+      if (window.AndroidNative && typeof window.AndroidNative.shareText === 'function' && window.AndroidNative.shareText(text)) {
+        say('שולחים לעצמך, ופותחים במחשב');
+        return;
+      }
+    } catch (e) {}
+    try {
+      await navigator.clipboard.writeText(text);
+      say('הקישור הועתק ✓ פותחים אותו במחשב', '#22c55e');
+    } catch (e) {
+      say(text);
+    }
+  });
   byId('numberLinkSaveBtn').addEventListener('click', (e) => {
     const link = parseNumberLink(byId('numberLinkInput').value);
     if (!link) {
@@ -9760,6 +9770,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '17.1', icon: '📺', target: '#numberLinkCard', he: ['המספר מחכה בטלפון של הצופה', 'הצופה בוחר מספר ומקליד אותו אצלך. אחר כך הוא פותח יוטיוב בטלפון שלו, ומוצא סרטון ישן שלך שהשם שלו הוא בדיוק המספר הזה. מחברים סרטון משלך פעם אחת, עם הדרכה.'], en: ['The number is waiting on their phone', 'The spectator picks a number and types it on your phone. Then they open YouTube on their own phone and find an old video of yours with exactly that number as its title. You connect your own video once, with a guide.'] },
   { ver: '16.2', icon: '👆', target: null, he: ['ההחלקה זזה עם האצבע', 'מסך השעון זז עכשיו יחד עם האצבע, וחוזר למקום אם עוזבים באמצע. נגיעה כבר לא פותחת, רק החלקה. אחרי שמכבים ומדליקים את המסך חוזרים לשעון. וצליל המקשים כבוי. רוצה אותו? הדלק אותו בהגדרות.'], en: ['The swipe follows your finger', 'The clock screen now moves with your finger and springs back if you let go early. A tap no longer opens it, only a swipe. Turning the screen off and on returns to the clock. And the keypad sound is off. Want it? Turn it on in the settings.'] },
   { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
   { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },

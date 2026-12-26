@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#0d0d14">
+  <title>&#8203;</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html[lang="he"] .en, html[lang="en"] .he { display: none !important; }
+    body { min-height: 100dvh; color: #f2f2f7; background: radial-gradient(120% 60% at 50% 0%, #2a1f4d 0%, #0d0d14 60%) fixed; font: 17px/1.6 system-ui, "Segoe UI", Arial, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    #count { color: #b0b0c4; font-size: 15px; }
+    .bar { height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); margin-bottom: 26px; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #8b5cf6, #06b6d4); transition: width .3s; }
+    h1 { font-size: 27px; line-height: 1.3; margin-bottom: 10px; }
+    p { color: #c9c9da; margin-bottom: 14px; }
+    ol { margin: 0 0 18px; padding-inline-start: 26px; }
+    li { margin-bottom: 9px; padding-inline-start: 4px; }
+    b { color: #fff; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    input { width: 100%; min-height: 52px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: inherit; font: inherit; }
+    input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #67e8f9; outline-offset: 2px; }
+    button, a.btn { display: grid; place-items: center; width: 100%; min-height: 54px; padding: 8px 16px; border: 0; border-radius: 16px; background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; margin-bottom: 12px; }
+    .main { background: linear-gradient(135deg, #7c4df0, #0790ab) !important; }
+    button:disabled { opacity: .5; cursor: default; }
+    #lang { width: auto; min-height: 40px; margin: 0; font-size: 15px; font-weight: 600; }
+    .note { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); color: #c9c9da; font-size: 15px; margin-bottom: 16px; }
+    .see { font-size: 19px; font-weight: 700; padding: 14px; border-radius: 14px; background: rgba(255,255,255,.07); margin: 14px 0; text-align: center; overflow-wrap: anywhere; }
+    #say { min-height: 28px; font-weight: 600; margin: 4px 0 12px; }
+    #say.ok { color: #5ee6a0; }
+    #say.bad { color: #ffa3a3; }
+    nav { display: flex; gap: 12px; margin-top: 8px; }
+    #back { flex: 0 0 32%; }
+    #shut { min-height: 80dvh; display: grid; place-items: center; text-align: center; }
+  </style>
+</head>
+<body>
+<main id="shut"><p><span class="he">הדף הזה נפתח רק מתוך האפליקציה.</span><span class="en">This page only opens from inside the app.</span></p></main>
+<main id="app" hidden>
+  <header><span id="count"></span><button type="button" id="lang"></button></header>
+  <div class="bar"><i id="fill"></i></div>
+
+  <section>
+    <h1><span class="he">בוחרים סרטון</span><span class="en">Choose a video</span></h1>
+    <p><span class="he">כדאי לעשות את זה במחשב. זה לוקח בערך 10 דקות, ופעם אחת בלבד.</span><span class="en">Best done on a computer. It takes about 10 minutes, and only once.</span></p>
+    <ol class="he">
+      <li>מעלים ליוטיוב סרטון קצר בערוץ שלך, במצב <b>ציבורי</b>. למשל מעטפה סגורה על שולחן.</li>
+      <li>מעתיקים את הקישור של הסרטון ומדביקים כאן.</li>
+    </ol>
+    <ol class="en">
+      <li>Upload a short video to your own YouTube channel and make it <b>Public</b>. For example, a sealed envelope on a table.</li>
+      <li>Copy the video link and paste it here.</li>
+    </ol>
+    <div class="note"><span class="he">השם של הסרטון ישתנה, אז לא לבחור סרטון שהשם שלו חשוב לך. ככל שהסרטון ישן יותר, הקסם חזק יותר, לכן כדאי להעלות אותו כבר היום.</span><span class="en">The title of this video will change, so don't pick one whose title matters to you. The older the video, the stronger the trick, so upload it today.</span></div>
+    <label for="video"><span class="he">הקישור לסרטון</span><span class="en">Video link</span></label>
+    <input id="video" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://youtube.com/...">
+    <label for="prefix"><span class="he">מה כתוב לפני המספר</span><span class="en">Text before the number</span></label>
+    <input id="prefix" maxlength="70" autocomplete="off">
+    <label for="start"><span class="he">המספר שיופיע עד ההופעה</span><span class="en">Number shown until the show</span></label>
+    <input id="start" dir="ltr" inputmode="numeric" maxlength="8" autocomplete="off">
+    <div class="see" id="preview" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h1><span class="he">מדביקים את הקוד בגוגל</span><span class="en">Paste the code into Google</span></h1>
+    <p><span class="he">הקוד הזה נשאר בחשבון שלך. הוא משנה רק את השם של הסרטון שבחרת.</span><span class="en">This code stays in your own account. It only changes the title of the video you chose.</span></p>
+    <button type="button" class="main" id="copyCode"><span class="he">1. העתקת הקוד</span><span class="en">1. Copy the code</span></button>
+    <a class="btn" href="https://script.google.com/create" target="_blank" rel="noopener noreferrer"><span class="he">2. פתיחת Google Script</span><span class="en">2. Open Google Script</span></a>
+    <ol start="3" class="he">
+      <li>נכנסים עם <b>אותו חשבון גוגל</b> שבו נמצא הסרטון.</li>
+      <li>לוחצים בתוך הקוד שמופיע שם ומוחקים הכול (Ctrl+A ואז Delete).</li>
+      <li>מדביקים (Ctrl+V).</li>
+      <li>שומרים (Ctrl+S).</li>
+    </ol>
+    <ol start="3" class="en">
+      <li>Sign in with <b>the same Google account</b> that owns the video.</li>
+      <li>Click inside the code shown there and delete all of it (Ctrl+A, then Delete).</li>
+      <li>Paste (Ctrl+V).</li>
+      <li>Save (Ctrl+S).</li>
+    </ol>
+    <div class="note"><span class="he">בקוד יש מפתח סודי שלך. לא שולחים אותו לאף אחד.</span><span class="en">The code contains your secret key. Don't send it to anyone.</span></div>
+  </section>
+
+  <section>
+    <h1><span class="he">מוסיפים את יוטיוב</span><span class="en">Add YouTube</span></h1>
+    <p><span class="he">נשארים באותו דף של גוגל.</span><span class="en">Stay on the same Google page.</span></p>
+    <ol class="he">
+      <li>בצד, ליד <b>"שירותים"</b> (Services), לוחצים על <b>+</b>.</li>
+      <li>ברשימה בוחרים <b>YouTube Data API v3</b>.</li>
+      <li>לוחצים <b>"הוספה"</b> (Add).</li>
+    </ol>
+    <ol class="en">
+      <li>On the side, next to <b>Services</b>, click <b>+</b>.</li>
+      <li>Choose <b>YouTube Data API v3</b> from the list.</li>
+      <li>Click <b>Add</b>.</li>
+    </ol>
+    <div class="note"><span class="he">הרשימה לא נפתחת? מרעננים את הדף של גוגל ומנסים שוב.</span><span class="en">The list doesn't open? Refresh the Google page and try again.</span></div>
+  </section>
+
+  <section>
+    <h1><span class="he">מאשרים לגוגל</span><span class="en">Approve in Google</span></h1>
+    <ol class="he">
+      <li>למעלה, ברשימת הפונקציות, בוחרים <b>check</b> ולוחצים <b>"הפעלה"</b> (Run).</li>
+      <li>נפתח חלון. לוחצים <b>"בדיקת ההרשאות"</b> (Review permissions) ובוחרים את החשבון שלך.</li>
+      <li>אם כתוב שגוגל לא אימתה את האפליקציה: <b>"מתקדם"</b> (Advanced), ואז הקישור הקטן למטה.</li>
+      <li>קוראים מה מבקשים, ומאשרים.</li>
+    </ol>
+    <ol class="en">
+      <li>At the top, choose <b>check</b> in the function list and click <b>Run</b>.</li>
+      <li>A window opens. Click <b>Review permissions</b> and choose your account.</li>
+      <li>If it says Google hasn't verified this app: <b>Advanced</b>, then the small link below.</li>
+      <li>Read what it asks for, and approve.</li>
+    </ol>
+    <div class="note"><span class="he">האזהרה מופיעה כי זה קוד פרטי שאתה הדבקת בחשבון שלך. באפליקציה של מישהו אחר שאתה לא מכיר, לא ממשיכים.</span><span class="en">The warning appears because this is private code that you pasted into your own account. Never continue for an app from someone you don't know.</span></div>
+    <p><span class="he">בסוף צריך להופיע למטה:</span><span class="en">At the end you should see this at the bottom:</span></p>
+    <div class="see">✓ OK</div>
+    <p><span class="he">מופיעה הודעה אחרת? היא תגיד מה חסר.</span><span class="en">See another message? It says what is missing.</span></p>
+  </section>
+
+  <section>
+    <h1><span class="he">מפעילים את הקישור</span><span class="en">Turn the link on</span></h1>
+    <ol class="he">
+      <li>למעלה לוחצים <b>"לפריסה"</b> (Deploy) ואז <b>"פריסה חדשה"</b> (New deployment).</li>
+      <li>ליד גלגל השיניים בוחרים <b>"אפליקציית אינטרנט"</b> (Web app).</li>
+      <li>בשורה "הפעלה בתור" (Execute as) משאירים <b>"אני"</b> (Me).</li>
+      <li>בשורה "למי יש גישה" (Who has access) בוחרים <b>"כל אחד"</b> (Anyone).</li>
+      <li>לוחצים שוב לפריסה, ומעתיקים את הכתובת שמסתיימת ב-<b dir="ltr">/exec</b>.</li>
+    </ol>
+    <ol class="en">
+      <li>At the top, click <b>Deploy</b>, then <b>New deployment</b>.</li>
+      <li>Next to the gear, choose <b>Web app</b>.</li>
+      <li>Under "Execute as", keep <b>Me</b>.</li>
+      <li>Under "Who has access", choose <b>Anyone</b>.</li>
+      <li>Click Deploy again and copy the address that ends with <b>/exec</b>.</li>
+    </ol>
+    <div class="note"><span class="he">"כל אחד" נשמע מפחיד, אבל בלי המפתח הסודי שלך אי אפשר לשנות כלום. ייתכן שהכפתורים כתובים אצלך קצת אחרת.</span><span class="en">"Anyone" sounds scary, but nothing can be changed without your secret key. The buttons may be worded a little differently.</span></div>
+    <label for="exec"><span class="he">מדביקים כאן את הכתובת</span><span class="en">Paste the address here</span></label>
+    <input id="exec" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+    <div style="height:12px"></div>
+    <button type="button" class="main" id="test"><span class="he">בדיקה (מחליפה עכשיו את שם הסרטון)</span><span class="en">Test (changes the video title now)</span></button>
+  </section>
+
+  <section>
+    <h1><span class="he">מעבירים לטלפון</span><span class="en">Send it to your phone</span></h1>
+    <p><span class="he">זה הקישור הפרטי שלך. שולחים אותו <b>רק לעצמך</b>.</span><span class="en">This is your private link. Send it <b>only to yourself</b>.</span></p>
+    <button type="button" class="main" id="copyLink"><span class="he">העתקת הקישור שלי</span><span class="en">Copy my link</span></button>
+    <ol class="he">
+      <li>שולחים את הקישור לעצמך, למשל בהודעה לעצמך בוואטסאפ, ומעתיקים אותו בטלפון.</li>
+      <li>באפליקציה: הגדרות ← הצצה ← <b>"המספר בסרטון שלך"</b>.</li>
+      <li>מדביקים ולוחצים <b>"חבר"</b>.</li>
+    </ol>
+    <ol class="en">
+      <li>Send the link to yourself, for example in a WhatsApp message to yourself, and copy it on the phone.</li>
+      <li>In the app: Settings → Peek → <b>"The number on your video"</b>.</li>
+      <li>Paste it and tap <b>Connect</b>.</li>
+    </ol>
+    <div class="note"><span class="he">לפני הופעה, תמיד עושים ניסיון אחד ובודקים ביוטיוב מטלפון אחר שהשם באמת השתנה.</span><span class="en">Before a show, always do one try and check on YouTube, from another phone, that the title really changed.</span></div>
+    <button type="button" id="wipe"><span class="he">סיימתי. מחק את הפרטים מהמחשב הזה</span><span class="en">I'm done. Delete the details from this computer</span></button>
+  </section>
+
+  <div id="say" role="status"></div>
+  <nav>
+    <button type="button" id="back"><span class="he">חזרה</span><span class="en">Back</span></button>
+    <button type="button" class="main" id="next"><span class="he">הבא</span><span class="en">Next</span></button>
+  </nav>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var hash = location.hash;
+  if (!/^#open\b/.test(hash)) { if (/en/.test(navigator.language) && !/he/.test(navigator.language)) setLang('en'); return; }
+
+  // הכול נשמר רק בדפדפן הזה, כדי שאפשר יהיה לעצור באמצע ולהמשיך
+  var STORE = 'magic_connect_v1';
+  var s = {};
+  try { s = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
+  if (!/^[A-Za-z0-9]{32}$/.test(s.key || '')) s.key = newKey();
+  if (!s.start) s.start = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+  if (!s.lang) s.lang = /-en\b/.test(hash) ? 'en' : 'he';
+  s.step = Math.min(5, Math.max(0, Number(s.step) || 0));
+
+  var steps = document.querySelectorAll('#app section');
+  var MSG = {
+    video: ['זה לא נראה כמו קישור לסרטון ביוטיוב', "This doesn't look like a YouTube video link"],
+    start: ['המספר צריך להיות 1 עד 8 ספרות', 'The number must be 1 to 8 digits'],
+    copied: ['הועתק ✓', 'Copied ✓'],
+    nocopy: ['ההעתקה נחסמה. נסה דפדפן אחר.', 'Copying was blocked. Try another browser.'],
+    copyfirst: ['קודם מעתיקים את הקוד', 'Copy the code first'],
+    stale: ['שינית פרטים. צריך להעתיק את הקוד מחדש ולהדביק אותו בגוגל.', 'You changed details. Copy the code again and paste it into Google.'],
+    exec: ['הכתובת לא נכונה. היא צריכה להתחיל ב-script.google.com ולהסתיים ב-/exec', 'Wrong address. It should start with script.google.com and end with /exec'],
+    work: ['נראה שזה חשבון של עבודה או בית ספר. צריך חשבון Gmail רגיל.', 'This looks like a work or school account. Use a regular Gmail account.'],
+    wait: ['בודק...', 'Checking...'],
+    testfirst: ['קודם לוחצים על הבדיקה', 'Run the test first'],
+    network: ['לא הצליח. בדוק שבחרת "כל אחד" (Anyone), ושיש אינטרנט.', 'It failed. Check that you chose "Anyone" and that you are online.'],
+    key: ['הקוד בגוגל ישן. חוזרים לשלב 2, מעתיקים ומדביקים שוב, ועושים פריסה חדשה.', 'The code in Google is old. Go back to step 2, copy and paste again, and make a new deployment.'],
+    service: ['חסר יוטיוב. חוזרים לשלב 3, ואז עושים פריסה חדשה.', 'YouTube is missing. Go back to step 3, then make a new deployment.'],
+    owner: ['הסרטון לא נמצא בערוץ של החשבון הזה.', "The video isn't on this account's channel."],
+    quota: ['נגמרו השינויים להיום. מנסים שוב מחר.', 'No changes left for today. Try again tomorrow.'],
+    other: ['יוטיוב לא אישר: ', 'YouTube refused: '],
+    done: ['עובד ✓ השם עכשיו: ', 'It works ✓ The title is now: '],
+    wiped: ['נמחק מהמחשב הזה ✓', 'Deleted from this computer ✓']
+  };
+
+  function setLang(l) { document.documentElement.lang = l; document.documentElement.dir = l === 'en' ? 'ltr' : 'rtl'; }
+  function newKey() {
+    var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', out = '';
+    while (out.length < 32) { var b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 224) out += abc[b % 56]; }
+    return out;
+  }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {} }
+  function say(id, kind, extra) { $('say').className = kind || ''; $('say').textContent = id ? MSG[id][s.lang === 'en' ? 1 : 0] + (extra || '') : ''; }
+  function videoId(t) {
+    t = String(t || '').trim();
+    var m = t.match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|live\/|embed\/|watch\?(?:[^#\s]*&)?v=))([\w-]{11})(?![\w-])/) || t.match(/studio\.youtube\.com\/video\/([\w-]{11})(?![\w-])/);
+    return m ? m[1] : '';
+  }
+  function cleanPrefix(t) { return String(t || '').replace(/[<>\u0000-\u001f\u2028\u2029]/g, '').trim(); }
+  function title() { var p = cleanPrefix(s.prefix); return (p ? p + ' ' : '') + s.start; }
+  function sign() { return [videoId(s.video), cleanPrefix(s.prefix), s.start].join('|'); }
+
+  // הקוד שהקוסם מדביק בחשבון שלו
+  function script() {
+    var p = cleanPrefix(s.prefix);
+    return [
+      'const VIDEO = ' + JSON.stringify(videoId(s.video)) + ';',
+      'const KEY = ' + JSON.stringify(s.key) + ';',
+      'const PREFIX = ' + JSON.stringify(p ? p + ' ' : '') + ';',
+      'const START = ' + JSON.stringify(s.start) + ';',
+      '',
+      'function check() {',
+      '  try {',
+      '    read_();',
+      "    Logger.log('\\u2713 OK');",
+      '  } catch (e) {',
+      '    const m = String((e && e.message) || e);',
+      "    if (m === 'service') Logger.log('Missing: Services + > YouTube Data API v3 > Add');",
+      "    else if (m === 'owner') Logger.log('This video is not on the channel of this account');",
+      '    else throw e;',
+      '  }',
+      '}',
+      '',
+      'function doGet() { return out_({ ok: false }); }',
+      '',
+      'function doPost(e) {',
+      '  const p = (e && e.parameter) || {};',
+      "  if (p.k !== KEY) return out_({ ok: false, error: 'key' });",
+      '  const lock = LockService.getScriptLock();',
+      "  if (!lock.tryLock(10000)) return out_({ ok: false, error: 'busy' });",
+      '  try {',
+      '    const video = read_();',
+      "    if (p.a === 'status') return out_({ ok: true, title: video.snippet.title });",
+      "    const n = p.a === 'reset' ? START : String(p.n || '');",
+      "    if (!/^[0-9]{1,8}$/.test(n)) return out_({ ok: false, error: 'number' });",
+      '    const title = PREFIX + n;',
+      '    if (video.snippet.title !== title) write_(video, title);',
+      '    return out_({ ok: true, title: title });',
+      '  } catch (err) {',
+      '    return out_({ ok: false, error: String((err && err.message) || err).slice(0, 200) });',
+      '  } finally {',
+      '    lock.releaseLock();',
+      '  }',
+      '}',
+      '',
+      'function read_() {',
+      "  if (typeof YouTube === 'undefined') throw new Error('service');",
+      "  const r = YouTube.Videos.list('snippet', { id: VIDEO });",
+      "  if (!r.items || !r.items.length) throw new Error('owner');",
+      "  const c = YouTube.Channels.list('id', { mine: true });",
+      "  if (!(c.items || []).some((x) => x.id === r.items[0].snippet.channelId)) throw new Error('owner');",
+      '  return r.items[0];',
+      '}',
+      '',
+      '// YouTube erases details that are not sent back, so they are all returned',
+      'function write_(video, title) {',
+      '  const s = video.snippet;',
+      "  const snippet = { title: title, categoryId: s.categoryId, description: s.description || '' };",
+      '  if (s.tags) snippet.tags = s.tags;',
+      '  if (s.defaultLanguage) snippet.defaultLanguage = s.defaultLanguage;',
+      '  if (s.defaultAudioLanguage) snippet.defaultAudioLanguage = s.defaultAudioLanguage;',
+      "  YouTube.Videos.update({ id: VIDEO, snippet: snippet }, 'snippet');",
+      '}',
+      '',
+      'function out_(o) {',
+      '  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);',
+      '}',
+      ''
+    ].join('\n');
+  }
+
+  function execUrl() { var m = String(s.exec || '').trim().match(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/); return m ? m[0] : ''; }
+  function myLink() { return execUrl() + '#' + s.key; }
+  function tested() { return Boolean(execUrl()) && s.tested === execUrl() + sign(); }
+
+  function show(keep) {
+    setLang(s.lang);
+    $('lang').textContent = s.lang === 'en' ? 'עברית' : 'English';
+    steps.forEach(function (el, i) { el.hidden = i !== s.step; });
+    $('count').textContent = s.lang === 'en' ? 'Step ' + (s.step + 1) + ' of 6' : 'שלב ' + (s.step + 1) + ' מתוך 6';
+    $('fill').style.width = (s.step + 1) / 6 * 100 + '%';
+    $('back').style.visibility = s.step ? '' : 'hidden';
+    $('next').hidden = s.step === 5;
+    $('preview').textContent = title();
+    if (!keep) say();
+  }
+  function problem() {
+    if (s.step === 0) return !videoId(s.video) ? 'video' : !/^\d{1,8}$/.test(s.start) ? 'start' : '';
+    if (s.step === 1) return !s.copied ? 'copyfirst' : s.copied !== sign() ? 'stale' : '';
+    if (s.step === 4) return tested() ? '' : 'testfirst';
+    return '';
+  }
+  async function copy(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+  async function call(action) {
+    try {
+      var r = await fetch(execUrl(), { method: 'POST', body: new URLSearchParams({ k: s.key, a: action }) });
+      return JSON.parse(await r.text());
+    } catch (e) { return { ok: false, error: 'network' }; }
+  }
+
+  if (s.prefix == null) s.prefix = s.lang === 'en' ? 'The number you will choose:' : 'המספר שתבחר:';
+  ['video', 'prefix', 'start', 'exec'].forEach(function (id) {
+    $(id).value = s[id] || '';
+    $(id).addEventListener('input', function () { s[id] = $(id).value.trim(); save(); $('preview').textContent = title(); say(); });
+  });
+  $('lang').onclick = function () {
+    var was = s.lang; s.lang = was === 'en' ? 'he' : 'en';
+    // הטקסט מתחלף עם השפה רק אם הקוסם לא כתב משלו
+    var d = { he: 'המספר שתבחר:', en: 'The number you will choose:' };
+    if (s.prefix === d[was] && !s.copied) { s.prefix = d[s.lang]; $('prefix').value = s.prefix; }
+    save(); show();
+  };
+  $('next').onclick = function () { var p = problem(); if (p) return say(p, 'bad'); s.step++; save(); show(); scrollTo(0, 0); };
+  $('back').onclick = function () { s.step--; save(); show(); scrollTo(0, 0); };
+  $('copyCode').onclick = async function () { var ok = await copy(script()); if (ok) { s.copied = sign(); save(); } say(ok ? 'copied' : 'nocopy', ok ? 'ok' : 'bad'); };
+  $('copyLink').onclick = async function () { var ok = await copy(myLink()); say(ok ? 'copied' : 'nocopy', ok ? 'ok' : 'bad'); };
+  $('test').onclick = async function () {
+    if (/\/a\/(macros\/)?[^/]+\//.test(s.exec || '')) return say('work', 'bad');
+    if (!execUrl()) return say('exec', 'bad');
+    $('test').disabled = true; say('wait');
+    var r = await call('reset');
+    $('test').disabled = false;
+    if (r.ok) { s.tested = execUrl() + sign(); save(); return say('done', 'ok', r.title); }
+    var e = String(r.error || 'network');
+    if (MSG[e] && /^(network|key|service|owner)$/.test(e)) say(e, 'bad');
+    else if (/quota/i.test(e)) say('quota', 'bad');
+    else say('other', 'bad', e);
+  };
+  $('wipe').onclick = function () { try { localStorage.removeItem(STORE); } catch (e) {} say('wiped', 'ok'); $('copyLink').disabled = $('wipe').disabled = $('back').disabled = true; };
+
+  save();
+  $('shut').hidden = true; $('app').hidden = false;
+  show();
+})();
+</script>
+</body>
+</html>

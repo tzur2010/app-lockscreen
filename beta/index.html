@@ -1089,11 +1089,11 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
         </div>
 
-        <div class="config-group oneui-card" id="numberLinkCard" hidden>
+        <div class="config-group oneui-card" id="numberLinkCard">
           <div class="clean-toggle-row oneui-row-with-sub">
             <div class="toggle-text-stack">
-              <span class="toggle-main-title">🔢 שלח את המספר לקישור שלי</span>
-              <span class="toggle-sub-desc">המספר שהצופה מקליד נשלח לקישור הפרטי שלך. שני רטטים קצרים = הגיע. רטט ארוך = לא הגיע. לכבות אחרי ההופעה.</span>
+              <span class="toggle-main-title">📺 המספר בסרטון שלך</span>
+              <span class="toggle-sub-desc">הצופה מקליד מספר אצלך, ואז מוצא בטלפון שלו סרטון יוטיוב שלך שזה השם שלו. שני רטטים קצרים = השם השתנה. רטט ארוך = לא הצליח. לכבות אחרי ההופעה.</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggleNumberLink">
@@ -1102,6 +1102,8 @@ fit();addEventListener('resize',fit);addEventListener('orientationchange',functi
           </div>
           <div class="oneui-field-block" style="padding-top: 0;">
             <div id="numberLinkConnect">
+              <div class="toggle-sub-desc" style="margin-bottom: 8px;">פעם ראשונה? שולחים את ההדרכה למחשב, מחברים שם סרטון משלך (כ-10 דקות), ומדביקים כאן את הקישור שמקבלים בסוף.</div>
+              <button type="button" class="media-upload-btn" id="numberLinkGuideBtn" style="width: 100%; margin-bottom: 12px;">שלח לי את ההדרכה למחשב</button>
               <input type="text" id="numberLinkInput" class="feedback-textarea gallery-text-input" dir="ltr" autocomplete="off" spellcheck="false" placeholder="הדבק כאן את הקישור">
               <button type="button" class="media-upload-btn" id="numberLinkSaveBtn" style="width: 100%; margin-top: 8px;">חבר</button>
             </div>

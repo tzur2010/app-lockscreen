@@ -8,8 +8,8 @@
 // הגדרות הקוסם: ⋮ למעלה ← "הגדרות".
 // ============================================================================
 (function () {
-  const VERSION = '2.5'; // מה שרואים בהגדרות
-  const WEB = 1; // מספר עדכון פנימי: עולה בכל עדכון שלא דורש התקנה (publish-notes.ps1 מעלה לבד)
+  const VERSION = '2.6'; // מה שרואים בהגדרות
+  const WEB = 2; // מספר עדכון פנימי: עולה בכל עדכון שלא דורש התקנה (publish-notes.ps1 מעלה לבד)
   const STORE = 'magic_notes_100_v1';
   const DEFAULT_NAMES = ['נועה קירל', 'עומר אדם', 'אייל גולן', 'שרית חדד', 'עדן בן זקן', 'סטטיק', 'בן אל תבורי', 'אושר כהן', 'עידן רייכל', 'שלמה ארצי',
     'אביב גפן', 'ריטה', 'משה פרץ', 'עברי לידר', 'נטע ברזילי', 'אליעד נחום', 'דודו אהרון', 'מרגי', 'אגם בוחבוט', 'ישי ריבו',
@@ -21,14 +21,19 @@
     'עדן חסון', 'אודיה', 'אנה ארונוב', 'שחר חסון', 'עומרי כספי', 'ערן זהבי', 'יוסי בניון', 'מנור סולומון', 'יעל ארד', 'לינוי אשרם',
     'ארטיום דולגופיאט', 'גל פרידמן', 'שחר פאר', 'דני אבדיה', 'טל ברודי', "מיקי ברקוביץ'", 'אבי נמני', 'אלי אוחנה', "אייל ברקוביץ'", 'ששון גבאי',
     'מוני מושונוב', 'שייקה אופיר', 'חיים טופול', 'ספי ריבלין', 'טוביה צפיר', 'יגאל שילון', 'אורי גלר', 'נינט טייב', 'שלומי שבת', 'מרגלית צנעני'];
-  (function shuffleFixed(arr) {
+  function shuffleFixed(arr) {
     let s = 20261124;
     const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(r() * (i + 1));
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
-  })(DEFAULT_NAMES);
+    return arr;
+  }
+  shuffleFixed(DEFAULT_NAMES);
+  // כל הרשימות המוכנות (lists.js). המפורסמים ראשונים
+  const LISTS = [{ id: 'celebs', title: '100 מפורסמים', word: 'מפורסמים', items: DEFAULT_NAMES }]
+    .concat((window.NOTES_LISTS || []).map((l) => ({ id: l.id, title: l.title, word: l.word, items: shuffleFixed(l.items.split('|').slice(0, 100)) })));
 
   // הפתקים מהטלפון של הקוסם (מהסרטון), אחד לאחד.
   // סימונים בגוף הפתק: "~" = דף חדש | "_" בתחילת שורה = נטוי | "3  טקסט" (מספר ושני רווחים) = שורה ממוספרת
@@ -66,7 +71,7 @@
   ];
 
   // mic: האפליקציה שומעת את הצופה | searchMode: 'spectator' = הצופה מקליד בעצמו, 'secret' = אתה מקליד בסתר
-  const DEF = { title: '100 מפורסמים', decoy: 'מפורסמים', ageDays: 19, names: '', mic: false, searchMode: 'spectator', vibe: true, volKeys: true, preset: '' };
+  const DEF = { title: '', decoy: '', ageDays: 19, names: '', mic: false, searchMode: 'spectator', vibe: true, volKeys: true, preset: '', list: 'celebs', own: [], edits: {} };
   let cfg = load();
   // 1.4: המיקרופון לא אמין ב-100% -> כבוי כברירת מחדל (פעם אחת; אפשר להדליק בהגדרות)
   if (!cfg.micOff14) { cfg.mic = false; cfg.micOff14 = true; save(); }
@@ -81,6 +86,50 @@
   const norm = (s) => String(s || '').replace(/[\s'"`׳״\-.]/g, '').toLowerCase();
 
   // רשימה של בדיוק 100 שמות: מה שהקוסם כתב, ומשלימים מברירת המחדל
+  // הרשימה שנבחרה. רשימה של הקוסם מתחילה ריקה, ולא משלימים אותה בשום דבר
+  const base = () => LISTS.find((l) => l.id === cfg.list) || (cfg.own.includes(cfg.list) ? { id: cfg.list, title: 'הרשימה שלי', word: '', items: [], own: true } : LISTS[0]);
+  const theTitle = () => (cfg.title || '').trim() || base().title;
+  // המילה בחיפוש הסודי חייבת להיות מתוך שם הפתק, אחרת הוא לא יופיע בתוצאות
+  const theWord = () => [(cfg.decoy || '').trim(), base().word].find((w) => w && theTitle().includes(w)) || theTitle();
+  // מחליפים רשימה: מה ששינו ברשימה הקודמת נשמר וחוזר כשבוחרים בה שוב
+  function setList(id) {
+    if (id === cfg.list) return;
+    cfg.edits[cfg.list] = { title: cfg.title, names: cfg.names, decoy: cfg.decoy, preset: cfg.preset };
+    cfg.list = id;
+    cfg.list = base().id;
+    Object.assign(cfg, { title: '', names: '', decoy: '', preset: '' }, cfg.edits[cfg.list]);
+    applyNames();
+    save();
+  }
+  function addOwn() {
+    let n = 1;
+    while (cfg.own.includes('own' + n)) n++;
+    cfg.own = cfg.own.concat('own' + n);
+    setList('own' + n);
+    cfg.title = n === 1 ? 'הרשימה שלי' : 'הרשימה שלי ' + n;
+    save();
+  }
+  function resetList() { // רשימה מוכנה: חוזרת למקור | רשימה של הקוסם: נמחקת
+    const id = cfg.list;
+    if (base().own) {
+      setList('celebs');
+      cfg.own = cfg.own.filter((x) => x !== id);
+      delete cfg.edits[id];
+    } else {
+      cfg.names = '';
+      cfg.title = '';
+      applyNames();
+    }
+    save();
+  }
+  function applyNames() { names = buildNames(cfg.names); shown = names.slice(); }
+  const listTitle = (id) => (id === cfg.list ? theTitle() : ((cfg.edits[id] || {}).title || (LISTS.find((l) => l.id === id) || { title: 'הרשימה שלי' }).title));
+  const allLists = () => LISTS.map((l) => l.id).concat(cfg.own).map((id) => ({ id, title: listTitle(id), on: id === base().id }));
+  function cleanNames(text) {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 100).join('\n');
+    return lines === base().items.join('\n') ? '' : lines;
+  }
+
   function buildNames(custom) {
     const out = [];
     const seen = new Set();
@@ -91,7 +140,7 @@
       out.push(v);
     };
     String(custom || '').split('\n').forEach(add);
-    DEFAULT_NAMES.forEach(add);
+    base().items.forEach(add);
     return out;
   }
   // "ישי ריבו 82" / "82 ישי ריבו" -> { name, num }
@@ -107,7 +156,7 @@
   let shown = names.slice();
   function inject(name, num) {
     shown = names.slice();
-    if (!name || !num) return;
+    if (!name || !num || num > shown.length) return;
     const k = num - 1;
     const j = shown.findIndex((n, i) => i !== k && norm(n) === norm(name));
     if (j >= 0) shown[j] = shown[k];
@@ -125,7 +174,7 @@
   function trickNote() {
     const date = dayDate(Number(cfg.ageDays) || DEF.ageDays);
     date.setHours(21, 47, 0, 0);
-    return { id: 'trick', t: cfg.title || DEF.title, body: shown.map((n, i) => `${i + 1}  ${n}`).join('\n'), date, trick: true };
+    return { id: 'trick', t: theTitle(), body: shown.map((n, i) => `${i + 1}  ${n}`).join('\n'), date, trick: true };
   }
   // פתקים שהצופה כתב עכשיו (רק עד שסוגרים את האפליקציה - לא נשמרים)
   const fresh = [];
@@ -252,10 +301,11 @@
         <h3 class="gh">הקסם</h3>
         <div class="grp">
           <label class="rw col"><b>מה יופיע במספר</b><input data-set="preset" maxlength="40" placeholder="למשל: ישי ריבו" autocomplete="off"></label>
-          <label class="rw col"><b>שם הפתק</b><input data-set="title" maxlength="40" placeholder="${DEF.title}"></label>
-          <details class="rw-d"><summary><span class="rt"><b>הרשימה</b><small data-ncount></small></span></summary>
+          <label class="rw"><span class="rt"><b>איזו רשימה</b></span><select class="pill" data-list></select></label>
+          <label class="rw col"><b>שם הפתק</b><input data-set="title" maxlength="40"></label>
+          <details class="rw-d"><summary><span class="rt"><b>מה כתוב ברשימה</b><small data-ncount></small></span></summary>
             <textarea data-set="names" rows="10" aria-label="הרשימה, שורה לכל מספר"></textarea>
-            <button type="button" class="pill" data-reset>החזר את המפורסמים</button></details>
+            <button type="button" class="pill" data-reset></button></details>
           <label class="rw"><span class="rt"><b>הפתק נכתב לפני</b><small>כמה ימים</small></span><input class="num-in" data-set="ageDays" type="number" min="1" max="400" inputmode="numeric"></label>
         </div>
 
@@ -269,7 +319,7 @@
         <div class="grp">
           <label class="rw"><span class="rt"><b>כפתורי הווליום</b><small>למעלה 10, למטה 1</small></span><input type="checkbox" role="switch" class="sw" data-set="volKeys"></label>
           <label class="rw"><span class="rt"><b>הקלדה סודית בחיפוש</b><small>אתה מקליד שם ומספר, ורואים מילה אחרת</small></span><input type="checkbox" role="switch" class="sw" data-set="searchMode"></label>
-          <label class="rw col" data-decoy-row><b>המילה שרואים</b><input data-set="decoy" maxlength="20" placeholder="${DEF.decoy}"></label>
+          <label class="rw col" data-decoy-row><b>המילה שרואים</b><input data-set="decoy" maxlength="20"></label>
           <label class="rw"><span class="rt"><b>מיקרופון</b><small data-micstat></small></span><input type="checkbox" role="switch" class="sw" data-set="mic"></label>
           <div class="rw col" data-log-row><b>מה נקלט</b><div class="log" data-log>עוד לא נקלט כלום</div></div>
           <div class="rw"><span class="rt"><b>הקשות על "כל ההערות"</b><small>צד ימין 10, צד שמאל 1. לחיצה ארוכה מראה מה נקלט</small></span></div>
@@ -304,7 +354,7 @@
     if (app.classList.contains('drawer-open')) { drawer(false); return true; }
     if (stack.length <= 1) return false;
     const leaving = stack.pop();
-    if (leaving === 'settings') { names = buildNames(cfg.names); shown = names.slice(); renderList(); }
+    if (leaving === 'settings') { applyNames(); renderList(); }
     if (leaving === 'new') saveFresh();
     if (leaving === 'settings' && window.NotesTrick.onSettingsClosed) window.NotesTrick.onSettingsClosed();
     show(stack[stack.length - 1], true);
@@ -545,7 +595,7 @@
       vis = real.value.trim(); // הצופה רואה בדיוק מה שהוא כותב
     } else {
       // מה שהקוסם מקליד נשאר בשדה נסתר; על המסך מופיעה מילת החיפוש התמימה, אות אחרי אות
-      const decoy = (cfg.decoy || '').trim() || DEF.decoy;
+      const decoy = theWord();
       vis = decoy.slice(0, Math.min(Array.from(real.value).length, decoy.length));
       q('[data-decoy]').textContent = vis;
     }
@@ -648,6 +698,14 @@
   // ==========================================================================
   const BOOLS = ['mic', 'vibe', 'volKeys'];
   function openSettings() {
+    fillSettings();
+    go('settings');
+  }
+  function fillSettings() {
+    q('[data-list]').innerHTML = allLists().map((l) => `<option value="${l.id}"${l.on ? ' selected' : ''}>${esc(l.title)}</option>`).join('') + '<option value="+">+ רשימה משלי</option>';
+    q('[data-set="title"]').placeholder = base().title;
+    q('[data-set="decoy"]').placeholder = theWord();
+    q('[data-reset]').textContent = base().own ? 'מחק את הרשימה' : 'החזר את הרשימה המקורית';
     app.querySelectorAll('[data-set]').forEach((el) => {
       const k = el.dataset.set;
       if (k === 'names') el.value = buildNames(cfg.names).join('\n');
@@ -657,7 +715,6 @@
     });
     countNames();
     syncSettings();
-    go('settings');
   }
   // שורות שרלוונטיות רק כשהמתג שלהן דולק
   function syncSettings() {
@@ -668,7 +725,7 @@
   }
   function countNames() {
     const n = q('[data-set="names"]').value.split('\n').filter((l) => l.trim()).length;
-    q('[data-ncount]').textContent = n >= 100 ? '100 שורות' : `${n} מתוך 100. השאר יושלמו במפורסמים`;
+    q('[data-ncount]').textContent = n >= 100 ? '100 שורות' : (base().own ? `‏${n} שורות. הצופה בוחר מספר בין 1 ל-${n || 100}` : `‏${n} מתוך 100. השאר יושלמו מהרשימה המקורית`);
   }
 
   app.addEventListener('click', (e) => {
@@ -694,10 +751,7 @@
       return;
     }
     if (t.closest('[data-reset]')) {
-      cfg.names = '';
-      save();
-      q('[data-set="names"]').value = DEFAULT_NAMES.join('\n');
-      countNames();
+      if (confirm(base().own ? 'למחוק את הרשימה הזאת?' : 'להחזיר את הרשימה המקורית? השינויים שלך ברשימה יימחקו.')) { resetList(); fillSettings(); }
       return;
     }
     const op = t.closest('[data-open]');
@@ -722,12 +776,12 @@
     if (cfg.searchMode !== 'secret' && real.value.trim()) takeSearch();
   });
 
+  q('[data-list]').addEventListener('change', (e) => { if (e.target.value === '+') addOwn(); else setList(e.target.value); fillSettings(); });
   app.querySelectorAll('[data-set]').forEach((el) => {
     const onChange = () => {
       const k = el.dataset.set;
       if (k === 'names') {
-        const lines = el.value.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 100).join('\n');
-        cfg.names = lines === DEFAULT_NAMES.join('\n') ? '' : lines;
+        cfg.names = cleanNames(el.value);
         countNames();
       } else if (k === 'ageDays') {
         cfg.ageDays = Math.max(1, Math.min(400, Number(el.value) || DEF.ageDays));
@@ -765,11 +819,11 @@
   window.NotesTrick = {
     vibe,
     // מסך הבחירה שנפתח בכניסה: מה יופיע, שם הפתק והרשימה
-    get: () => ({ preset: cfg.preset || '', title: cfg.title || DEF.title, names: names.slice() }),
+    get: () => ({ preset: cfg.preset || '', title: theTitle(), names: names.slice(), own: Boolean(base().own), lists: allLists() }),
+    setList, addOwn, resetList,
     set(k, v) {
       if (k === 'names') {
-        const lines = v.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 100).join('\n');
-        cfg.names = lines === DEFAULT_NAMES.join('\n') ? '' : lines;
+        cfg.names = cleanNames(v);
         names = buildNames(cfg.names);
       } else cfg[k] = v;
       save();

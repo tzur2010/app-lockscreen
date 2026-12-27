@@ -253,3 +253,12 @@ body { font-family: 'SamsungOne', 'Samsung Sans', Roboto, 'Segoe UI', Arial, san
 .st-upd em { font-style: normal; font-weight: 700; background: #fff; color: #111; border-radius: 16px; padding: 7px 16px; }
 .st-gear { float: left; width: 44px; height: 44px; margin: -3px 0 0 -8px; border: 0; border-radius: 50%; background: none; color: #222; display: grid; place-items: center; }
 .st-gear svg { width: 25px; height: 25px; }
+
+/* בחירת רשימה */
+.st-body h2 { font-size: 21px; margin: 4px 0 12px; }
+.st-lists { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.st-lists button { border: 0; border-radius: 20px; min-height: 42px; padding: 0 16px; background: #fff; color: #222; font: inherit; font-size: 15.5px; }
+.st-lists button.on { background: #222; color: #fff; font-weight: 700; }
+.st-lists button.add { background: none; border: 1.5px dashed #a5a5ab; }
+.st-body details .pill { margin-top: 12px; }
+select.pill { appearance: none; -webkit-appearance: none; max-width: 190px; direction: rtl; }

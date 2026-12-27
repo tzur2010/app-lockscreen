@@ -429,13 +429,28 @@
   // ==========================================================================
   function renderStart() {
     const c = T.get();
-    st('[data-st-title]').textContent = c.title;
+    renderLists();
     st('[data-st-home]').textContent = statusText();
     st('[data-st="setup"]').textContent = data.pages.length ? 'שנה' : 'הגדר';
     st('[data-st="go"]').textContent = active() ? 'עבור למסך הבית' : (data.on ? 'הגדר את מסך הבית שלי' : 'פתח את הפתקים');
     st('[data-st="practice"]').style.display = active() ? '' : 'none';
     st('[data-st="notes"]').style.display = active() || !data.on ? 'none' : '';
     renderPicks();
+  }
+  function renderLists() {
+    const c = T.get(), box = st('[data-st-lists]');
+    box.innerHTML = '';
+    c.lists.forEach((l) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.list = l.id; b.className = l.on ? 'on' : ''; b.setAttribute('aria-pressed', l.on); b.textContent = l.title.replace(/^100 /, ''); box.appendChild(b); });
+    const add = document.createElement('button'); add.type = 'button'; add.dataset.list = '+'; add.className = 'add'; add.textContent = '+ רשימה משלי'; box.appendChild(add);
+    st('[data-st-count]').textContent = c.own ? `שורה לכל מספר. יש ${c.names.length}, אז הצופה בוחר בין 1 ל-${c.names.length || 100}` : '100 שורות, אחת לכל מספר';
+    st('[data-st="reset"]').textContent = c.own ? 'מחק את הרשימה' : 'החזר את הרשימה המקורית';
+  }
+  function fillStart() {
+    const c = T.get();
+    st('[data-st-item]').value = c.preset;
+    st('[data-st-name]').value = c.title;
+    st('[data-st-names]').value = c.names.join('\n');
+    renderStart();
   }
   // שמות מהרשימה שמתאימים למה שמקלידים - אפשר פשוט ללחוץ
   function renderPicks() {
@@ -452,12 +467,8 @@
     sysBars(false, true);
     T.newShow();
     T.toList();
-    const c = T.get();
-    st('[data-st-item]').value = c.preset;
-    st('[data-st-name]').value = c.title;
-    st('[data-st-names]').value = c.names.join('\n');
     st('details').open = false;
-    renderStart();
+    fillStart();
     start.classList.add('on');
     if (active()) build(); // מכינים מראש, כדי שהמעבר יהיה מיידי
   }
@@ -469,12 +480,15 @@
   const start = el(`<div id="start"><div class="st-body">
     <button type="button" class="st-upd" data-st="update" hidden><span><b>יש עדכון חדש</b><small data-st-upd></small></span><em>עדכן</em></button>
     <button type="button" class="st-gear" data-st="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
-    <h1>מה יופיע?</h1>
+    <h1>איזו רשימה?</h1>
+    <div class="st-lists" data-st-lists></div>
+    <h2>מה יופיע?</h2>
     <input class="inp" data-st-item maxlength="40" placeholder="כתוב, או בחר מהרשימה" autocomplete="off" aria-label="מה יופיע במספר">
     <div class="st-picks" data-st-picks></div>
-    <details><summary>הרשימה: <b data-st-title></b></summary>
+    <details><summary>שנה את הרשימה</summary>
       <label class="lbl">שם הפתק</label><input class="inp" data-st-name maxlength="40">
-      <label class="lbl">100 שורות, אחת לכל מספר</label><textarea class="inp ta" data-st-names rows="9"></textarea>
+      <label class="lbl" data-st-count></label><textarea class="inp ta" data-st-names rows="9" aria-label="הרשימה, שורה לכל מספר"></textarea>
+      <button type="button" class="pill" data-st="reset"></button>
     </details>
     <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
     </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
@@ -493,13 +507,21 @@
   T.refreshUpdate(); // אולי הבדיקה הסתיימה עוד לפני שהמסך הזה נבנה
   document.body.appendChild(start);
   st('[data-st-item]').addEventListener('input', (e) => { T.set('preset', e.target.value); renderPicks(); });
-  st('[data-st-name]').addEventListener('input', (e) => { T.set('title', e.target.value); st('[data-st-title]').textContent = T.get().title; });
-  st('[data-st-names]').addEventListener('input', (e) => { T.set('names', e.target.value); renderPicks(); });
+  st('[data-st-name]').addEventListener('input', (e) => { T.set('title', e.target.value); renderLists(); });
+  st('[data-st-names]').addEventListener('input', (e) => { T.set('names', e.target.value); renderLists(); renderPicks(); });
   start.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-pick]');
     if (pick) { st('[data-st-item]').value = pick.dataset.pick; T.set('preset', pick.dataset.pick); return renderPicks(); }
+    const li = e.target.closest('[data-list]');
+    if (li) {
+      if (li.dataset.list === '+') { T.addOwn(); st('details').open = true; } else { T.setList(li.dataset.list); st('details').open = false; }
+      fillStart();
+      if (li.dataset.list === '+') st('[data-st-names]').focus();
+      return;
+    }
     const b = e.target.closest('[data-st]');
     if (!b) return;
+    if (b.dataset.st === 'reset') { if (confirm(T.get().own ? 'למחוק את הרשימה הזאת?' : 'להחזיר את הרשימה המקורית? השינויים שלך ברשימה יימחקו.')) { T.resetList(); fillStart(); } return; }
     if (b.dataset.st === 'update') return T.runUpdate();
     if (b.dataset.st === 'settings') { fromStart = true; start.classList.remove('on'); return T.openSettings(); }
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();

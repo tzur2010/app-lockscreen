@@ -273,3 +273,6 @@ select.pill { appearance: none; -webkit-appearance: none; max-width: 190px; dire
 
 .he-wall[data-he-badge] { margin: 0 0 16px; }
 .st-ver { text-align: center; font-size: 13px; color: #777; margin-top: 16px; }
+
+.clk { position: absolute; transform: translate(-50%, -50%); font: 500 20px/1 sans-serif; direction: ltr; white-space: nowrap; pointer-events: none; }
+.he-b2 { display: block; margin-top: 18px; }

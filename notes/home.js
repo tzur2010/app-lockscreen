@@ -38,6 +38,7 @@
   const el = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   // ---- המידות של המסך המלא (גם מתחת לשורת הסטטוס ולכפתורי הניווט) ----
   const screenH = () => (native && native.screenHeight ? native.screenHeight() : 0) || innerHeight;
+  const darkBar = (i) => (data.bar ? data.bar === 'dark' : data.pages[i].light);
   let bars = '';
   function sysBars(home, darkIcons) {
     const now = home + '/' + darkIcons;
@@ -126,7 +127,8 @@
   // data.badge = { x, y, page, n }. בשורה התחתונה הוא נראה בכל העמודים
   const homeBadge = home.querySelector('.bdg');
   const inDock = (b) => b.y > DOCK - 0.04; // העיגול יושב בפינה, קצת מעל מרכז האייקון
-  function badgeHere(i) { return data.badge && !(data.wall && inDock(data.badge)) && (inDock(data.badge) || data.badge.page === i); }
+  const still = () => Boolean(data.wall) || data.pages.length > 1; // הרקע והשורה התחתונה לא זזים
+  function badgeHere(i) { return data.badge && !(still() && inDock(data.badge)) && (inDock(data.badge) || data.badge.page === i); }
   function placeBadge(b, w, h2) {
     b.style.setProperty('--w', w + 'px');
     b.style.left = data.badge.x * w + 'px';
@@ -134,7 +136,7 @@
   }
   function showBadge() {
     const v = toNumber(digits) || (data.badge && data.badge.n) || '';
-    home.querySelectorAll('.bdg').forEach((b) => { b.textContent = v; b.style.display = data.badge && v && (b !== homeBadge || (data.wall && inDock(data.badge))) ? '' : 'none'; });
+    home.querySelectorAll('.bdg').forEach((b) => { b.textContent = v; b.style.display = data.badge && v && (b !== homeBadge || (still() && inDock(data.badge))) ? '' : 'none'; });
   }
 
   const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
@@ -210,6 +212,155 @@
     });
     edge.forEach((i, k) => { for (let c = 0; c < 3; c++) pg[i * 4 + c] = out[k * 4 + c]; m[i] = out[k * 4 + 3]; });
   }
+  // משלימים אזור חסר מהצבעים שמסביב (mask=1: חסר)
+  function fillIn(d, mask, w, h2, rounds) {
+    let todo = [];
+    for (let i = 0; i < w * h2; i++) if (mask[i]) todo.push(i);
+    const known = mask.map((v) => (v ? 0 : 1)), near = (i) => { const c = i % w; return [c > 0 ? i - 1 : -1, c < w - 1 ? i + 1 : -1, i - w, i + w < w * h2 ? i + w : -1].filter((j) => j >= 0); };
+    const all = todo;
+    while (todo.length) {
+      const ring = todo.filter((i) => near(i).some((j) => known[j]));
+      if (!ring.length) break;
+      const vals = ring.map((i) => { const n = near(i).filter((j) => known[j]); return [0, 1, 2].map((c) => n.reduce((a, j) => a + d[j * 4 + c], 0) / n.length); });
+      ring.forEach((i, k) => { known[i] = 1; for (let c = 0; c < 3; c++) d[i * 4 + c] = vals[k][c]; });
+      todo = todo.filter((i) => !known[i]);
+    }
+    for (let t = 0; t < rounds; t++) all.forEach((i) => { const n = near(i); for (let c = 0; c < 3; c++) d[i * 4 + c] = n.reduce((a, j) => a + d[j * 4 + c], 0) / n.length; });
+  }
+  function regions(test, w, h2) { // רכיבים מחוברים -> מערך של מערכי פיקסלים
+    const seen = new Uint8Array(w * h2), list = [];
+    for (let s = 0; s < w * h2; s++) {
+      if (seen[s] || !test(s)) continue;
+      const q = [s];
+      seen[s] = 1;
+      for (let k = 0; k < q.length; k++) {
+        const i = q[k], c = i % w;
+        for (const j of [c > 0 ? i - 1 : -1, c < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < w * h2 && !seen[j] && test(j)) { seen[j] = 1; q.push(j); }
+      }
+      list.push(q);
+    }
+    return list;
+  }
+  // מוצאים את הרקע לבד מתוך כמה עמודים: מה שזהה בכולם הוא הרקע (וגם שורת החיפוש והשורה התחתונה).
+  // במקום שונה, הרקע הוא בעמוד שבו הצבע ממשיך ברצף מבחוץ. מכוסה בכל העמודים -> משלימים מסביב
+  function autoWall(layers, w, h2) {
+    const lw = 270, lh = Math.round(h2 * lw / w), n = lw * lh, N = layers.length;
+    const px = layers.map((l) => pixels(l.c, lw, lh).d.data);
+    const dist = (d, i, j) => Math.max(Math.abs(d[i * 4] - d[j * 4]), Math.abs(d[i * 4 + 1] - d[j * 4 + 1]), Math.abs(d[i * 4 + 2] - d[j * 4 + 2]));
+    const grow = (m, r) => { let a = m; for (let t = 0; t < r; t++) { const b = a.slice(); for (let i = 0; i < n; i++) if (a[i]) { const c = i % lw; if (c > 0) b[i - 1] = 1; if (c < lw - 1) b[i + 1] = 1; if (i >= lw) b[i - lw] = 1; if (i < n - lw) b[i + lw] = 1; } a = b; } return a; };
+    let D = new Uint8Array(n);
+    for (let i = 0; i < n; i++) for (let k = 1; k < N; k++) if (Math.max(Math.abs(px[0][i * 4] - px[k][i * 4]), Math.abs(px[0][i * 4 + 1] - px[k][i * 4 + 1]), Math.abs(px[0][i * 4 + 2] - px[k][i * 4 + 2])) > 10) D[i] = 1;
+    D = grow(D, 2);
+    const parts = regions((i) => D[i], lw, lh), part = new Int32Array(n).fill(-1);
+    parts.forEach((q, k) => q.forEach((i) => { part[i] = k; }));
+    // בקו הגבול של כל אזור בודקים באיזה עמוד יש קפיצה חדה בצבע: שם מתחיל האייקון, ובעמוד השני רואים שם רקע
+    const score = parts.map(() => new Float64Array(N)), rim = px.map(() => new Uint8Array(n));
+    for (let y = 6; y < lh - 6; y++) for (let c = 6; c < lw - 6; c++) {
+      const i = y * lw + c;
+      if (!D[i]) continue;
+      for (const s of [1, -1, lw, -lw]) {
+        if (D[i - s]) continue;
+        const st = px.map((d) => Math.max(dist(d, i + 3 * s, i - s), dist(d, i + 5 * s, i - s)));
+        st.forEach((v, k) => { score[part[i]][k] += v; });
+        const lo = Math.min(...st);
+        st.forEach((v, k) => { if (v > lo + 5 && v > lo * 1.35) rim[k][i] = 1; });
+      }
+    }
+    // קטעי גבול קרובים = אותו אייקון או ווידג'ט. הוא ממלא את כל המלבן שלהם
+    const objs = rim.map((m) => { const g = grow(m, 3); return regions((i) => g[i], lw, lh).map((q) => box(q.filter((i) => m[i]))).filter(Boolean); });
+    function box(q) { let x0 = lw, y0 = lh, x1 = -1, y1 = -1; q.forEach((i) => { const c = i % lw, y = (i / lw) | 0; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return q.length < 4 ? null : { x0, y0, x1, y1 }; }
+    const paint = (list) => { const o = new Uint8Array(n); list.forEach((r) => { for (let y = r.y0; y <= r.y1; y++) for (let c = r.x0; c <= r.x1; c++) if (D[y * lw + c]) o[y * lw + c] = 1; }); return o; };
+    let obj = objs.map(paint);
+    // ווידג'ט שחלק ממנו מכוסה בעמוד אחר: ממשיכים מהחלק הגלוי לפי הצבע, עד הקצה שלו
+    objs.forEach((list, k) => list.forEach((r) => {
+      const seen = new Uint8Array(n), q = [];
+      for (let y = r.y0; y <= r.y1; y++) for (let c = r.x0; c <= r.x1; c++) { const i = y * lw + c; if (D[i] && rim[k][i]) continue; if (D[i]) { seen[i] = 1; q.push(i); } }
+      const start = q.length;
+      for (let t = 0; t < q.length; t++) for (const s of [1, -1, lw, -lw]) { const j = q[t] + s; if (j >= 0 && j < n && !seen[j] && D[j] && obj.some((o, m) => m !== k && o[j]) && dist(px[k], q[t], j) < 7) { seen[j] = 1; q.push(j); } }
+      if (q.length > start + 30) { const g = box(q); if (g) { r.x0 = Math.min(r.x0, g.x0); r.x1 = Math.max(r.x1, g.x1); r.y0 = Math.min(r.y0, g.y0); r.y1 = Math.max(r.y1, g.y1); } }
+    }));
+    // שוליים קטנים, כי הצל והקצה של אייקון שייכים אליו
+    obj = objs.map((list) => paint(list.map((r) => ({ x0: Math.max(0, r.x0 - 2), x1: Math.min(lw - 1, r.x1 + 2), y0: Math.max(0, r.y0 - 2), y1: Math.min(lh - 1, r.y1 + 2) }))));
+    const label = new Int8Array(n), miss = new Uint8Array(n), open = new Uint8Array(n), low = px[0].slice();
+    const take = (i, k) => { label[i] = k; for (let c = 0; c < 3; c++) low[i * 4 + c] = px[k][i * 4 + c]; };
+    for (let i = 0; i < n; i++) {
+      if (!D[i]) continue;
+      const free = [];
+      for (let k = 0; k < N; k++) if (!obj[k][i]) free.push(k);
+      if (!free.length) { miss[i] = 1; label[i] = -1; } else if (free.length === 1) take(i, free[0]); else open[i] = 1;
+    }
+    // נשאר ספק: בוחרים את העמוד שממשיך הכי יפה את מה שכבר ידוע מסביב
+    regions((i) => open[i], lw, lh).forEach((q) => {
+      const cost = new Float64Array(N);
+      q.forEach((i) => { for (const s of [1, -1, lw, -lw]) { const j = i + s; if (j < 0 || j >= n || open[j] || miss[j]) continue; for (let k = 0; k < N; k++) cost[k] += Math.abs(px[k][i * 4] - low[j * 4]) + Math.abs(px[k][i * 4 + 1] - low[j * 4 + 1]) + Math.abs(px[k][i * 4 + 2] - low[j * 4 + 2]); } });
+      const best = cost.indexOf(Math.min(...cost));
+      q.forEach((i) => take(i, best));
+    });
+    fillIn(low, miss, lw, lh, 30);
+    const res = layers[0].g.createImageData(w, h2), to = res.data, kx = lw / w, ky = lh / h2;
+    for (let y = 0; y < h2; y++) {
+      const fy = Math.min(lh - 1.001, Math.max(0, (y + 0.5) * ky - 0.5)), y0 = fy | 0, ty = fy - y0, row = Math.min(lh - 1, (y * ky) | 0) * lw;
+      for (let c = 0; c < w; c++) {
+        const p = (y * w + c) * 4, L = label[row + Math.min(lw - 1, (c * kx) | 0)];
+        if (L >= 0) { const d = layers[L].d.data; to[p] = d[p]; to[p + 1] = d[p + 1]; to[p + 2] = d[p + 2]; } else {
+          const fx = Math.min(lw - 1.001, Math.max(0, (c + 0.5) * kx - 0.5)), x0 = fx | 0, tx = fx - x0, a = (y0 * lw + x0) * 4, b = a + lw * 4;
+          for (let z = 0; z < 3; z++) to[p + z] = (low[a + z] * (1 - tx) + low[a + 4 + z] * tx) * (1 - ty) + (low[b + z] * (1 - tx) + low[b + 4 + z] * tx) * ty;
+        }
+        to[p + 3] = 255;
+      }
+    }
+    return res;
+  }
+  // מוחקים את השעה הישנה מהצילום; במקומה מצוירת השעה האמיתית
+  function wipeClock(d, k, w, h2) {
+    const x0 = Math.max(1, Math.round(k.x0 * w) - 7), x1 = Math.min(w - 2, Math.round(k.x1 * w) + 7);
+    for (let y = Math.max(0, Math.round(k.y0 * h2) - 6); y <= Math.min(h2 - 1, Math.round(k.y1 * h2) + 6); y++) {
+      for (let c = 0; c < 3; c++) {
+        const a = d[(y * w + x0) * 4 + c], b = d[(y * w + x1) * 4 + c];
+        for (let q = x0; q <= x1; q++) d[(y * w + q) * 4 + c] = a + (b - a) * (q - x0) / (x1 - x0);
+      }
+    }
+  }
+  const nowText = () => { const t = new Date(); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); };
+  setInterval(() => { if (isOpen) home.querySelectorAll('.clk').forEach((e) => { if (e.textContent !== nowText()) e.textContent = nowText(); }); }, 1000);
+  function clockEl(k, W, H) {
+    const e = el('<i class="clk"></i>');
+    e.textContent = nowText();
+    e.style.cssText = `left:${(k.x0 + k.x1) / 2 * W}px;top:${(k.y0 + k.y1) / 2 * H}px;font-size:${(k.y1 - k.y0) * H / 0.72}px;color:${k.color}`;
+    return e;
+  }
+  // נגעו ליד שעון בצילום: מוצאים בדיוק איפה הספרות ומה הצבע שלהן
+  function findClock(l, x, y, w, h2) {
+    const d = l.d.data, a = Math.max(0, Math.round(x * w - w * 0.17)), b = Math.min(w - 1, Math.round(x * w + w * 0.17)), t = Math.max(0, Math.round(y * h2 - w * 0.055)), u = Math.min(h2 - 1, Math.round(y * h2 + w * 0.055));
+    const lum = (i) => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11, all = [];
+    for (let q = t; q <= u; q += 3) for (let c = a; c <= b; c += 3) all.push(lum(q * w + c));
+    const mid = all.sort((m, n) => m - n)[all.length >> 1], mark = new Uint8Array(w * h2);
+    for (let q = t; q <= u; q++) for (let c = a; c <= b; c++) if (Math.abs(lum(q * w + c) - mid) > 80) mark[q * w + c] = 1;
+    // ספרות: צורות בגובה דומה, ליד הנקודה שנגעו בה
+    const box = regions((i) => mark[i], w, h2).map((g) => { let r = [w, h2, 0, 0]; g.forEach((i) => { const c = i % w, q = (i / w) | 0; r = [Math.min(r[0], c), Math.min(r[1], q), Math.max(r[2], c), Math.max(r[3], q)]; }); return { r, g }; })
+      .filter((o) => { const H = o.r[3] - o.r[1], W = o.r[2] - o.r[0]; return H > w * 0.018 && H < w * 0.085 && W < H * 1.2 && o.r[0] > a && o.r[2] < b; });
+    if (box.length < 3 || box.length > 5) return null;
+    const r = box.reduce((m, o) => [Math.min(m[0], o.r[0]), Math.min(m[1], o.r[1]), Math.max(m[2], o.r[2]), Math.max(m[3], o.r[3])], [w, h2, 0, 0]);
+    if (r[3] - r[1] > w * 0.09) return null;
+    const ink = box[0].g.slice().sort((m, n) => Math.abs(lum(n) - mid) - Math.abs(lum(m) - mid))[0] * 4;
+    return { x0: r[0] / w, y0: r[1] / h2, x1: r[2] / w, y1: r[3] / h2, color: `rgb(${d[ink]},${d[ink + 1]},${d[ink + 2]})` };
+  }
+  // ווידג'ט חצי שקוף: במקומות שהצבע שלו דומה לרקע נפערים חורים. ממלאים את כל המלבן שלו (בלי הפינות העגולות)
+  function solidWidgets(m, w, h2) {
+    const f = w / 270, lw = 270, lh = Math.floor(h2 / f), low = new Uint8Array(lw * lh);
+    for (let y = 0; y < lh; y++) for (let c = 0; c < lw; c++) low[y * lw + c] = m[Math.floor((y + 0.5) * f) * w + Math.floor((c + 0.5) * f)] > 100 ? 1 : 0;
+    regions((i) => low[i], lw, lh).forEach((q) => {
+      let x0 = lw, y0 = lh, x1 = 0, y1 = 0;
+      q.forEach((i) => { const c = i % lw, y = (i / lw) | 0; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      const W = x1 - x0, H = y1 - y0;
+      if (W < lw * 0.25 || H < lw * 0.12 || q.length < W * H * 0.6) return;
+      const a = (x0 + 1.5) * f, b = (x1 - 0.5) * f, t = (y0 + 1.5) * f, e = (y1 - 0.5) * f, r = Math.min((e - t) / 2, 20 * f);
+      for (let y = Math.ceil(t); y < e; y++) {
+        const dy = Math.max(0, t + r - y, y - (e - r)), cut = r - Math.sqrt(Math.max(0, r * r - dy * dy));
+        for (let c = Math.ceil(a + cut); c < b - cut; c++) m[y * w + c] = 255;
+      }
+    });
+  }
   // בונים פעם אחת ומשאירים מוכן, כדי שלא יהיה הבהוב או גמגום מול הצופה
   let building = null;
   function build() {
@@ -224,12 +375,17 @@
     const wallEl = home.querySelector('.hm-wall');
     const w = ims[0].width, h2 = ims[0].height, H = screenH();
     const layers = ims.map((im) => pixels(im, w, h2));
-    wallEl.style.display = wallIm ? '' : 'none';
-    if (!wallIm) { ind = null; indEl.style.display = 'none'; }
-    if (wallIm) {
-      const wall = pixels(wallIm, w, h2);
+    data.pages.forEach((p, i) => { if (p.clock && layers[i]) { wipeClock(layers[i].d.data, p.clock, w, h2); layers[i].g.putImageData(layers[i].d, 0, 0); } });
+    const auto = !wallIm && layers.length > 1 ? autoWall(layers, w, h2) : null, hasWall = Boolean(wallIm || auto);
+    wallEl.style.display = hasWall ? '' : 'none';
+    if (!hasWall) { ind = null; indEl.style.display = 'none'; }
+    if (hasWall) {
+      const wall = wallIm ? pixels(wallIm, w, h2) : { d: auto };
       const orig = wall.d.data.slice();
       const masks = layers.map((l) => iconMask(l.d.data, wall.d.data, w, h2).m);
+      // מתחת לשורת הסטטוס תמיד רקע: שם הצילומים שונים קצת בגלל מחיקת השעה הישנה
+      const top = native && native.statusHeight ? Math.ceil(native.statusHeight() / H * h2) + 6 : 0;
+      masks.forEach((m) => { solidWidgets(m, w, h2); m.fill(0, 0, top * w); });
       const dots = layers.length > 1 ? findDots(masks, w, h2) : null;
       ind = null;
       indAt = -1;
@@ -274,6 +430,7 @@
       layers[i].c.width = 0;
       d.appendChild(shot);
       p.spots.forEach((sp) => { const b = el(`<i class="hm-tag">${sp.v === 'notes' ? 'Notes' : sp.v}</i>`); b.style.left = sp.x * 100 + '%'; b.style.top = sp.y * 100 + '%'; d.appendChild(b); });
+      if (p.clock) d.appendChild(clockEl(p.clock, innerWidth, H));
       if (badgeHere(i)) { const b = el('<i class="bdg"></i>'); placeBadge(b, innerWidth, H); d.appendChild(b); }
       track.appendChild(d);
     });
@@ -296,7 +453,7 @@
     x = 0;
     draw();
     home.classList.add('on');
-    sysBars(true, data.pages[0].light);
+    sysBars(true, darkBar(0));
   }  function closeHome() {
     isOpen = false;
     home.classList.remove('on');
@@ -359,7 +516,7 @@
         if ((v > 0.12 && moved > 0) || (moved > innerWidth * 0.2 && v > -0.12)) idx = Math.min(data.pages.length - 1, idx + 1);
         else if ((v < -0.12 && moved < 0) || (moved < -innerWidth * 0.2 && v < 0.12)) idx = Math.max(0, idx - 1);
       }
-      sysBars(true, data.pages[idx].light);
+      sysBars(true, darkBar(idx));
     }
     settle(v);
     if (cancelled) return;
@@ -385,6 +542,8 @@
       <div class="he-wall" data-he-badge></div>
       <div class="he-shot" data-he-shot></div>
       <div class="he-wall" data-he-wall></div>
+      <div class="he-wall" data-he-more></div>
+      <div class="he-row"><button type="button" class="btn" data-he="swap">עדכן את הצילום של העמוד</button></div>
       <div class="he-row"><button type="button" class="btn" data-he="del">מחק את העמוד הזה</button></div>
       <div class="he-msg" data-he-msg></div>
     </div>
@@ -396,7 +555,7 @@
   </div>`);
   document.body.appendChild(edit);
   const h = (s) => edit.querySelector(s);
-  let page = 0, pending = null, forWall = false, placing = false, dragged = false;
+  let page = 0, pending = null, forWall = false, placing = false, dragged = false, swap = false;
 
   function msg(t) { h('[data-he-msg]').textContent = t || ''; }
   function renderEdit() {
@@ -406,22 +565,28 @@
     h('[data-he="toggle"]').classList.toggle('off', !data.on);
     h('[data-he="toggle"]').style.visibility = data.pages.length ? '' : 'hidden';
     h('[data-he="del"]').parentNode.style.display = p ? '' : 'none';
+    h('[data-he="swap"]').parentNode.style.display = p ? '' : 'none';
+    h('[data-he-more]').style.display = p ? '' : 'none';
+    if (p) {
+      h('[data-he-more]').innerHTML = `<b>שעון שמראה את השעה האמיתית ${p.clock ? '✓' : ''}</b><span>${placing === 'clock' ? 'עכשיו גע בתמונה על השעון.' : 'אם יש בעמוד ווידג"ט של שעון, האפליקציה תצייר עליו את השעה הנכונה.'}</span><button type="button" class="he-x" data-he="${placing === 'clock' ? 'unplace' : 'clock'}">${placing === 'clock' ? 'ביטול' : p.clock ? 'בחר מחדש' : 'הוסף'}</button>${p.clock && placing !== 'clock' ? '<button type="button" class="he-x" data-he="noclock">הסר</button>' : ''}`
+        + `<b class="he-b2">השעה והסוללה למעלה</b><span>צריך להיות אותו צבע כמו בטלפון שלך.</span><button type="button" class="he-x" data-he="bar">${darkBar(page) ? 'שחור' : 'לבן'}</button>`;
+    }
     h('[data-he-tabs]').innerHTML = data.pages.map((x, i) => `<button type="button" class="${i === page ? 'on' : ''}" data-tab="${i}">עמוד ${i + 1}</button>`).join('')
       + (data.pages.length < MAX_PAGES ? `<button type="button" class="add" data-he="add">${data.pages.length ? '+ עוד עמוד' : 'בחר צילום מסך'}</button>` : '');
     h('[data-he-help]').innerHTML = !p
       ? 'צלם צילום מסך של מסך הבית שלך ובחר אותו כאן. התמונה נשארת רק בטלפון.<br>כדאי להוריד לפני הצילום ווידג\'טים של שעון ומזג אוויר, כי הם יישארו קפואים.'
       : (ready() ? 'גע באפליקציה כדי לתת לה ספרה. בקסם מחליקים את האצבע מהאפליקציה של 9 ואז מהאפליקציה של 7, וזה 97. כדאי שבכל עמוד יהיו כל הספרות. את 100 מכניסים כ-1, 0, 0.' : '<b>גע באייקון של Notes וסמן "זאת Notes".</b> אחר כך תן ספרה לכל אפליקציה.');
-    h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי רק האייקונים זזים כשמדפדפים. צלם עמוד בית ריק, בלי אף אייקון חוץ מהשורה התחתונה, ובחר אותו כאן.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
+    h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי הרקע לא זז. כדי שגם כאן זה יהיה נקי, צריך פעם אחת צילום של עמוד ריק:<br>1. לחיצה ארוכה על מקום ריק במסך הבית.<br>2. מחליקים עד העמוד עם ה-+ ולוחצים עליו.<br>3. לוחצים על כפתור הבית, עוברים לעמוד הריק ומצלמים מסך.<br>4. בוחרים את הצילום כאן. אחר כך אפשר למחוק את העמוד.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
     h('[data-he-wall]').style.display = p ? '' : 'none';
     const bg = data.badge;
     h('[data-he-badge]').style.display = p ? '' : 'none';
     h('[data-he-badge]').innerHTML = !p ? '' : `<b>הודעות שלא נקראו ${bg ? '✓' : ''}</b><span>${
-      placing ? 'עכשיו גע בתמונה באייקון של WhatsApp.'
+      placing === true ? 'עכשיו גע בתמונה באייקון של WhatsApp.'
         : bg ? 'בקסם העיגול מראה את המספר שנקלט. אם הוא לא יושב בדיוק בפינה, גרור אותו בתמונה.'
           : 'עיגול עם מספר על WhatsApp. ברגע שהספרות נקלטות הוא מראה אותן, וככה אתה יודע שזה עבד.'}</span>`
       + (bg ? '<label class="he-n">כמה הודעות רואים לפני <input type="number" min="0" max="99" inputmode="numeric" data-he-n></label>' : '')
-      + (placing ? '<button type="button" class="he-x" data-he="unplace">ביטול</button>' : `<button type="button" class="he-x" data-he="place">${bg ? 'העבר לאפליקציה אחרת' : 'הוסף'}</button>`)
-      + (bg && !placing ? '<button type="button" class="he-x" data-he="nobadge">הסר</button>' : '');
+      + (placing === true ? '<button type="button" class="he-x" data-he="unplace">ביטול</button>' : `<button type="button" class="he-x" data-he="place">${bg ? 'העבר לאפליקציה אחרת' : 'הוסף'}</button>`)
+      + (bg && placing !== true ? '<button type="button" class="he-x" data-he="nobadge">הסר</button>' : '');
     if (bg) h('[data-he-n]').value = bg.n;
     h('[data-he-shot]').innerHTML = p ? `<img src="${p.img}" alt="">` + p.spots.map((s) => `<i class="${s.v === 'notes' ? 'nt' : ''}" style="left:${s.x * 100}%;top:${s.y * 100}%">${s.v === 'notes' ? 'Notes' : s.v}</i>`).join('') : '';
     if (p && bg && (inDock(bg) || bg.page === page)) {
@@ -462,11 +627,28 @@
         const g = c.getContext('2d');
         g.drawImage(im, 0, 0, c.width, c.height);
         const bar = native && native.statusHeight ? Math.ceil(native.statusHeight() / screenH() * c.height) : 0;
-        if (bar > 0) g.drawImage(c, 0, bar + 2, c.width, 1, 0, 0, c.width, bar + 2);
-        const px = g.getImageData(0, 0, c.width, Math.max(1, bar)).data;
-        let sum = 0;
-        for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
-        // light = רקע בהיר -> אייקונים כהים בשורת הסטטוס
+        // שורת הסטטוס: מוחקים רק את האותיות והסמלים, ומשלימים את הרקע מאחוריהם. לפי הצבע שלהם יודעים אם השעה לבנה או שחורה
+        let dark = true;
+        if (bar > 0) {
+          const im2 = g.getImageData(0, 0, c.width, bar + 6), d = im2.data, W = c.width, n2 = W * (bar + 6), L = new Float32Array(n2), mask = new Uint8Array(n2);
+          for (let i = 0; i < n2; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+          let lightInk = 0, darkInk = 0;
+          for (let x2 = 0; x2 < W; x2++) {
+            const edge = [];
+            for (let k = Math.max(0, x2 - 45); k < Math.min(W, x2 + 45); k += 5) edge.push(L[2 * W + k], L[(bar + 5) * W + k]);
+            const mid = edge.sort((m, k) => m - k)[edge.length >> 1];
+            for (let y2 = 0; y2 < bar; y2++) {
+              const i = y2 * W + x2, sat = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) - Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+              const v = L[i] - mid;
+              if (Math.abs(v) < 28 && sat < 110) continue;
+              for (let q = -3; q <= 3; q++) for (let k = -3; k <= 3; k++) { const j = i + q * W + k; if (j >= 0 && j < n2 && x2 + k >= 0 && x2 + k < W) mask[j] = 1; }
+              if (sat < 60) { if (v > 40) lightInk++; else if (v < -40) darkInk++; }
+            }
+          }
+          dark = darkInk >= lightInk;
+          fillIn(d, mask, W, bar + 6, 12);
+          g.putImageData(im2, 0, 0);
+        }
         if (forWall) {
           if (!wallOk) return;
           const old = data.wall;
@@ -475,7 +657,17 @@
           if (old) data.wall = old; else delete data.wall;
           continue;
         }
-        data.pages.push({ img: c.toDataURL('image/jpeg', quality), light: sum / (px.length / 4) > 140, spots: [] });
+        const img = c.toDataURL('image/jpeg', quality);
+        if (swap && data.pages[page]) { // צילום חדש לאותו עמוד: הספרות והסימונים נשארים
+          const p = data.pages[page], before = Object.assign({}, p);
+          Object.assign(p, { img, light: dark });
+          delete data.bar;
+          if (p.clock) { const k = p.clock; p.clock = findClock(pixels(c, c.width, c.height), (k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, c.width, c.height) || undefined; }
+          if (save()) { msg('הצילום התעדכן. הספרות נשארו.'); renderEdit(); return; }
+          Object.assign(p, before);
+          continue;
+        }
+        data.pages.push({ img, light: dark, spots: [] });
         if (save()) { page = data.pages.length - 1; msg(''); renderEdit(); return; }
         data.pages.pop();
       }
@@ -524,8 +716,11 @@
     if (act) {
       const a = act.dataset.he;
       if (a === 'close') closeEdit();
-      if (a === 'add' || a === 'wall') { forWall = a === 'wall'; h('[data-he-file]').click(); }
+      if (a === 'add' || a === 'wall' || a === 'swap') { forWall = a === 'wall'; swap = a === 'swap'; h('[data-he-file]').click(); }
       if (a === 'place' || a === 'unplace') { placing = a === 'place'; renderEdit(); if (placing) h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
+      if (a === 'clock') { placing = 'clock'; renderEdit(); h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
+      if (a === 'noclock') { delete data.pages[page].clock; save(); renderEdit(); }
+      if (a === 'bar') { data.bar = darkBar(page) ? 'light' : 'dark'; save(); renderEdit(); }
       if (a === 'nobadge') { delete data.badge; save(); renderEdit(); }
       if (a === 'nowall') { delete data.wall; save(); renderEdit(); }
       if (a === 'toggle') { data.on = !data.on; save(); renderEdit(); }
@@ -562,6 +757,19 @@
       const r = shot.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       const spot = nearest(data.pages[page], x, y, r.height / r.width);
+      if (placing === 'clock') {
+        const p = data.pages[page];
+        loadImg(p.img).then((im) => {
+          const k = findClock(pixels(im, im.width, im.height), x, y, im.width, im.height);
+          if (!k) return msg('לא מצאתי כאן שעון. גע בדיוק על הספרות של השעה.');
+          p.clock = k;
+          placing = false;
+          save();
+          msg('מצאתי את השעון. במסך הבית תופיע השעה האמיתית.');
+          renderEdit();
+        });
+        return;
+      }
       if (placing) { // הפינה השמאלית העליונה של האייקון, כמו בסמסונג בעברית
         const at = spot || { x, y };
         data.badge = { x: at.x - 0.056, y: at.y - 0.057 * r.width / r.height, page, n: data.badge ? data.badge.n : 3 };
@@ -601,6 +809,7 @@
     const c = T.get();
     renderLists();
     st('[data-st-home]').textContent = statusText();
+    st('[data-st-bg]').style.display = active() && data.pages.length > 1 && !data.wall ? '' : 'none';
     st('[data-st-sign]').style.display = active() ? '' : 'none';
     st('[data-st-signt]').textContent = data.badge ? 'המספר יופיע בעיגול ההודעות' : 'עוד לא הוספת, אז לא תראה כלום';
     st('[data-st="sign"]').textContent = data.badge ? 'שנה' : 'הוסף';
@@ -665,6 +874,7 @@
       <button type="button" class="pill" data-st="reset"></button>
     </details>
     <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
+    <div class="st-home" data-st-bg><span><b>הרקע עוד לא מושלם</b><small>צריך צילום אחד של עמוד בית ריק</small></span><button type="button" class="he-x" data-st="bg">תקן</button></div>
     <div class="st-home" data-st-sign><span><b>סימן שהמספר נקלט</b><small data-st-signt></small></span><button type="button" class="he-x" data-st="sign"></button></div>
     <div class="st-ver" data-st-ver></div>
     </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
@@ -701,6 +911,7 @@
     if (b.dataset.st === 'update') return T.runUpdate();
     if (b.dataset.st === 'settings') { fromStart = true; start.classList.remove('on'); return T.openSettings(); }
     if (b.dataset.st === 'sign') return openEdit(true);
+    if (b.dataset.st === 'bg') { openEdit(); return h('[data-he-wall]').scrollIntoView({ block: 'center' }); }
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
     practice = b.dataset.st === 'practice';
     leaveStart();

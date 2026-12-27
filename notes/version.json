@@ -1,16 +1,16 @@
 {
-    "version":  "2.8",
+    "version":  "2.9",
     "code":  17,
     "native":  16,
-    "web":  4,
+    "web":  5,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "סימן שהמספר נקלט, ישר במסך הכניסה",
+    "notes":  "הרקע לא זז, ושעון אמיתי במסך הבית",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "1237fff2d81bd4ac5c25c0bddb18d23f529b9ad74f30607ed940ae67204d5f2d",
-                  "home.js":  "e9331965315739eae9b00ee941976f8b9dc98e84f9c7b414317d5d90722a277a",
-                  "notes.css":  "f90cb05cf8422e64ce605694e8463197bc762259001df14221fa5e179dc5bffb",
+                  "notes.js":  "2efbf985cc7f11298c2c9e25567b90feaa34df241744b85aeeefe3522c561710",
+                  "home.js":  "d78646935a2ea59688721faa773727d4a53f7b7409258da8937f01cb818f1765",
+                  "notes.css":  "902813d5dccf92f0c93938dbf4b24f0d44bfeee8c477ee7cf47e8f98de78547b",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"
               }

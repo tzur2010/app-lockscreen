@@ -276,3 +276,7 @@ select.pill { appearance: none; -webkit-appearance: none; max-width: 190px; dire
 
 .clk { position: absolute; transform: translate(-50%, -50%); font: 500 20px/1 sans-serif; direction: ltr; white-space: nowrap; pointer-events: none; }
 .he-b2 { display: block; margin-top: 18px; }
+/* מסך כל האפליקציות (החלקה למעלה) */
+.dr { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.dr-bg { position: absolute; top: 0; left: 0; width: 100%; opacity: 0; will-change: opacity; }
+.dr-in { position: absolute; inset: 0; opacity: 0; transform-origin: 50% 45%; will-change: opacity, transform; }

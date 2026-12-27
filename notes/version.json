@@ -1,16 +1,16 @@
 {
-    "version":  "3.1",
-    "code":  18,
+    "version":  "3.2",
+    "code":  19,
     "native":  16,
-    "web":  7,
+    "web":  8,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "מעבר חלק יותר בין מסכי הבית",
+    "notes":  "חדש: מחליקים למעלה ונפתח מסך כל האפליקציות",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "a48bc1f7a2e6dcddea61e3e90fdddf2f09a473c85bf893021407afc1c27d9be6",
-                  "home.js":  "6340b758c93fe45a68cb98d9a4cb3f827843e75588ca08dc601c308b5a3b8184",
-                  "notes.css":  "fda1567763bcf0c530694476f21e4956ee1a5a25906fcac8d70654a6b1d0eac5",
+                  "notes.js":  "1a310ae0c2a9c9405d60ead3f67041535a7b95b3051de427d74a60ed36b80bbf",
+                  "home.js":  "9f361296d050b804892342d3e3d495fa5539a34e353dfca4f6e5d50b452a7b93",
+                  "notes.css":  "11cf390c8a96f22b0d46a180b361ddc85c6ecadf4dc8e1ed7c53ec161e6dff66",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"
               }

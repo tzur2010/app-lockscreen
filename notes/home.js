@@ -20,10 +20,14 @@
   let data = { on: true, pages: [] }; // pages: [{ img, light, spots: [{ x, y, v }] }]   v = '0'-'9' או 'notes'
   try { data = Object.assign(data, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
   function keep() { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) {} }
+  // מסך כל האפליקציות (מחליקים למעלה). נשמר בנפרד: [{ img, spots }], מהעמוד הימני ביותר שמאלה
+  const STORE2 = 'magic_notes_drawer_v1', MAX_DRAWER = 8;
+  let drawer = [];
+  try { drawer = JSON.parse(localStorage.getItem(STORE2) || '[]'); } catch (e) {}
   function save() {
     built = false;
     stamp++;
-    try { localStorage.setItem(STORE, JSON.stringify(data)); return true; } catch (e) { return false; }
+    try { localStorage.setItem(STORE, JSON.stringify(data)); localStorage.setItem(STORE2, JSON.stringify(drawer)); return true; } catch (e) { return false; }
   }
 
   const ready = () => data.pages.some((p) => p.spots.some((s) => s.v === 'notes'));
@@ -59,7 +63,7 @@
   // ==========================================================================
   // מסך הבית עצמו
   // ==========================================================================
-  const home = el('<div id="home"><canvas class="hm-wall"></canvas><canvas class="hm-ind"></canvas><div class="hm-track"></div><i class="bdg"></i><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
+  const home = el('<div id="home"><canvas class="hm-wall"></canvas><canvas class="hm-ind"></canvas><div class="hm-track"></div><i class="bdg"></i><div class="dr"><canvas class="dr-bg"></canvas><div class="dr-in"><canvas class="hm-ind"></canvas><div class="hm-track"></div></div></div><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
   document.body.appendChild(home);
   const track = home.querySelector('.hm-track');
   const opener = home.querySelector('.hm-open');
@@ -80,22 +84,65 @@
     home.querySelector('.hm-prac b').textContent = n || '—';
     home.querySelector('.hm-prac span').textContent = text;
   }
-  let isOpen = false, busy = false, idx = 0, digits = '';
+  let isOpen = false, busy = false, digits = '';
 
   // ---- תנועה: העמוד הולך עם האצבע, וכשעוזבים הוא ממשיך במהירות שלה ונעצר בקפיץ רך ----
   // בעברית העמוד הבא נמצא משמאל, לכן מחליקים ימינה כדי להתקדם
-  let x = 0, glide = null, pageW = innerWidth;
+  let pageW = innerWidth;
   // הרוחב המדויק (כולל שברים). innerWidth מעוגל, ואז העמוד השני נעצר שבריר פיקסל הצידה ונראה מטושטש
   const measure = () => { pageW = home.getBoundingClientRect().width || innerWidth; };
-  const indEl = home.querySelector('.hm-ind');
-  let ind = null, indAt = -1; // נקודות העמודים: { y, h, x, w, shots } - נשארות במקום ורק הנקודה הפעילה מתחלפת
-  function draw() {
+  // שני מסכים שמדפדפים בהם: מסך הבית, ומסך כל האפליקציות
+  // ind = נקודות העמודים: נשארות במקום ורק הנקודה הפעילה מתחלפת
+  const drEl = home.querySelector('.dr'), drBg = home.querySelector('.dr-bg'), drIn = home.querySelector('.dr-in');
+  const P = { track, indEl: home.querySelector('#home > .hm-ind'), pages: () => data.pages, x: 0, idx: 0, glide: null, ind: null, indAt: -1 };
+  const D = { track: drIn.querySelector('.hm-track'), indEl: drIn.querySelector('.hm-ind'), pages: () => drawer, x: 0, idx: 0, glide: null, ind: null, indAt: -1 };
+  function draw(p) {
     const r = window.devicePixelRatio || 1;
-    track.style.transform = `translate3d(${Math.round(x * r) / r}px,0,0)`;
-    dotsAt(Math.max(0, Math.min(data.pages.length - 1, Math.round(x / pageW))));
+    p.track.style.transform = `translate3d(${Math.round(p.x * r) / r}px,0,0)`;
+    const at = Math.max(0, Math.min(p.pages().length - 1, Math.round(p.x / pageW)));
+    if (p.ind && at !== p.indAt) { p.indAt = at; p.indEl.getContext('2d').drawImage(p.ind[at], 0, 0); }
   }
-  function dotsAt(at) {
-    if (ind && at !== indAt) { indAt = at; indEl.getContext('2d').drawImage(ind[at], 0, 0); }
+
+  // ---- מסך כל האפליקציות: עולה עם האצבע. 0 = סגור, 1 = פתוח ----
+  let up = 0, upTo = 0, lift = null;
+  const part = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+  const looks = [ // מה קורה לכל שכבה לאורך הדרך: מסך הבית נעלם, הרקע מיטשטש, והאייקונים גדלים למקום
+    [() => [track, P.indEl, homeBadge], (u) => ({ opacity: 1 - part(u, 0, 0.45) })],
+    [() => [drBg], (u) => ({ opacity: part(u, 0.05, 0.6) })],
+    [() => [drIn], (u) => ({ opacity: part(u, 0.35, 0.85), transform: `translate3d(0,${(1 - u) * 46}px,0) scale(${0.92 + 0.08 * u})` })],
+  ];
+  function drawUp() {
+    drEl.style.visibility = up > 0 ? 'visible' : 'hidden';
+    looks.forEach(([els, f]) => els().forEach((e) => Object.assign(e.style, f(up))));
+  }
+  function stopLift() {
+    if (!lift) return;
+    up = lift.at();
+    const l = lift;
+    lift = null;
+    drawUp();
+    l.anims.forEach((a) => a.cancel());
+  }
+  function settleUp(to, v) { // v: כמה מהדרך בכל מילישנייה
+    stopLift();
+    upTo = to;
+    const a = up - to, w = 0.016;
+    if (Math.abs(a) < 0.002) { up = to; return drawUp(); }
+    v = a > 0 ? Math.max(-w * a, Math.min(0, v)) : Math.min(-w * a, Math.max(0, v)); // לא עוברים את הסוף
+    const b = v + w * a, at = (t) => to + (a + b * t) * Math.exp(-w * t), STEP = 8, list = [];
+    for (let t = 0; t < 700; t += STEP) { list.push(at(t)); if (Math.abs(at(t) - to) < 0.003) break; }
+    list.push(to);
+    drEl.style.visibility = 'visible';
+    const anims = [];
+    looks.forEach(([els, f]) => {
+      const frames = list.map(f);
+      els().forEach((e) => { Object.assign(e.style, f(to)); anims.push(e.animate(frames, { duration: (list.length - 1) * STEP })); });
+    });
+    anims.forEach((an) => { an.startTime = document.timeline.currentTime; });
+    const mine = { anims, at: () => Math.max(0, Math.min(1, at(Number(anims[0].currentTime) || 0))) };
+    lift = mine;
+    up = to;
+    anims[0].onfinish = () => { if (lift === mine) { lift = null; drawUp(); } };
   }
   // הנקודות הן פס נמוך וצר באמצע, מעל השורה התחתונה, באותו גובה בכל העמודים
   function findDots(masks, w, h2) {
@@ -116,18 +163,18 @@
     return null;
   }
   // את ההמשך אחרי שעוזבים מחשבים מראש ומוסרים לכרטיס המסך. כך הוא נשאר חלק גם אם הדף עסוק באותו רגע
-  function settle(v) {
-    stopGlide();
-    const to = idx * pageW, a = x - to;
+  function settle(p, v) {
+    stopGlide(p);
+    const to = p.idx * pageW, a = p.x - to;
     let w = 0.0135;
-    if (v * a > 0 && (x < 0 || x > (data.pages.length - 1) * pageW)) v = 0; // מעבר לקצה: חוזרים, לא ממשיכים החוצה
+    if (v * a > 0 && (p.x < 0 || p.x > (p.pages().length - 1) * pageW)) v = 0; // מעבר לקצה: חוזרים, לא ממשיכים החוצה
     if (v * a < 0 && Math.abs(v) > w * Math.abs(a)) { // הנפה חזקה קרוב ליעד: נעצרים מהר יותר ולא עוברים אותו
       w = Math.min(0.03, Math.abs(v / a));
       v = Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(a));
     }
     const b = v + w * a, at = (t) => to + (a + b * t) * Math.exp(-w * t);
-    x = to;
-    draw();
+    p.x = to;
+    draw(p);
     if (Math.abs(a) < 0.5) return;
     const STEP = 8, frames = [];
     let t = 0;
@@ -136,24 +183,30 @@
       if (Math.abs(at(t) - to) < 0.25 && t > 60) break;
     }
     frames.push({ transform: `translate3d(${to}px,0,0)` });
-    const anim = track.animate(frames, { duration: (frames.length - 1) * STEP, easing: 'linear' });
+    const anim = p.track.animate(frames, { duration: (frames.length - 1) * STEP, easing: 'linear' });
     anim.startTime = document.timeline.currentTime; // מתחילים מיד, בלי לחכות פריים שלם שבו העמוד עומד במקום
-    glide = { anim, at: () => at(Number(anim.currentTime) || 0) };
-    anim.onfinish = () => { if (glide && glide.anim === anim) glide = null; };
+    p.glide = { anim, at: () => at(Number(anim.currentTime) || 0) };
+    anim.onfinish = () => { if (p.glide && p.glide.anim === anim) p.glide = null; };
   }
   // תופסים את העמוד באמצע תנועה: ממשיכים בדיוק מאיפה שהוא נמצא
-  function stopGlide() {
-    if (!glide) return;
-    x = glide.at();
-    const g = glide.anim;
-    glide = null;
-    draw();
+  function stopGlide(p) {
+    if (!p.glide) return;
+    p.x = p.glide.at();
+    const g = p.glide.anim;
+    p.glide = null;
+    draw(p);
     g.cancel();
   }
   const frame = () => new Promise((ok) => { const t = setTimeout(ok, 80); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
-  // מציגים כל עמוד לרגע מאחורי מסך הבחירה, כדי שההחלקה הראשונה לא תחכה לטעינת התמונה
+  // מציגים לרגע את כל העמודים מוקטנים, מאחורי מסך הבחירה, כדי שההחלקה הראשונה לא תחכה לטעינת התמונות
   async function warmUp() {
-    for (let i = data.pages.length - 1; i >= 0; i--) { x = i * pageW; draw(); await frame(); await frame(); }
+    up = 1;
+    drawUp();
+    [P, D].forEach((p) => { p.track.style.transformOrigin = '100% 0'; p.track.style.transform = `scale(${1 / Math.max(1, p.pages().length)})`; p.track.style.opacity = 1; });
+    for (let i = 0; i < 3; i++) await frame();
+    [P, D].forEach((p) => { p.track.style.transformOrigin = ''; });
+    up = 0;
+    drawUp();
   }
 
   // ---- עיגול "הודעות שלא נקראו": לפני הקסם מספר רגיל, ואחרי כל ספרה - המספר שנקלט ----
@@ -516,6 +569,146 @@
     if (!building) building = buildLayers().finally(() => { building = null; });
     return building.then(build);
   }
+  function placeDots(p, dots, layers, w, h2, H) {
+    p.ind = layers.map((l) => {
+      const c = document.createElement('canvas');
+      c.width = dots.w; c.height = dots.h;
+      c.getContext('2d').putImageData(l.g.getImageData(dots.x, dots.y, dots.w, dots.h), 0, 0);
+      return c;
+    });
+    p.indAt = -1;
+    p.indEl.width = dots.w; p.indEl.height = dots.h;
+    const k = innerWidth / w;
+    p.indEl.style.cssText = `left:${dots.x * k}px;top:${dots.y / h2 * H}px;width:${dots.w * k}px;height:${dots.h / h2 * H}px`;
+  }
+  function fillTrack(P2, layers, w, h2, H) {
+    P2.track.innerHTML = '';
+    P2.pages().forEach((p, i) => {
+      if (!layers[i]) return;
+      const d = el('<div class="hm-page"></div>');
+      d.style.cssText = `right:${i * 100}%;height:${H}px`;
+      // עותק רגיל: הקנבס שקראנו ממנו פיקסלים יושב בזיכרון הרגיל, ומזיזים אותו לאט יותר
+      const shot = document.createElement('canvas');
+      shot.width = w; shot.height = h2;
+      shot.getContext('2d').drawImage(layers[i].c, 0, 0);
+      layers[i].c.width = 0;
+      d.appendChild(shot);
+      p.spots.forEach((sp) => { const b = el(`<i class="hm-tag">${sp.v === 'notes' ? 'Notes' : sp.v}</i>`); b.style.left = sp.x * 100 + '%'; b.style.top = sp.y * 100 + '%'; d.appendChild(b); });
+      if (p.clock) d.appendChild(clockEl(p.clock, innerWidth, H));
+      if (P2 === P && badgeHere(i)) { const b = el('<i class="bdg"></i>'); placeBadge(b, innerWidth, H); d.appendChild(b); }
+      P2.track.appendChild(d);
+    });
+  }
+
+  // ---- בניית מסך כל האפליקציות מתוך הצילומים ----
+  // הנקודות: השורה הנמוכה שבה העמודים נבדלים. בכל עמוד נקודה אחרת בהירה, וכך יודעים גם מה הסדר ביניהם
+  function drawerDots(layers, w, h2) {
+    if (layers.length < 2) return null;
+    const lum = (d, i) => d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11, from = Math.round(h2 * 0.68), to = Math.round(h2 * 0.95), rows = [];
+    for (let y = from; y < to; y++) {
+      let a = w, b = -1;
+      for (let c = 0; c < w; c++) {
+        let lo = 255, hi = 0;
+        for (const l of layers) { const v = lum(l.d.data, y * w + c); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        if (hi - lo > 26) { a = Math.min(a, c); b = Math.max(b, c); }
+      }
+      rows.push([a, b]);
+    }
+    let best = null;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][1] < 0) continue;
+      let j = i, a = w, b = -1;
+      while (j < rows.length && rows[j][1] >= 0) { a = Math.min(a, rows[j][0]); b = Math.max(b, rows[j][1]); j++; }
+      if (i > 0 && j - i > w * 0.004 && j - i < h2 * 0.02 && a > w * 0.2 && b < w * 0.8) {
+        const at = layers.map((l) => { // מרכז הנקודה הבהירה בעמוד הזה
+          let s = 0, t = 0;
+          for (let y = from + i; y < from + j; y++) for (let c = a; c <= b; c++) { let lo = 255; for (const q of layers) lo = Math.min(lo, lum(q.d.data, y * w + c)); const v = lum(l.d.data, y * w + c) - lo; if (v > 26) { s += v; t += v * c; } }
+          return s ? t / s : -1;
+        });
+        if (at.every((v) => v >= 0)) best = { x: Math.max(0, a - 4), y: from + i - 3, w: b - a + 9, h: j - i + 6, at };
+      }
+      i = j;
+    }
+    return best;
+  }
+  // האייקונים יושבים על רקע מטושטש: כל מקום עם קו חד, וכל מה שסגור בתוכו, הוא אייקון או שם
+  function sharpParts(d, lw, lh) {
+    const n = lw * lh, m = new Uint8Array(n), out = new Uint8Array(n), q = [];
+    const gap = (i, j) => Math.max(Math.abs(d[i * 4] - d[j * 4]), Math.abs(d[i * 4 + 1] - d[j * 4 + 1]), Math.abs(d[i * 4 + 2] - d[j * 4 + 2]));
+    for (let y = 1; y < lh - 1; y++) for (let c = 1; c < lw - 1; c++) { const i = y * lw + c; if (gap(i - 1, i + 1) > 9 || gap(i - lw, i + lw) > 9) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) m[i + a * lw + b] = 1; }
+    const add = (i) => { if (!m[i] && !out[i]) { out[i] = 1; q.push(i); } };
+    for (let c = 0; c < lw; c++) { add(c); add(n - 1 - c); }
+    for (let y = 0; y < lh; y++) { add(y * lw); add(y * lw + lw - 1); }
+    while (q.length) { const i = q.pop(), c = i % lw; if (c > 0) add(i - 1); if (c < lw - 1) add(i + 1); if (i >= lw) add(i - lw); if (i < n - lw) add(i + lw); }
+    for (let i = 0; i < n; i++) m[i] = out[i] ? 0 : 1;
+    return m;
+  }
+  function grow(m, lw, lh, r) { let a = m; for (let t = 0; t < r; t++) { const b = a.slice(); for (let i = 0; i < a.length; i++) if (a[i]) { const c = i % lw; if (c > 0) b[i - 1] = 1; if (c < lw - 1) b[i + 1] = 1; if (i >= lw) b[i - lw] = 1; if (i < a.length - lw) b[i + lw] = 1; } a = b; } return a; }
+  async function buildDrawer(H) {
+    D.track.innerHTML = '';
+    D.ind = null;
+    D.indEl.style.display = 'none';
+    if (!drawer.length) return;
+    await frame();
+    const ims = await Promise.all(drawer.map((p) => loadImg(p.img)));
+    const w = ims[0].width, h2 = ims[0].height, lw = 270, lh = Math.round(h2 * lw / w), n = lw * lh, layers = ims.map((im) => pixels(im, w, h2));
+    const px = ims.map((im) => pixels(im, lw, lh).d.data), parts = px.map((d) => sharpParts(d, lw, lh));
+    const dots = drawerDots(layers, w, h2), kx = lw / w, ky = lh / h2;
+    // מה שזהה בכל העמודים (חיפוש, שלוש הנקודות) נשאר במקום ולא זז עם האייקונים
+    const still2 = new Uint8Array(n);
+    regions((i) => parts[0][i], lw, lh).forEach((q) => {
+      const y = q.reduce((a, i) => a + ((i / lw) | 0), 0) / q.length / lh;
+      const same = px.length > 1 ? q.filter((i) => px.every((d) => Math.max(Math.abs(d[i * 4] - px[0][i * 4]), Math.abs(d[i * 4 + 1] - px[0][i * 4 + 1]), Math.abs(d[i * 4 + 2] - px[0][i * 4 + 2])) < 16)).length > q.length * 0.92 : (y > 0.86 || y < 0.1);
+      if (same) q.forEach((i) => { still2[i] = 1; });
+    });
+    const moving = parts.map((m) => grow(m.map((v, i) => (v && !still2[i] ? 1 : 0)), lw, lh, 3)), stay = grow(still2, lw, lh, 2);
+    // הרקע: מכל מקום לוקחים עמוד שאין בו שם אייקון. יש בכולם -> משלימים מסביב. הרקע מטושטש, אז לא רואים הבדל
+    const low = px[0].slice(), hole = new Uint8Array(n), from = new Int8Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = stay[i] ? 0 : moving.findIndex((m) => !m[i]);
+      if (k < 0) hole[i] = 1; else { from[i] = k; for (let c = 0; c < 3; c++) low[i * 4 + c] = px[k][i * 4 + c]; }
+    }
+    fillIn(low, hole, lw, lh, 60);
+    drBg.width = w; drBg.height = h2; drBg.style.height = H + 'px';
+    const g = drBg.getContext('2d'), bg = g.createImageData(w, h2), to = bg.data;
+    const cell = (y, c) => Math.min(lh - 1, (y * ky) | 0) * lw + Math.min(lw - 1, (c * kx) | 0);
+    for (let y = 0; y < h2; y++) {
+      const fy = Math.min(lh - 1.001, Math.max(0, (y + 0.5) * ky - 0.5)), y0 = fy | 0, ty = fy - y0;
+      for (let c = 0; c < w; c++) {
+        const p = (y * w + c) * 4, i = cell(y, c);
+        if (!hole[i]) { const d = layers[from[i]].d.data; to[p] = d[p]; to[p + 1] = d[p + 1]; to[p + 2] = d[p + 2]; } else {
+          const fx = Math.min(lw - 1.001, Math.max(0, (c + 0.5) * kx - 0.5)), x0 = fx | 0, tx = fx - x0, a = (y0 * lw + x0) * 4, b = a + lw * 4;
+          for (let z = 0; z < 3; z++) to[p + z] = (low[a + z] * (1 - tx) + low[a + 4 + z] * tx) * (1 - ty) + (low[b + z] * (1 - tx) + low[b + 4 + z] * tx) * ty;
+        }
+        to[p + 3] = 255;
+      }
+    }
+    if (dots) { // הנקודות מצוירות בנפרד, ומתחתיהן הרקע של העמוד הראשון
+      placeDots(D, dots, layers, w, h2, H);
+    }
+    const inDots = (y, c) => dots && y >= dots.y && y < dots.y + dots.h && c >= dots.x && c < dots.x + dots.w;
+    for (const [k, l] of layers.entries()) {
+      await frame(); // נותנים למסך הבחירה לנשום בין עמוד לעמוד
+      const m = iconMask(l.d.data, to, w, h2).m;
+      for (let y = 0; y < h2; y++) for (let c = 0; c < w; c++) { const i = y * w + c; if (m[i]) { const j = cell(y, c); if (!moving[k][j] || stay[j] || inDots(y, c)) m[i] = 0; } }
+      cleanEdges(l.d.data, to, m, w, h2);
+      for (let i = 0; i < w * h2; i++) l.d.data[i * 4 + 3] = m[i];
+      l.g.putImageData(l.d, 0, 0);
+    }
+    g.putImageData(bg, 0, 0);
+    fillTrack(D, layers, w, h2, H);
+  }
+  // אחרי שמוסיפים צילומים: מסדרים לפי הנקודה הבהירה, ואם אותו עמוד צולם פעמיים נשאר החדש
+  async function sortDrawer() {
+    if (drawer.length < 2) return true;
+    const ims = await Promise.all(drawer.map((p) => loadImg(p.img))), w = 540, h2 = Math.round(w * ims[0].height / ims[0].width);
+    const dots = drawerDots(ims.map((im) => pixels(im, w, h2)), w, h2);
+    if (!dots) return false;
+    const list = drawer.map((p, i) => ({ p, at: dots.at[i] })), keepOnly = [];
+    list.forEach((a) => { const old = keepOnly.find((b) => Math.abs(b.at - a.at) < w * 0.012); if (old) old.p.img = a.p.img; else keepOnly.push(a); });
+    drawer = keepOnly.sort((a, b) => b.at - a.at).map((a) => a.p);
+    return true;
+  }
   async function buildLayers() {
     const mine = stamp;
     const ims = await Promise.all(data.pages.map((p) => loadImg(p.img)));
@@ -532,7 +725,7 @@
     data.pages.forEach((p, i) => { if (p.clock && layers[i]) { wipeClock(layers[i].d.data, p.clock, w, h2); layers[i].g.putImageData(layers[i].d, 0, 0); } });
     const auto = !wallIm && layers.length > 1 ? autoWall(layers, w, h2) : null, hasWall = Boolean(wallIm || auto);
     wallEl.style.display = hasWall ? '' : 'none';
-    if (!hasWall) { ind = null; indEl.style.display = 'none'; }
+    if (!hasWall) { P.ind = null; P.indEl.style.display = 'none'; }
     if (hasWall) {
       const wall = wallIm ? pixels(wallIm, w, h2) : { d: auto.img };
       const orig = wall.d.data.slice();
@@ -549,20 +742,12 @@
         if (white !== null) data.pages.forEach((p) => { p.light = !white; });
       }
       const dots = layers.length > 1 ? findDots(masks, w, h2) : null;
-      ind = null;
-      indAt = -1;
-      indEl.style.display = dots ? '' : 'none';
+      P.ind = null;
+      P.indAt = -1;
+      P.indEl.style.display = dots ? '' : 'none';
       if (dots) {
-        ind = layers.map((l) => {
-          const c = document.createElement('canvas');
-          c.width = dots.w; c.height = dots.h;
-          c.getContext('2d').putImageData(l.g.getImageData(dots.x, dots.y, dots.w, dots.h), 0, 0);
-          return c;
-        });
+        placeDots(P, dots, layers, w, h2, H);
         masks.forEach((m) => { for (let y = dots.y; y < dots.y + dots.h; y++) m.fill(0, y * w + dots.x, y * w + dots.x + dots.w); });
-        indEl.width = dots.w; indEl.height = dots.h;
-        const k = innerWidth / w;
-        indEl.style.cssText = `left:${dots.x * k}px;top:${dots.y / h2 * H}px;width:${dots.w * k}px;height:${dots.h / h2 * H}px`;
       }
       // השורה התחתונה (Dock) זהה בכל העמודים -> גם היא נשארת במקום
       if (layers.length > 1) {
@@ -580,29 +765,15 @@
       wallEl.width = w; wallEl.height = h2; wallEl.style.height = H + 'px';
       wallEl.getContext('2d').putImageData(wall.d, 0, 0);
     }
-    track.innerHTML = '';
-    data.pages.forEach((p, i) => {
-      if (!layers[i]) return;
-      const d = el('<div class="hm-page"></div>');
-      d.style.cssText = `right:${i * 100}%;height:${H}px`;
-      // עותק רגיל: הקנבס שקראנו ממנו פיקסלים יושב בזיכרון הרגיל, ומזיזים אותו לאט יותר
-      const shot = document.createElement('canvas');
-      shot.width = w; shot.height = h2;
-      shot.getContext('2d').drawImage(layers[i].c, 0, 0);
-      layers[i].c.width = 0;
-      d.appendChild(shot);
-      p.spots.forEach((sp) => { const b = el(`<i class="hm-tag">${sp.v === 'notes' ? 'Notes' : sp.v}</i>`); b.style.left = sp.x * 100 + '%'; b.style.top = sp.y * 100 + '%'; d.appendChild(b); });
-      if (p.clock) d.appendChild(clockEl(p.clock, innerWidth, H));
-      if (badgeHere(i)) { const b = el('<i class="bdg"></i>'); placeBadge(b, innerWidth, H); d.appendChild(b); }
-      track.appendChild(d);
-    });
+    fillTrack(P, layers, w, h2, H);
+    await buildDrawer(H);
     if (data.badge) placeBadge(homeBadge, innerWidth, H);
     built = mine === stamp; // השתנה משהו באמצע -> בונים שוב
   }
 
   async function openHome() {
     digits = '';
-    idx = 0;
+    P.idx = 0;
     busy = false;
     isOpen = true;
     T.toList();
@@ -611,12 +782,17 @@
     prac('החלק מאפליקציה, ובסוף גע ב-Notes');
     opener.className = 'hm-open';
     showBadge();
-    stopGlide();
+    [P, D].forEach(stopGlide);
+    stopLift();
+    up = upTo = 0;
+    drawUp();
     home.classList.add('on');
     measure();
     if (start.classList.contains('on')) await warmUp();
-    x = 0;
-    draw();
+    P.x = 0;
+    D.idx = Math.min(D.idx, Math.max(0, drawer.length - 1));
+    D.x = D.idx * pageW;
+    [P, D].forEach(draw);
     sysBars(true, darkBar(0));
   }
   function closeHome() {
@@ -639,7 +815,8 @@
   // אפליקציות בשורה התחתונה נמצאות בכל העמודים, אז סימון אחד שלהן מספיק
   function spotAt(cx, cy) {
     const H = screenH(), W = innerWidth;
-    const spots = data.pages[idx].spots.concat(...data.pages.map((p, i) => (i === idx ? [] : p.spots.filter((s) => s.y > DOCK))));
+    if (upTo) return drawer[D.idx] ? nearest(drawer[D.idx], cx / W, (cy - W * 0.028) / H, H / W * 0.7, TAP) : null;
+    const idx = P.idx, spots = data.pages[idx].spots.concat(...data.pages.map((p, i) => (i === idx ? [] : p.spots.filter((s) => s.y > DOCK))));
     // 0.028: המרכז הוא של האייקון יחד עם השם שמתחתיו | 0.7: יותר מקום למעלה ולמטה
     return nearest({ spots }, cx / W, (cy - W * 0.028) / H, H / W * 0.7, TAP);
   }
@@ -648,43 +825,58 @@
   let down = null;
   home.addEventListener('pointerdown', (e) => {
     if (busy || down) return;
-    stopGlide();
-    down = { x: e.clientX, y: e.clientY, id: e.pointerId, from: x, drag: false, far: 0, log: [], spot: spotAt(e.clientX, e.clientY) };
+    stopLift();
+    const p = upTo ? D : P;
+    stopGlide(p);
+    down = { p, x: e.clientX, y: e.clientY, id: e.pointerId, from: p.x, up0: up, drag: false, vert: false, far: 0, log: [], spot: spotAt(e.clientX, e.clientY) };
     try { home.setPointerCapture(e.pointerId); } catch (err) {}
   });
+  const travel = () => screenH() * 0.3; // כמה צריך להחליק למעלה עד שמסך האפליקציות פתוח לגמרי
   home.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== down.id) return;
-    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y, p = down.p;
     down.far = Math.max(down.far, Math.hypot(dx, dy));
-    if (!down.drag && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
-    if (!down.drag) return;
+    if (!down.drag && !down.vert) {
+      if (drawer.length && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.2 && (upTo ? dy > 0 : dy < 0)) { down.vert = true; down.y0 = e.clientY; down.log = []; } else if (Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
+    }
+    if (!down.drag && !down.vert) return;
     const now = e.timeStamp;
-    down.log.push([now, e.clientX]);
+    down.log.push([now, down.vert ? e.clientY : e.clientX]);
     while (down.log.length > 2 && now - down.log[0][0] > 90) down.log.shift();
-    const max = (data.pages.length - 1) * pageW;
+    if (down.vert) {
+      up = Math.max(0, Math.min(1, down.up0 - (e.clientY - down.y0) / travel()));
+      return drawUp();
+    }
+    const max = (p.pages().length - 1) * pageW;
     let nx = down.from + e.clientX - down.x0;
     if (nx < 0) nx *= 0.25;
     if (nx > max) nx = max + (nx - max) * 0.25;
-    x = nx;
-    draw();
+    p.x = nx;
+    draw(p);
   });
   const after = (fn) => frame().then(frame).then(fn);
   function release(e, cancelled) {
     if (!down || e.pointerId !== down.id) return;
     const d = down;
     down = null;
+    const p = d.p;
     let v = 0;
-    if (d.drag) {
+    if (d.log.length > 1) {
       const a = d.log[0], b = d.log[d.log.length - 1];
       if (e.timeStamp - b[0] < 60 && b[0] > a[0]) v = Math.max(-4, Math.min(4, (b[1] - a[1]) / (b[0] - a[0])));
-      const moved = x - idx * pageW;
-      if (!cancelled) {
-        if ((v > 0.12 && moved > 0) || (moved > pageW * 0.2 && v > -0.12)) idx = Math.min(data.pages.length - 1, idx + 1);
-        else if ((v < -0.12 && moved < 0) || (moved < -pageW * 0.2 && v < 0.12)) idx = Math.max(0, idx - 1);
-      }
     }
-    settle(v);
-    if (d.drag) after(() => { if (isOpen) sysBars(true, darkBar(idx)); });
+    if (d.vert) { // החלקה למעלה או למטה רק פותחת וסוגרת את מסך האפליקציות. היא לא נחשבת ספרה
+      const u = -v / travel();
+      return settleUp(cancelled ? upTo : Math.abs(v) > 0.25 ? (v < 0 ? 1 : 0) : (up > 0.5 ? 1 : 0), u);
+    }
+    if (up !== upTo) settleUp(upTo, 0);
+    if (d.drag && !cancelled) {
+      const moved = p.x - p.idx * pageW, last = p.pages().length - 1;
+      if ((v > 0.12 && moved > 0) || (moved > pageW * 0.2 && v > -0.12)) p.idx = Math.min(last, p.idx + 1);
+      else if ((v < -0.12 && moved < 0) || (moved < -pageW * 0.2 && v < 0.12)) p.idx = Math.max(0, p.idx - 1);
+    }
+    settle(p, v);
+    if (d.drag && p === P) after(() => { if (isOpen) sysBars(true, darkBar(P.idx)); });
     if (cancelled) return;
     const tap = d.far < 20, s = d.spot;
     if (!s) return prac('כאן אין אפליקציה מסומנת');
@@ -706,6 +898,7 @@
       <div class="he-tabs" data-he-tabs></div>
       <div class="he-wall" data-he-badge></div>
       <div class="he-shot" data-he-shot></div>
+      <div class="he-wall" data-he-drawer></div>
       <div class="he-wall" data-he-wall></div>
       <div class="he-wall" data-he-more></div>
       <div class="he-row"><button type="button" class="btn" data-he="swap">עדכן את הצילום של העמוד</button></div>
@@ -716,35 +909,41 @@
       ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => `<button type="button" data-v="${d}">${d}</button>`).join('')}
       <button type="button" class="wide" data-v="notes">זאת Notes</button></div>
       <div class="he-row"><button type="button" class="he-x" data-v="remove">הסר סימון</button><button type="button" class="he-x" data-v="cancel">ביטול</button></div></div></div>
-    <input type="file" accept="image/*" data-he-file hidden>
+    <input type="file" accept="image/*" data-he-file hidden><input type="file" accept="image/*" data-he-files multiple hidden>
   </div>`);
   document.body.appendChild(edit);
   const h = (s) => edit.querySelector(s);
   let page = 0, pending = null, forWall = false, placing = false, dragged = false, swap = false;
 
   function msg(t) { h('[data-he-msg]').textContent = t || ''; }
+  // בהגדרה: קודם עמודי הבית, ואחריהם העמודים של כל האפליקציות
+  const inDrawer = () => page >= data.pages.length && drawer.length > 0;
+  const cur = () => (inDrawer() ? drawer[page - data.pages.length] : data.pages[page]);
   function renderEdit() {
-    page = Math.max(0, Math.min(page, data.pages.length - 1));
-    const p = data.pages[page];
+    page = Math.max(0, Math.min(page, data.pages.length + drawer.length - 1));
+    const p = cur(), inD = inDrawer();
     h('[data-he="toggle"]').textContent = data.on ? 'דולק' : 'כבוי';
     h('[data-he="toggle"]').classList.toggle('off', !data.on);
     h('[data-he="toggle"]').style.visibility = data.pages.length ? '' : 'hidden';
     h('[data-he="del"]').parentNode.style.display = p ? '' : 'none';
-    h('[data-he="swap"]').parentNode.style.display = p ? '' : 'none';
-    h('[data-he-more]').style.display = p ? '' : 'none';
-    if (p) {
+    h('[data-he="swap"]').parentNode.style.display = p && !inD ? '' : 'none';
+    h('[data-he-more]').style.display = p && !inD ? '' : 'none';
+    if (p && !inD) {
       h('[data-he-more]').innerHTML = `<b>שעון שמראה את השעה האמיתית ${p.clock ? '✓' : ''}</b><span>${placing === 'clock' ? 'עכשיו גע בתמונה על השעון.' : 'אם יש בעמוד ווידג"ט של שעון, האפליקציה תצייר עליו את השעה הנכונה.'}</span><button type="button" class="he-x" data-he="${placing === 'clock' ? 'unplace' : 'clock'}">${placing === 'clock' ? 'ביטול' : p.clock ? 'בחר מחדש' : 'הוסף'}</button>${p.clock && placing !== 'clock' ? '<button type="button" class="he-x" data-he="noclock">הסר</button>' : ''}`
         + `<b class="he-b2">השעה והסוללה למעלה</b><span>צריך להיות אותו צבע כמו בטלפון שלך.</span><button type="button" class="he-x" data-he="bar">${darkBar(page) ? 'שחור' : 'לבן'}</button>`;
     }
     h('[data-he-tabs]').innerHTML = data.pages.map((x, i) => `<button type="button" class="${i === page ? 'on' : ''}" data-tab="${i}">עמוד ${i + 1}</button>`).join('')
+      + drawer.map((x, i) => `<button type="button" class="${data.pages.length + i === page ? 'on' : ''}" data-tab="${data.pages.length + i}">אפליקציות ${i + 1}</button>`).join('')
       + (data.pages.length < MAX_PAGES ? `<button type="button" class="add" data-he="add">${data.pages.length ? '+ עוד עמוד' : 'בחר צילום מסך'}</button>` : '');
     h('[data-he-help]').innerHTML = !p
       ? 'צלם צילום מסך של מסך הבית שלך ובחר אותו כאן. התמונה נשארת רק בטלפון.<br>כדאי להוריד לפני הצילום ווידג\'טים של שעון ומזג אוויר, כי הם יישארו קפואים.'
       : (ready() ? 'גע באפליקציה כדי לתת לה ספרה. בקסם מחליקים את האצבע מהאפליקציה של 9 ואז מהאפליקציה של 7, וזה 97. כדאי שבכל עמוד יהיו כל הספרות. את 100 מכניסים כ-1, 0, 0.' : '<b>גע באייקון של Notes וסמן "זאת Notes".</b> אחר כך תן ספרה לכל אפליקציה.');
+    h('[data-he-drawer]').style.display = data.pages.length ? '' : 'none';
+    h('[data-he-drawer]').innerHTML = `<b>מסך כל האפליקציות ${drawer.length ? '✓' : ''}</b><span>${drawer.length ? `יש ${drawer.length} עמודים. בקסם מחליקים למעלה והוא נפתח, ולמטה הוא נסגר. הסדר נקבע לבד.` : 'שגם אצלך יהיה אפשר להחליק למעלה ולראות את כל האפליקציות:<br>1. במסך הבית האמיתי החלק למעלה.<br>2. צלם מסך של כל עמוד שיש שם.<br>3. בחר כאן את הצילומים. הסדר לא חשוב.'}</span>${drawer.length < MAX_DRAWER ? `<button type="button" class="he-x" data-he="drawer">${drawer.length ? '+ עוד עמוד' : 'בחר צילומים'}</button>` : ''}${drawer.length ? '<button type="button" class="he-x" data-he="nodrawer">הסר הכל</button>' : ''}`;
     h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי הרקע לא זז. כדי שגם כאן זה יהיה נקי, צריך פעם אחת צילום של עמוד ריק:<br>1. לחיצה ארוכה על מקום ריק במסך הבית.<br>2. מחליקים עד העמוד עם ה-+ ולוחצים עליו.<br>3. לוחצים על כפתור הבית, עוברים לעמוד הריק ומצלמים מסך.<br>4. בוחרים את הצילום כאן. אחר כך אפשר למחוק את העמוד.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
-    h('[data-he-wall]').style.display = p ? '' : 'none';
+    h('[data-he-wall]').style.display = p && !inD ? '' : 'none';
     const bg = data.badge;
-    h('[data-he-badge]').style.display = p ? '' : 'none';
+    h('[data-he-badge]').style.display = p && !inD ? '' : 'none';
     h('[data-he-badge]').innerHTML = !p ? '' : `<b>הודעות שלא נקראו ${bg ? '✓' : ''}</b><span>${
       placing === true ? 'עכשיו גע בתמונה באייקון של WhatsApp.'
         : bg ? 'בקסם העיגול מראה את המספר שנקלט. אם הוא לא יושב בדיוק בפינה, גרור אותו בתמונה.'
@@ -754,7 +953,7 @@
       + (bg && placing !== true ? '<button type="button" class="he-x" data-he="nobadge">הסר</button>' : '');
     if (bg) h('[data-he-n]').value = bg.n;
     h('[data-he-shot]').innerHTML = p ? `<img src="${p.img}" alt="">` + p.spots.map((s) => `<i class="${s.v === 'notes' ? 'nt' : ''}" style="left:${s.x * 100}%;top:${s.y * 100}%">${s.v === 'notes' ? 'Notes' : s.v}</i>`).join('') : '';
-    if (p && bg && (inDock(bg) || bg.page === page)) {
+    if (p && !inD && bg && (inDock(bg) || bg.page === page)) {
       const shot = h('[data-he-shot]'), b = el('<i class="bdg"></i>');
       b.textContent = bg.n || '0';
       shot.appendChild(b);
@@ -762,7 +961,7 @@
       if (!shot.clientHeight || !shot.querySelector('img').complete) shot.querySelector('img').onload = () => placeBadge(b, shot.clientWidth, shot.clientHeight);
     }
   }
-  function openEdit(sign) { page = 0; placing = sign === true && !data.badge; msg(''); edit.classList.add('on'); renderEdit(); if (sign === true) h('[data-he-badge]').scrollIntoView({ block: 'start' }); }
+  function openEdit(sign, card) { page = 0; placing = sign === true && !data.badge; msg(''); edit.classList.add('on'); renderEdit(); if (sign === true) h('[data-he-badge]').scrollIntoView({ block: 'start' }); if (card === 'drawer') h('[data-he-drawer]').scrollIntoView({ block: 'center' }); }
   function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
   function statusText() {
     if (!data.pages.length) return 'עוד לא הוגדר';
@@ -772,15 +971,16 @@
   }
 
   // צילום המסך -> תמונה קטנה יותר. את שורת הסטטוס הישנה (שעה, סוללה) מוחקים, כי מעליה תופיע האמיתית
-  function importShot(file) {
+  const importShot = (file, forDrawer) => new Promise((ok) => {
     const url = URL.createObjectURL(file);
     const im = new Image();
-    im.onerror = () => { URL.revokeObjectURL(url); msg('לא הצלחתי לפתוח את התמונה הזאת.'); };
-    im.onload = async () => {
+    im.onerror = () => { URL.revokeObjectURL(url); msg('לא הצלחתי לפתוח את התמונה הזאת.'); ok(); };
+    im.onload = () => { work().catch(() => msg('משהו השתבש. נסה שוב.')).then(ok); };
+    const work = async () => {
       URL.revokeObjectURL(url);
       if (im.height < im.width * 1.4) return msg('זה לא נראה כמו צילום מסך של טלפון. בחר צילום לאורך.');
       let wallOk = true;
-      if (forWall) { // עמוד ריק חייב להיות עם אותו רקע כמו העמודים שכבר נבחרו
+      if (forWall && !forDrawer) { // עמוד ריק חייב להיות עם אותו רקע כמו העמודים שכבר נבחרו
         const pg = await loadImg(data.pages[0].img), w = 270, h2 = Math.round(w * pg.height / pg.width);
         wallOk = iconMask(pixels(pg, w, h2).d.data, pixels(im, w, h2).d.data, w, h2).part < 0.75;
         if (!wallOk) msg('הרקע בצילום הזה שונה מהרקע בעמודים שלך. צלם עמוד ריק באותו טלפון ועם אותו רקע.');
@@ -814,6 +1014,12 @@
           fillIn(d, mask, W, bar + 6, 12);
           g.putImageData(im2, 0, 0);
         }
+        if (forDrawer) {
+          drawer.push({ img: c.toDataURL('image/jpeg', quality), spots: [] });
+          if (save()) return;
+          drawer.pop();
+          continue;
+        }
         if (forWall) {
           if (!wallOk) return;
           const old = data.wall;
@@ -839,7 +1045,23 @@
       msg('אין מספיק מקום לעוד עמוד. מחק עמוד אחר ונסה שוב.');
     };
     im.src = url;
+  });
+  async function importDrawer(files) {
+    msg('רגע, מכין...');
+    const n = drawer.length;
+    for (const f of files.slice(0, MAX_DRAWER)) if (drawer.length < MAX_DRAWER + 1) await importShot(f, true);
+    if (drawer.length === n) return; // ההודעה כבר מוצגת
+    const sorted = await sortDrawer();
+    if (drawer.length > MAX_DRAWER) drawer.length = MAX_DRAWER;
+    save();
+    msg(sorted ? 'מעולה. במסך הבית המזויף החלק למעלה.' : 'לא מצאתי את נקודות העמודים בתחתית, אז השארתי את הסדר שבחרת.');
+    renderEdit();
   }
+  h('[data-he-files]').addEventListener('change', (e) => {
+    const fs = [...e.target.files];
+    e.target.value = '';
+    if (fs.length) importDrawer(fs);
+  });
 
   h('[data-he-file]').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -882,6 +1104,8 @@
       const a = act.dataset.he;
       if (a === 'close') closeEdit();
       if (a === 'add' || a === 'wall' || a === 'swap') { forWall = a === 'wall'; swap = a === 'swap'; h('[data-he-file]').click(); }
+      if (a === 'drawer') h('[data-he-files]').click();
+      if (a === 'nodrawer' && confirm('להסיר את מסך כל האפליקציות?')) { drawer = []; save(); renderEdit(); }
       if (a === 'place' || a === 'unplace') { placing = a === 'place'; renderEdit(); if (placing) h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
       if (a === 'clock') { placing = 'clock'; renderEdit(); h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
       if (a === 'noclock') { delete data.pages[page].clock; data.pages[page].noClock = true; save(); renderEdit(); }
@@ -890,6 +1114,7 @@
       if (a === 'nowall') { delete data.wall; save(); renderEdit(); }
       if (a === 'toggle') { data.on = !data.on; save(); renderEdit(); }
       if (a === 'del' && confirm('למחוק את העמוד הזה ואת הסימונים שלו?')) {
+        if (inDrawer()) { drawer.splice(page - data.pages.length, 1); save(); return renderEdit(); }
         data.pages.splice(page, 1);
         const g = data.badge;
         if (g && (!data.pages.length || (g.page === page && !inDock(g)))) delete data.badge;
@@ -900,10 +1125,10 @@
       return;
     }
     const tab = t.closest('[data-tab]');
-    if (tab) { page = Number(tab.dataset.tab); return renderEdit(); }
+    if (tab) { placing = false; page = Number(tab.dataset.tab); return renderEdit(); }
     const v = t.closest('[data-v]');
     if (v) {
-      const p = data.pages[page];
+      const p = cur();
       h('[data-he-sheet]').classList.remove('on');
       if (v.dataset.v === 'cancel' || !pending) return;
       if (pending.spot) p.spots.splice(p.spots.indexOf(pending.spot), 1);
@@ -918,10 +1143,10 @@
     }
     const shot = t.closest('[data-he-shot]');
     if (dragged) { dragged = false; return; }
-    if (shot && data.pages[page]) {
+    if (shot && cur()) {
       const r = shot.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      const spot = nearest(data.pages[page], x, y, r.height / r.width);
+      const spot = nearest(cur(), x, y, r.height / r.width);
       if (placing === 'clock') {
         const p = data.pages[page];
         loadImg(p.img).then((im) => {
@@ -958,7 +1183,7 @@
       return true;
     }
     if (start.classList.contains('on')) return false; // ממסך הבחירה יוצאים מהאפליקציה
-    if (isOpen) return true;
+    if (isOpen) { if (upTo) settleUp(0, 0); return true; } // במסך האפליקציות "חזרה" סוגרת אותו
     if (inner()) return true;
     if (!active()) return false;
     openHome();
@@ -975,6 +1200,9 @@
     renderLists();
     st('[data-st-home]').textContent = statusText();
     st('[data-st-bg]').style.display = active() && data.pages.length > 1 && !data.wall ? '' : 'none';
+    st('[data-st-dr]').style.display = active() ? '' : 'none';
+    st('[data-st-drt]').textContent = drawer.length ? `${drawer.length} עמודים` : 'צריך צילום מסך של כל עמוד';
+    st('[data-st="drawer"]').textContent = drawer.length ? 'שנה' : 'הוסף';
     st('[data-st-sign]').style.display = active() ? '' : 'none';
     st('[data-st-signt]').textContent = data.badge ? 'המספר יופיע בעיגול ההודעות' : 'עוד לא הוספת, אז לא תראה כלום';
     st('[data-st="sign"]').textContent = data.badge ? 'שנה' : 'הוסף';
@@ -1023,7 +1251,7 @@
   function leaveStart() {
     if (document.activeElement) document.activeElement.blur(); // המקלדת נסגרת לפני שמסך הבית מופיע
     T.newShow();
-    if (active()) { start.style.opacity = '.99'; openHome().then(() => { start.classList.remove('on'); start.style.opacity = ''; }); } else start.classList.remove('on');
+    if (active()) { if (!built) st('[data-st="go"]').textContent = 'רגע, מכין...'; start.style.opacity = '.99'; openHome().then(() => { start.classList.remove('on'); start.style.opacity = ''; renderStart(); }); } else start.classList.remove('on');
   }
   const start = el(`<div id="start"><div class="st-body">
     <button type="button" class="st-upd" data-st="update" hidden><span><b>יש עדכון חדש</b><small data-st-upd></small></span><em>עדכן</em></button>
@@ -1040,6 +1268,7 @@
     </details>
     <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
     <div class="st-home" data-st-bg><span><b>הרקע עוד לא מושלם</b><small>צריך צילום אחד של עמוד בית ריק</small></span><button type="button" class="he-x" data-st="bg">תקן</button></div>
+    <div class="st-home" data-st-dr><span><b>החלקה למעלה לכל האפליקציות</b><small data-st-drt></small></span><button type="button" class="he-x" data-st="drawer"></button></div>
     <div class="st-home" data-st-sign><span><b>סימן שהמספר נקלט</b><small data-st-signt></small></span><button type="button" class="he-x" data-st="sign"></button></div>
     <div class="st-ver" data-st-ver></div>
     </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
@@ -1076,6 +1305,7 @@
     if (b.dataset.st === 'update') return T.runUpdate();
     if (b.dataset.st === 'settings') { fromStart = true; start.classList.remove('on'); return T.openSettings(); }
     if (b.dataset.st === 'sign') return openEdit(true);
+    if (b.dataset.st === 'drawer') return openEdit(false, 'drawer');
     if (b.dataset.st === 'bg') { openEdit(); return h('[data-he-wall]').scrollIntoView({ block: 'center' }); }
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
     practice = b.dataset.st === 'practice';

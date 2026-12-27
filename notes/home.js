@@ -11,7 +11,8 @@
   const native = window.NotesNative;
   const STORE = 'magic_notes_home_v1';
   const MAX_PAGES = 4;
-  const HIT = 0.095; // רדיוס הנגיעה סביב אפליקציה, ביחס לרוחב המסך
+  const HIT = 0.095; // בהגדרה: כמה קרוב לסימון קיים נחשב "אותה אפליקציה" (ביחס לרוחב המסך)
+  const TAP = 0.135; // בקסם: סלחני יותר - גם נגיעה בשם שמתחת לאייקון נקלטת. תמיד זוכה האפליקציה הקרובה ביותר
 
   let built = false;
   let data = { on: true, pages: [] }; // pages: [{ img, light, spots: [{ x, y, v }] }]   v = '0'-'9' או 'notes'
@@ -37,8 +38,8 @@
   function sysBars(home, darkIcons) {
     try { if (native && native.homeMode) native.homeMode(Boolean(home), Boolean(darkIcons)); } catch (e) {}
   }
-  function nearest(page, x, y, ratio) {
-    let best = null, bd = HIT;
+  function nearest(page, x, y, ratio, max) {
+    let best = null, bd = max || HIT;
     page.spots.forEach((s) => {
       const d = Math.hypot(s.x - x, (s.y - y) * ratio);
       if (d < bd) { bd = d; best = s; }
@@ -49,10 +50,27 @@
   // ==========================================================================
   // מסך הבית עצמו
   // ==========================================================================
-  const home = el('<div id="home"><div class="hm-track"></div><div class="hm-open"></div></div>');
+  const home = el('<div id="home"><div class="hm-track"></div><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
   document.body.appendChild(home);
   const track = home.querySelector('.hm-track');
   const opener = home.querySelector('.hm-open');
+  const press = home.querySelector('.hm-press');
+  let practice = false;
+  // האייקון מתכהה לרגע כשנוגעים בו, כמו במסך בית אמיתי
+  function pressAt(s) {
+    press.style.left = s.x * 100 + '%';
+    press.style.top = s.y * screenH() + 'px';
+    press.classList.remove('on');
+    void press.offsetWidth;
+    press.classList.add('on');
+  }
+  // מצב תרגול: רואים את הספרות על האייקונים, ולמטה מה נקלט
+  function prac(text) {
+    if (!practice) return;
+    const n = toNumber(digits);
+    home.querySelector('.hm-prac b').textContent = n || '—';
+    home.querySelector('.hm-prac span').textContent = text;
+  }
   let isOpen = false, busy = false, idx = 0, digits = '';
 
   function place(dx, anim) {
@@ -71,9 +89,12 @@
       data.pages.forEach((p, i) => {
         const d = el('<div class="hm-page"></div>');
         d.style.cssText = `right:${i * 100}%;height:${screenH()}px;background-image:url("${p.img}")`;
+        p.spots.forEach((s) => { const b = el(`<i class="hm-tag">${s.v === 'notes' ? 'Notes' : s.v}</i>`); b.style.left = s.x * 100 + '%'; b.style.top = s.y * 100 + '%'; d.appendChild(b); });
         track.appendChild(d);
       });
     }
+    home.classList.toggle('practice', practice);
+    prac('גע באפליקציות, ובסוף ב-Notes');
     opener.className = 'hm-open';
     place(0, false);
     home.classList.add('on');
@@ -106,7 +127,7 @@
   home.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== down.id) return;
     const dx = e.clientX - down.x;
-    if (!down.drag && Math.abs(dx) > 14) down.drag = true;
+    if (!down.drag && Math.abs(dx) > 24) down.drag = true;
     if (!down.drag) return;
     const edge = (dx > 0 && idx >= data.pages.length - 1) || (dx < 0 && idx === 0);
     place(edge ? dx * 0.18 : dx, false);
@@ -123,13 +144,16 @@
       sysBars(true, data.pages[idx].light);
       return;
     }
-    if (Math.abs(e.clientY - d.y) > 14) return;
+    if (Math.abs(e.clientY - d.y) > 40) return;
     const h = screenH();
-    const s = nearest(data.pages[idx], d.x / innerWidth, d.y / h, h / innerWidth);
-    if (!s) return;
+    const s = nearest(data.pages[idx], d.x / innerWidth, (d.y - innerWidth * 0.028) / h, h / innerWidth * 0.7, TAP);
+    // 0.028: המרכז הוא של האייקון יחד עם השם שמתחתיו | 0.7: יותר מקום למעלה ולמטה
+    if (!s) return prac('האפליקציה הזאת לא מסומנת');
+    pressAt(s);
     if (s.v === 'notes') return launchNotes(s);
     digits += s.v;
-    T.vibe('14');
+    T.vibe('25');
+    prac('נקלט: ' + s.v);
   });
   home.addEventListener('pointercancel', () => { down = null; place(0, true); });
 
@@ -280,6 +304,7 @@
     st('[data-st-home]').textContent = statusText();
     st('[data-st="setup"]').textContent = data.pages.length ? 'שנה' : 'הגדר';
     st('[data-st="go"]').textContent = active() ? 'עבור למסך הבית' : (data.on ? 'הגדר את מסך הבית שלי' : 'פתח את הפתקים');
+    st('[data-st="practice"]').style.display = active() ? '' : 'none';
     st('[data-st="notes"]').style.display = active() || !data.on ? 'none' : '';
     renderPicks();
   }
@@ -322,6 +347,7 @@
     </details>
     <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
     </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
+    <button type="button" class="st-skip" data-st="practice">תרגול: תראה לי מה נקלט</button>
     <button type="button" class="st-skip" data-st="notes">פתח את הפתקים בלי מסך בית</button></div></div>`);
   const st = (s) => start.querySelector(s);
   document.body.appendChild(start);
@@ -334,6 +360,7 @@
     const b = e.target.closest('[data-st]');
     if (!b) return;
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
+    practice = b.dataset.st === 'practice';
     leaveStart();
   });
 

@@ -212,3 +212,11 @@ select.inp { appearance: none; -webkit-appearance: none; }
 .st-foot { padding: 12px 20px calc(18px + env(safe-area-inset-bottom)); }
 .st-go { width: 100%; min-height: 56px; border: 0; border-radius: 28px; background: #c93a22; color: #fff; font: inherit; font-size: 18px; font-weight: 700; }
 .st-skip { display: block; width: 100%; min-height: 44px; border: 0; background: none; color: #444; font: inherit; font-size: 15px; margin-top: 4px; }
+/* נגיעה באייקון + מצב תרגול */
+.hm-press { position: absolute; width: 15.5vw; height: 15.5vw; border-radius: 5vw; background: #000; opacity: 0; transform: translate(-50%, -50%); pointer-events: none; }
+.hm-press.on { animation: hmPress .22s ease-out; }
+@keyframes hmPress { 0% { opacity: .28; } 100% { opacity: 0; } }
+.hm-tag, .hm-prac { display: none; }
+.practice .hm-tag { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 40px; padding: 0 9px; border-radius: 20px; background: #111; color: #fff; border: 2px solid #fff; display: grid; place-items: center; font: 700 19px/1 sans-serif; }
+.practice .hm-prac { position: absolute; left: 16px; right: 16px; bottom: 74px; display: flex; align-items: center; justify-content: space-between; gap: 14px; direction: rtl; background: #fff; border-radius: 22px; padding: 12px 20px; font-size: 16px; color: #333; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,.25); }
+.hm-prac b { font-size: 34px; color: #111; }

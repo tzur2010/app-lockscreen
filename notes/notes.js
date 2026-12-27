@@ -64,7 +64,7 @@
   ];
 
   // mic: האפליקציה שומעת את הצופה | searchMode: 'spectator' = הצופה מקליד בעצמו, 'secret' = אתה מקליד בסתר
-  const DEF = { title: '100 מפורסמים', decoy: 'מפורסמים', ageDays: 19, names: '', mic: false, searchMode: 'spectator', vibe: true, volKeys: true };
+  const DEF = { title: '100 מפורסמים', decoy: 'מפורסמים', ageDays: 19, names: '', mic: false, searchMode: 'spectator', vibe: true, volKeys: true, preset: '' };
   let cfg = load();
   // 1.4: המיקרופון לא אמין ב-100% -> כבוי כברירת מחדל (פעם אחת; אפשר להדליק בהגדרות)
   if (!cfg.micOff14) { cfg.mic = false; cfg.micOff14 = true; save(); }
@@ -253,6 +253,7 @@
           • <b>אתה רושם:</b> אותו דבר, רק שאתה כותב את השם בפתק החדש ("אני רושם שלא נשכח").<br>
           • <b>חיפוש סודי:</b> בהגדרה "מי מקליד בחיפוש" בוחרים "אני מקליד בסתר" - מקלידים בחיפוש, ורואים רק "מפורסמים".<br><br>
           <b>🔢 דרכים למספר</b><br>
+          • <b>📱 מסך הבית:</b> האפליקציה נראית כמו מסך הבית שלך, וכל אפליקציה היא ספרה. Claude = 9 ו-WhatsApp = 7: נוגעים בשתיהן ואז ב-Notes, והמספר הוא 97.<br>
           • <b>בפתק:</b> הצופה רושם בפתק החדש גם את המספר (למשל "ישי ריבו" ובשורה מתחת "82").<br>
           • <b>הקשות על הכותרת:</b> במסך הראשי, על "כל ההערות": צד ימין = 10, צד שמאל = 1 (82 = 8 ימין + 2 שמאל).<br>
           • <b>כפתורי ווליום:</b> ווליום למעלה = 10, ווליום למטה = 1 (82 = 8 למעלה + 2 למטה). עובד גם כשהטלפון בכיס או מאחורי הגב.<br>
@@ -268,6 +269,12 @@
           <div class="upd-s" data-upd-s>בודק עדכונים...</div>
           <button type="button" class="btn upd-btn" data-upd-btn style="display:none">עדכן עכשיו</button>
         </div>
+        <label class="lbl">🎯 מה יופיע במספר (בוחרים מראש)</label>
+        <input class="inp" data-set="preset" maxlength="40" placeholder="למשל: ישי ריבו">
+        <div class="hint">אם הצופה רשם שם בפתק חדש, השם שלו נכנס במקום זה.</div>
+        <label class="lbl">📱 המספר לפי האפליקציות במסך הבית</label>
+        <button type="button" class="btn" data-home-setup style="margin-top:0">הגדר את מסך הבית שלי</button>
+        <div class="hint" data-home-status></div>
         <label class="lbl">🎤 האפליקציה שומעת את הצופה</label>
         <select class="inp" data-set="mic"><option value="1">דולק</option><option value="0">כבוי</option></select>
         <div class="hint" data-micstat></div>
@@ -347,6 +354,8 @@
   // מה שנקלט מהצופה (מיקרופון / הקלדה בחיפוש / הקשות סודיות)
   // ==========================================================================
   const secret = { name: '', num: 0, revealed: false };
+  // השם שהצופה רשם, ואם אין - מה שהקוסם בחר מראש בהגדרות
+  const theName = () => secret.name || (cfg.preset || '').trim();
   const heardLog = [];
 
   function vibe(pattern) {
@@ -528,7 +537,7 @@
       t = setTimeout(() => {
         const c = q('[data-count]');
         const orig = c.textContent;
-        c.textContent = `${secret.name || '—'} · ${secret.num || '—'}`;
+        c.textContent = `${theName() || '—'} · ${secret.num || '—'}`;
         vibe('20');
         setTimeout(() => { c.textContent = orig; }, 1600);
       }, 700);
@@ -606,8 +615,8 @@
   }
 
   function openNote(id) {
-    if (id === 'trick' && secret.name && secret.num) {
-      inject(secret.name, secret.num);
+    if (id === 'trick' && theName() && secret.num) {
+      inject(theName(), secret.num);
       secret.revealed = true;
     }
     renderList();
@@ -745,12 +754,28 @@
     try {
       history.pushState({ n: 1 }, '');
       window.addEventListener('popstate', () => {
-        back();
+        window.NotesBack();
         history.pushState({ n: 1 }, '');
       });
     } catch (e) {}
   }
   window.NotesBack = back; // לעטיפת האנדרואיד
+
+  // ---- חיבור למסך הבית המדומה (home.js) ----
+  window.NotesTrick = {
+    vibe,
+    toList() { real.blur(); drawer(false); stack = ['list']; show('list'); q('[data-list-scroll]').scrollTop = 0; },
+    setFromHome(num) {
+      if (secret.revealed) secret.name = ''; // הצופה הקודם כבר נגמר
+      secret.num = num;
+      secret.revealed = false;
+      logHeard('✅ מספר: ' + num + ' (מסך הבית)');
+      if (theName()) { inject(theName(), num); renderList(); }
+    },
+    wrapBack(fn) { window.NotesBack = () => fn(back); },
+    onOpenHomeSettings(fn) { q('[data-home-setup]').addEventListener('click', fn); },
+    homeStatus(t) { q('[data-home-status]').textContent = t; }
+  };
 
   // ==========================================================================
   // עדכונים מתוך האפליקציה: בודקים את version.json באתר. יש גרסה חדשה -> נקודה אדומה

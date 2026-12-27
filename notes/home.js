@@ -84,12 +84,17 @@
 
   // ---- תנועה: העמוד הולך עם האצבע, וכשעוזבים הוא ממשיך במהירות שלה ונעצר בקפיץ רך ----
   // בעברית העמוד הבא נמצא משמאל, לכן מחליקים ימינה כדי להתקדם
-  let x = 0, raf = 0;
+  let x = 0, glide = null, pageW = innerWidth;
+  // הרוחב המדויק (כולל שברים). innerWidth מעוגל, ואז העמוד השני נעצר שבריר פיקסל הצידה ונראה מטושטש
+  const measure = () => { pageW = home.getBoundingClientRect().width || innerWidth; };
   const indEl = home.querySelector('.hm-ind');
   let ind = null, indAt = -1; // נקודות העמודים: { y, h, x, w, shots } - נשארות במקום ורק הנקודה הפעילה מתחלפת
   function draw() {
-    track.style.transform = `translate3d(${x}px,0,0)`;
-    const at = Math.max(0, Math.min(data.pages.length - 1, Math.round(x / innerWidth)));
+    const r = window.devicePixelRatio || 1;
+    track.style.transform = `translate3d(${Math.round(x * r) / r}px,0,0)`;
+    dotsAt(Math.max(0, Math.min(data.pages.length - 1, Math.round(x / pageW))));
+  }
+  function dotsAt(at) {
     if (ind && at !== indAt) { indAt = at; indEl.getContext('2d').drawImage(ind[at], 0, 0); }
   }
   // הנקודות הן פס נמוך וצר באמצע, מעל השורה התחתונה, באותו גובה בכל העמודים
@@ -110,18 +115,45 @@
     }
     return null;
   }
+  // את ההמשך אחרי שעוזבים מחשבים מראש ומוסרים לכרטיס המסך. כך הוא נשאר חלק גם אם הדף עסוק באותו רגע
   function settle(v) {
-    cancelAnimationFrame(raf);
-    const to = idx * innerWidth, a = x - to, w = 0.0155, b = v + w * a, t0 = performance.now();
-    const step = (now) => {
-      const t = Math.max(0, now - t0);
-      const d = (a + b * t) * Math.exp(-w * t);
-      x = to + d;
-      if (Math.abs(d) < 0.3 && t > 60) { x = to; draw(); return; }
-      draw();
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
+    stopGlide();
+    const to = idx * pageW, a = x - to;
+    let w = 0.0135;
+    if (v * a > 0 && (x < 0 || x > (data.pages.length - 1) * pageW)) v = 0; // מעבר לקצה: חוזרים, לא ממשיכים החוצה
+    if (v * a < 0 && Math.abs(v) > w * Math.abs(a)) { // הנפה חזקה קרוב ליעד: נעצרים מהר יותר ולא עוברים אותו
+      w = Math.min(0.03, Math.abs(v / a));
+      v = Math.sign(v) * Math.min(Math.abs(v), w * Math.abs(a));
+    }
+    const b = v + w * a, at = (t) => to + (a + b * t) * Math.exp(-w * t);
+    x = to;
+    draw();
+    if (Math.abs(a) < 0.5) return;
+    const STEP = 8, frames = [];
+    let t = 0;
+    for (; t < 1200; t += STEP) {
+      frames.push({ transform: `translate3d(${at(t)}px,0,0)` });
+      if (Math.abs(at(t) - to) < 0.25 && t > 60) break;
+    }
+    frames.push({ transform: `translate3d(${to}px,0,0)` });
+    const anim = track.animate(frames, { duration: (frames.length - 1) * STEP, easing: 'linear' });
+    anim.startTime = document.timeline.currentTime; // מתחילים מיד, בלי לחכות פריים שלם שבו העמוד עומד במקום
+    glide = { anim, at: () => at(Number(anim.currentTime) || 0) };
+    anim.onfinish = () => { if (glide && glide.anim === anim) glide = null; };
+  }
+  // תופסים את העמוד באמצע תנועה: ממשיכים בדיוק מאיפה שהוא נמצא
+  function stopGlide() {
+    if (!glide) return;
+    x = glide.at();
+    const g = glide.anim;
+    glide = null;
+    draw();
+    g.cancel();
+  }
+  const frame = () => new Promise((ok) => { const t = setTimeout(ok, 80); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
+  // מציגים כל עמוד לרגע מאחורי מסך הבחירה, כדי שההחלקה הראשונה לא תחכה לטעינת התמונה
+  async function warmUp() {
+    for (let i = data.pages.length - 1; i >= 0; i--) { x = i * pageW; draw(); await frame(); await frame(); }
   }
 
   // ---- עיגול "הודעות שלא נקראו": לפני הקסם מספר רגיל, ואחרי כל ספרה - המספר שנקלט ----
@@ -579,12 +611,15 @@
     prac('החלק מאפליקציה, ובסוף גע ב-Notes');
     opener.className = 'hm-open';
     showBadge();
-    cancelAnimationFrame(raf);
+    stopGlide();
+    home.classList.add('on');
+    measure();
+    if (start.classList.contains('on')) await warmUp();
     x = 0;
     draw();
-    home.classList.add('on');
     sysBars(true, darkBar(0));
-  }  function closeHome() {
+  }
+  function closeHome() {
     isOpen = false;
     home.classList.remove('on');
     sysBars(false, true);
@@ -613,7 +648,7 @@
   let down = null;
   home.addEventListener('pointerdown', (e) => {
     if (busy || down) return;
-    cancelAnimationFrame(raf); // תופסים את העמוד גם באמצע תנועה
+    stopGlide();
     down = { x: e.clientX, y: e.clientY, id: e.pointerId, from: x, drag: false, far: 0, log: [], spot: spotAt(e.clientX, e.clientY) };
     try { home.setPointerCapture(e.pointerId); } catch (err) {}
   });
@@ -623,16 +658,17 @@
     down.far = Math.max(down.far, Math.hypot(dx, dy));
     if (!down.drag && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
     if (!down.drag) return;
-    const now = performance.now();
+    const now = e.timeStamp;
     down.log.push([now, e.clientX]);
     while (down.log.length > 2 && now - down.log[0][0] > 90) down.log.shift();
-    const max = (data.pages.length - 1) * innerWidth;
+    const max = (data.pages.length - 1) * pageW;
     let nx = down.from + e.clientX - down.x0;
     if (nx < 0) nx *= 0.25;
     if (nx > max) nx = max + (nx - max) * 0.25;
     x = nx;
     draw();
   });
+  const after = (fn) => frame().then(frame).then(fn);
   function release(e, cancelled) {
     if (!down || e.pointerId !== down.id) return;
     const d = down;
@@ -640,23 +676,22 @@
     let v = 0;
     if (d.drag) {
       const a = d.log[0], b = d.log[d.log.length - 1];
-      if (performance.now() - b[0] < 60 && b[0] > a[0]) v = Math.max(-4, Math.min(4, (b[1] - a[1]) / (b[0] - a[0])));
-      const moved = x - idx * innerWidth;
+      if (e.timeStamp - b[0] < 60 && b[0] > a[0]) v = Math.max(-4, Math.min(4, (b[1] - a[1]) / (b[0] - a[0])));
+      const moved = x - idx * pageW;
       if (!cancelled) {
-        if ((v > 0.12 && moved > 0) || (moved > innerWidth * 0.2 && v > -0.12)) idx = Math.min(data.pages.length - 1, idx + 1);
-        else if ((v < -0.12 && moved < 0) || (moved < -innerWidth * 0.2 && v < 0.12)) idx = Math.max(0, idx - 1);
+        if ((v > 0.12 && moved > 0) || (moved > pageW * 0.2 && v > -0.12)) idx = Math.min(data.pages.length - 1, idx + 1);
+        else if ((v < -0.12 && moved < 0) || (moved < -pageW * 0.2 && v < 0.12)) idx = Math.max(0, idx - 1);
       }
-      sysBars(true, darkBar(idx));
     }
     settle(v);
+    if (d.drag) after(() => { if (isOpen) sysBars(true, darkBar(idx)); });
     if (cancelled) return;
     const tap = d.far < 20, s = d.spot;
     if (!s) return prac('כאן אין אפליקציה מסומנת');
     if (tap) pressAt(s);
     if (s.v === 'notes') { if (tap) launchNotes(s); return; }
     digits += s.v;
-    showBadge();
-    T.vibe('10');
+    after(() => { showBadge(); T.vibe('10'); }); // הספרה כבר נקלטה. הסימן והרטט מחכים שהתנועה תצא לדרך
     prac('נקלט: ' + s.v);
   }
   home.addEventListener('pointerup', (e) => release(e, false));
@@ -988,7 +1023,7 @@
   function leaveStart() {
     if (document.activeElement) document.activeElement.blur(); // המקלדת נסגרת לפני שמסך הבית מופיע
     T.newShow();
-    if (active()) openHome().then(() => start.classList.remove('on')); else start.classList.remove('on');
+    if (active()) { start.style.opacity = '.99'; openHome().then(() => { start.classList.remove('on'); start.style.opacity = ''; }); } else start.classList.remove('on');
   }
   const start = el(`<div id="start"><div class="st-body">
     <button type="button" class="st-upd" data-st="update" hidden><span><b>יש עדכון חדש</b><small data-st-upd></small></span><em>עדכן</em></button>

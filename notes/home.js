@@ -467,6 +467,8 @@
     if (active()) openHome().then(() => start.classList.remove('on')); else start.classList.remove('on');
   }
   const start = el(`<div id="start"><div class="st-body">
+    <button type="button" class="st-upd" data-st="update" hidden><span><b>יש עדכון חדש</b><small data-st-upd></small></span><em>עדכן</em></button>
+    <button type="button" class="st-gear" data-st="settings" aria-label="הגדרות"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
     <h1>מה יופיע?</h1>
     <input class="inp" data-st-item maxlength="40" placeholder="כתוב, או בחר מהרשימה" autocomplete="off" aria-label="מה יופיע במספר">
     <div class="st-picks" data-st-picks></div>
@@ -479,6 +481,16 @@
     <button type="button" class="st-skip" data-st="practice">תרגול: תראה לי מה נקלט</button>
     <button type="button" class="st-skip" data-st="notes">פתח את הפתקים בלי מסך בית</button></div></div>`);
   const st = (s) => start.querySelector(s);
+  let fromStart = false;
+  T.onSettingsClosed = () => { if (fromStart) { fromStart = false; openStart(); } };
+  T.onUpdate = (update, text, updating) => {
+    const b = st('[data-st="update"]');
+    b.hidden = !update;
+    b.disabled = updating;
+    b.querySelector('em').textContent = updating ? '...' : 'עדכן';
+    st('[data-st-upd]').textContent = text;
+  };
+  T.refreshUpdate(); // אולי הבדיקה הסתיימה עוד לפני שהמסך הזה נבנה
   document.body.appendChild(start);
   st('[data-st-item]').addEventListener('input', (e) => { T.set('preset', e.target.value); renderPicks(); });
   st('[data-st-name]').addEventListener('input', (e) => { T.set('title', e.target.value); st('[data-st-title]').textContent = T.get().title; });
@@ -488,13 +500,16 @@
     if (pick) { st('[data-st-item]').value = pick.dataset.pick; T.set('preset', pick.dataset.pick); return renderPicks(); }
     const b = e.target.closest('[data-st]');
     if (!b) return;
+    if (b.dataset.st === 'update') return T.runUpdate();
+    if (b.dataset.st === 'settings') { fromStart = true; start.classList.remove('on'); return T.openSettings(); }
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
     practice = b.dataset.st === 'practice';
     leaveStart();
   });
 
   // לחיצה על האייקון האמיתי כשהאפליקציה כבר פתוחה ברקע -> שוב מסך הבחירה
-  window.onNotesRelaunch = () => { if (!edit.classList.contains('on') && !start.classList.contains('on')) openStart(); };
+  window.onNotesRelaunch = () => { fromStart = false; if (!edit.classList.contains('on') && !start.classList.contains('on')) openStart(); };
   window.NotesHome = { toNumber };
   openStart();
+  if (native && native.ready) native.ready(); // הדף עלה תקין (אחרי עדכון: הגרסה החדשה נשמרת)
 })();

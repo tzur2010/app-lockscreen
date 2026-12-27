@@ -24,8 +24,6 @@ body { font-family: 'SamsungOne', 'Samsung Sans', Roboto, 'Segoe UI', Arial, san
 .bar .ib:first-child { margin-left: 0; }
 .sec { font-size: 14px; font-weight: 700; color: #222; padding: 24px 20px 10px; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 10px; padding: 0 10px 26px; }
-.card-n { min-width: 0; }
-.card-n:active .thumb { background: #f2f2f4; }
 .thumb { aspect-ratio: 1 / 1; border-radius: 13px; background: #fff; border: 1px solid #e9e9eb; box-shadow: 0 1px 3px rgba(0,0,0,.05); overflow: hidden; padding: 12px 12px; font-size: 12.3px; line-height: 1.62; color: #2a2a2a; transition: background .12s; }
 .thumb-in { font-size: 16.5px; line-height: 1.55; transform: scale(.72); transform-origin: top right; width: 139%; }
 .thumb .pl, .thumb .ln { white-space: normal; }
@@ -80,12 +78,8 @@ body { font-family: 'SamsungOne', 'Samsung Sans', Roboto, 'Segoe UI', Arial, san
 .set { top: 58px; padding: 6px 18px 80px; background: #f6f6f7; -webkit-user-select: text; user-select: text; }
 [data-pg="settings"] { background: #f6f6f7; }
 [data-pg="settings"] .nbar { background: #f6f6f7; }
-.card.how { background: #fff; border-radius: 20px; padding: 16px 18px; font-size: 14px; line-height: 1.75; color: #333; margin-bottom: 10px; }
-.card.how b:first-child { display: block; font-size: 15.5px; color: #111; margin-bottom: 4px; }
-.lbl { display: block; font-size: 13.5px; font-weight: 700; color: #ef4a2f; margin: 16px 6px 7px; }
 .inp { width: 100%; border: 0; border-radius: 16px; background: #fff; padding: 13px 16px; font: inherit; font-size: 16px; color: #111; outline: none; direction: rtl; }
 .ta { line-height: 1.6; resize: vertical; }
-.hint { font-size: 12.5px; color: #888; margin: 6px 8px 0; }
 .btn { margin-top: 12px; width: 100%; border: 0; border-radius: 22px; background: #fff; color: #ef4a2f; font: inherit; font-size: 15px; font-weight: 700; padding: 13px; }
 .btn:active { background: #eee; }
 
@@ -95,20 +89,8 @@ body { font-family: 'SamsungOne', 'Samsung Sans', Roboto, 'Segoe UI', Arial, san
 .spect .real { position: static; flex: 1; min-width: 0; width: auto; height: 100%; opacity: 1; color: #111; caret-color: #ef4a2f; font-size: 16.5px; padding: 0; }
 .spect .real::placeholder { color: #6e6e72; font-weight: 600; }
 
-/* יומן "מה הטלפון שמע" */
-.card.log { background: #fff; border-radius: 16px; padding: 12px 16px; font-size: 13.5px; line-height: 1.7; color: #444; min-height: 44px; }
-select.inp { appearance: none; -webkit-appearance: none; }
 
-/* עדכונים: נקודה אדומה קטנה על ⋮ ועל "הגדרות", וכרטיס עדכון בהגדרות */
 [data-more], [data-act="settings"] { position: relative; }
-.has-update [data-more]::after { content: ''; position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: #ef4a2f; }
-.has-update [data-act="settings"]::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ef4a2f; margin-right: 8px; vertical-align: middle; }
-.card.upd { background: #fff; border-radius: 20px; padding: 14px 18px; margin-bottom: 4px; }
-.upd-t { font-size: 15px; font-weight: 700; }
-.upd-s { font-size: 13.5px; color: #666; margin-top: 4px; line-height: 1.6; }
-.has-update .upd-s { color: #ef4a2f; font-weight: 700; }
-.upd-btn { background: #ef4a2f; color: #fff; }
-.upd-btn:active { background: #d63f26; }
 
 /* פתק חדש (הצופה רושם את השם) */
 .newnote { background: #fff; }
@@ -226,3 +208,48 @@ select.inp { appearance: none; -webkit-appearance: none; }
 .practice .hm-tag { position: absolute; transform: translate(-50%, -50%); min-width: 40px; height: 40px; padding: 0 9px; border-radius: 20px; background: #111; color: #fff; border: 2px solid #fff; display: grid; place-items: center; font: 700 19px/1 sans-serif; }
 .practice .hm-prac { position: absolute; left: 16px; right: 16px; bottom: 74px; display: flex; align-items: center; justify-content: space-between; gap: 14px; direction: rtl; background: #fff; border-radius: 22px; padding: 12px 20px; font-size: 16px; color: #333; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,.25); }
 .hm-prac b { font-size: 34px; color: #111; }
+.lbl { display: block; font-size: 14px; font-weight: 700; color: #333; margin: 14px 4px 7px; }
+
+/* הגדרות: קבוצות של שורות ומתגים */
+.set { padding: 4px 14px 60px; }
+.set input, .set textarea { font: inherit; color: #111; }
+.gh { font-size: 14px; font-weight: 700; color: #555; margin: 22px 14px 8px; }
+.grp { background: #fff; border-radius: 24px; overflow: hidden; }
+.rw { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 60px; padding: 11px 20px; border: 0; background: none; font: inherit; color: #111; text-align: right; }
+.rw + .rw, .rw + .rw-d, .rw-d + .rw { border-top: 1px solid #ededf0; }
+.rw b { font-size: 16.5px; font-weight: 500; }
+.rw small, .rw-d small { display: block; font-size: 13.5px; line-height: 1.45; color: #666; margin-top: 2px; }
+.rt { flex: 1; min-width: 0; }
+.rw.col { flex-direction: column; align-items: stretch; gap: 6px; }
+.rw.col input { width: 100%; border: 0; border-bottom: 1.5px solid #cfcfd4; border-radius: 0; padding: 6px 0; font-size: 17px; background: none; outline: none; }
+.rw.col input:focus { border-color: #c93a22; }
+.num-in { width: 76px; text-align: center; border: 0; border-radius: 12px; background: #f0f0f3; min-height: 42px; font-size: 17px; }
+.chev svg { width: 20px; height: 20px; display: block; transform: rotate(-90deg); color: #888; }
+.pill { border: 0; border-radius: 20px; min-height: 40px; padding: 0 20px; background: #ececef; color: #222; font: inherit; font-size: 15px; font-weight: 700; flex: 0 0 auto; }
+.pill:disabled { opacity: .5; }
+.grp.new .pill { background: #c93a22; color: #fff; }
+.sw { appearance: none; -webkit-appearance: none; width: 46px; height: 26px; border-radius: 13px; background: #b9b9bf; position: relative; flex: 0 0 auto; transition: background .18s; }
+.sw::after { content: ''; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .18s; }
+.sw:checked { background: #c93a22; }
+.sw:checked::after { transform: translateX(-20px); }
+.sw:focus-visible, .set button:focus-visible, .set summary:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.rw-d summary, .more summary { list-style: none; display: flex; align-items: center; min-height: 60px; padding: 11px 20px; }
+.rw-d summary::-webkit-details-marker, .more summary::-webkit-details-marker { display: none; }
+.rw-d summary b { font-size: 16.5px; font-weight: 500; }
+.rw-d summary::after, .more summary::after { content: ''; width: 9px; height: 9px; border: solid #888; border-width: 0 2px 2px 0; transform: rotate(45deg); margin-right: auto; flex: 0 0 auto; }
+.rw-d[open] summary::after, .more[open] summary::after { transform: rotate(-135deg); }
+.rw-d textarea { display: block; width: calc(100% - 40px); margin: 0 20px 12px; border: 0; border-radius: 14px; background: #f0f0f3; padding: 12px 14px; font-size: 16px; line-height: 1.6; resize: vertical; outline: none; }
+.rw-d .pill { margin: 0 20px 16px; }
+.more { margin-top: 14px; }
+.more summary { font-size: 16.5px; font-weight: 700; color: #333; padding: 0 14px; min-height: 52px; }
+.log { font-size: 14px; line-height: 1.7; color: #555; }
+.grp.txt { padding: 14px 20px; font-size: 16px; line-height: 1.7; }
+.grp.txt ol { padding-right: 20px; }
+
+/* מסך הבחירה: עדכון והגדרות */
+.st-upd { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 20px; background: #222; color: #fff; padding: 12px 18px; margin-bottom: 20px; font: inherit; font-size: 16px; text-align: right; }
+.st-upd[hidden] { display: none; }
+.st-upd small { display: block; font-size: 13.5px; color: #ddd; margin-top: 2px; }
+.st-upd em { font-style: normal; font-weight: 700; background: #fff; color: #111; border-radius: 16px; padding: 7px 16px; }
+.st-gear { float: left; width: 44px; height: 44px; margin: -3px 0 0 -8px; border: 0; border-radius: 50%; background: none; color: #222; display: grid; place-items: center; }
+.st-gear svg { width: 25px; height: 25px; }

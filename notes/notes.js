@@ -8,6 +8,8 @@
 // הגדרות הקוסם: ⋮ למעלה ← "הגדרות".
 // ============================================================================
 (function () {
+  const VERSION = '2.5'; // מה שרואים בהגדרות
+  const WEB = 1; // מספר עדכון פנימי: עולה בכל עדכון שלא דורש התקנה (publish-notes.ps1 מעלה לבד)
   const STORE = 'magic_notes_100_v1';
   const DEFAULT_NAMES = ['נועה קירל', 'עומר אדם', 'אייל גולן', 'שרית חדד', 'עדן בן זקן', 'סטטיק', 'בן אל תבורי', 'אושר כהן', 'עידן רייכל', 'שלמה ארצי',
     'אביב גפן', 'ריטה', 'משה פרץ', 'עברי לידר', 'נטע ברזילי', 'אליעד נחום', 'דודו אהרון', 'מרגי', 'אגם בוחבוט', 'ישי ריבו',
@@ -243,59 +245,45 @@
     </section>
 
     <section class="pg" data-pg="settings">
-      <div class="nbar"><span class="ib" data-back>${IC.back}</span><span class="ntitle">הגדרות הקסם</span></div>
+      <div class="nbar"><span class="ib" data-back>${IC.back}</span><span class="ntitle">הגדרות</span></div>
       <div class="scroll set">
-        <div class="card how">
-          <b>איך עושים את הקסם</b>
-          בכל פעם צריך שני דברים: <b>שם</b> ו<b>מספר</b>. אפשר לערבב בין הדרכים.<br><br>
-          <b>✏️ דרכים לשם</b><br>
-          • <b>הצופה רושם:</b> "תרשום לי אותו שלא נשכח" - לוחצים על העיפרון למטה, הצופה כותב את השם ולוחץ חזרה.<br>
-          • <b>אתה רושם:</b> אותו דבר, רק שאתה כותב את השם בפתק החדש ("אני רושם שלא נשכח").<br>
-          • <b>חיפוש סודי:</b> בהגדרה "מי מקליד בחיפוש" בוחרים "אני מקליד בסתר" - מקלידים בחיפוש, ורואים רק "מפורסמים".<br><br>
-          <b>🔢 דרכים למספר</b><br>
-          • <b>📱 מסך הבית:</b> האפליקציה נראית כמו מסך הבית שלך, וכל אפליקציה היא ספרה. מתחילים להחליק מאפליקציה של 9, אחר כך מאפליקציה של 7, ואז נוגעים ב-Notes: המספר הוא 97.<br>
-          • <b>בפתק:</b> הצופה רושם בפתק החדש גם את המספר (למשל "ישי ריבו" ובשורה מתחת "82").<br>
-          • <b>הקשות על הכותרת:</b> במסך הראשי, על "כל ההערות": צד ימין = 10, צד שמאל = 1 (82 = 8 ימין + 2 שמאל).<br>
-          • <b>כפתורי ווליום:</b> ווליום למעלה = 10, ווליום למטה = 1 (82 = 8 למעלה + 2 למטה). עובד גם כשהטלפון בכיס או מאחורי הגב.<br>
-          • <b>חיפוש סודי:</b> מקלידים בחיפוש את השם והמספר ביחד ("ישי ריבו 82").<br>
-          כל הקשה / לחיצה = רטט קטן. הפסקה של 4 שניות = מתחילים מספר מחדש.<br><br>
-          <b>✨ החשיפה:</b> נכנסים לפתק "${esc(DEF.title)}" וגוללים יחד עם הצופה למספר שלו.<br>
-          👀 <b>לבדוק מה נקלט:</b> לחיצה ארוכה על "כל ההערות" - מתחת לכותרת מופיע לשנייה השם והמספר.<br>
-          🎤 <b>מיקרופון</b> (לא אמין ב-100%, כבוי): אפשר להדליק למטה.<br>
-          חוזרים לכאן: ⋮ למעלה ← הגדרות.
+        <div class="grp" data-upd-box><div class="rw"><span class="rt"><b data-upd-t></b><small data-upd-s></small></span><button type="button" class="pill" data-upd-btn>בדוק</button></div></div>
+
+        <h3 class="gh">הקסם</h3>
+        <div class="grp">
+          <label class="rw col"><b>מה יופיע במספר</b><input data-set="preset" maxlength="40" placeholder="למשל: ישי ריבו" autocomplete="off"></label>
+          <label class="rw col"><b>שם הפתק</b><input data-set="title" maxlength="40" placeholder="${DEF.title}"></label>
+          <details class="rw-d"><summary><span class="rt"><b>הרשימה</b><small data-ncount></small></span></summary>
+            <textarea data-set="names" rows="10" aria-label="הרשימה, שורה לכל מספר"></textarea>
+            <button type="button" class="pill" data-reset>החזר את המפורסמים</button></details>
+          <label class="rw"><span class="rt"><b>הפתק נכתב לפני</b><small>כמה ימים</small></span><input class="num-in" data-set="ageDays" type="number" min="1" max="400" inputmode="numeric"></label>
         </div>
-        <div class="card upd" data-upd>
-          <div class="upd-t" data-upd-t>גרסה <span data-ver></span></div>
-          <div class="upd-s" data-upd-s>בודק עדכונים...</div>
-          <button type="button" class="btn upd-btn" data-upd-btn style="display:none">עדכן עכשיו</button>
+
+        <h3 class="gh">הטלפון</h3>
+        <div class="grp">
+          <button type="button" class="rw" data-home-setup><span class="rt"><b>מסך הבית שלי</b><small data-home-status></small></span><i class="chev">${IC.chevUp}</i></button>
+          <label class="rw"><span class="rt"><b>רטט כשנקלטת ספרה</b></span><input type="checkbox" role="switch" class="sw" data-set="vibe"></label>
         </div>
-        <label class="lbl">🎯 מה יופיע במספר (בוחרים מראש)</label>
-        <input class="inp" data-set="preset" maxlength="40" placeholder="למשל: ישי ריבו">
-        <div class="hint">אם הצופה רשם שם בפתק חדש, השם שלו נכנס במקום זה.</div>
-        <label class="lbl">📱 המספר לפי האפליקציות במסך הבית</label>
-        <button type="button" class="btn" data-home-setup style="margin-top:0">הגדר את מסך הבית שלי</button>
-        <div class="hint" data-home-status></div>
-        <label class="lbl">🎤 האפליקציה שומעת את הצופה</label>
-        <select class="inp" data-set="mic"><option value="1">דולק</option><option value="0">כבוי</option></select>
-        <div class="hint" data-micstat></div>
-        <label class="lbl">⌨️ מי מקליד בחיפוש</label>
-        <select class="inp" data-set="searchMode"><option value="spectator">הצופה מקליד את השם (רואים מה שהוא כותב, "אין תוצאות")</option><option value="secret">אני מקליד בסתר (רואים רק את המילה למטה)</option></select>
-        <label class="lbl">🔊 מספר בכפתורי הווליום</label>
-        <select class="inp" data-set="volKeys"><option value="1">דולק (ווליום למעלה = 10, למטה = 1)</option><option value="0">כבוי (הכפתורים משנים עוצמת קול כרגיל)</option></select>
-        <label class="lbl">📳 רטט כשמשהו נקלט</label>
-        <select class="inp" data-set="vibe"><option value="1">דולק</option><option value="0">כבוי</option></select>
-        <label class="lbl">מה הטלפון שמע (אחרון למעלה)</label>
-        <div class="card log" data-log>עוד לא נשמע כלום</div>
-        <label class="lbl">שם הפתק</label>
-        <input class="inp" data-set="title" maxlength="40" placeholder="${DEF.title}">
-        <label class="lbl">מה רואים בשורת החיפוש כשאתה מקליד בסתר</label>
-        <input class="inp" data-set="decoy" maxlength="20" placeholder="${DEF.decoy}">
-        <div class="hint">כדאי מילה מתוך שם הפתק, כדי שהוא יופיע בתוצאות.</div>
-        <label class="lbl">לפני כמה ימים "נכתב" הפתק</label>
-        <input class="inp" data-set="ageDays" type="number" min="1" max="400" inputmode="numeric">
-        <label class="lbl">100 השמות (שם בכל שורה) <span data-ncount></span></label>
-        <textarea class="inp ta" data-set="names" rows="10"></textarea>
-        <button type="button" class="btn" data-reset>החזר את רשימת ברירת המחדל</button>
+
+        <details class="more"><summary>עוד דרכים להכניס מספר</summary>
+        <div class="grp">
+          <label class="rw"><span class="rt"><b>כפתורי הווליום</b><small>למעלה 10, למטה 1</small></span><input type="checkbox" role="switch" class="sw" data-set="volKeys"></label>
+          <label class="rw"><span class="rt"><b>הקלדה סודית בחיפוש</b><small>אתה מקליד שם ומספר, ורואים מילה אחרת</small></span><input type="checkbox" role="switch" class="sw" data-set="searchMode"></label>
+          <label class="rw col" data-decoy-row><b>המילה שרואים</b><input data-set="decoy" maxlength="20" placeholder="${DEF.decoy}"></label>
+          <label class="rw"><span class="rt"><b>מיקרופון</b><small data-micstat></small></span><input type="checkbox" role="switch" class="sw" data-set="mic"></label>
+          <div class="rw col" data-log-row><b>מה נקלט</b><div class="log" data-log>עוד לא נקלט כלום</div></div>
+          <div class="rw"><span class="rt"><b>הקשות על "כל ההערות"</b><small>צד ימין 10, צד שמאל 1. לחיצה ארוכה מראה מה נקלט</small></span></div>
+          <div class="rw"><span class="rt"><b>פתק חדש</b><small>הצופה רושם בעיפרון שם, ואפשר גם מספר</small></span></div>
+        </div></details>
+
+        <details class="more"><summary>איך עושים את הקסם</summary>
+        <div class="grp txt"><ol>
+          <li>פותחים את האפליקציה וכותבים מה יופיע.</li>
+          <li>עוברים למסך הבית, לפני שהצופה מסתכל.</li>
+          <li>הצופה אומר מספר, למשל 97.</li>
+          <li>מתחילים להחליק מהאפליקציה של 9, ואז מהאפליקציה של 7.</li>
+          <li>נוגעים ב-Notes, נכנסים לפתק וגוללים ל-97.</li>
+        </ol></div></details>
       </div>
     </section>`;
 
@@ -318,6 +306,7 @@
     const leaving = stack.pop();
     if (leaving === 'settings') { names = buildNames(cfg.names); shown = names.slice(); renderList(); }
     if (leaving === 'new') saveFresh();
+    if (leaving === 'settings' && window.NotesTrick.onSettingsClosed) window.NotesTrick.onSettingsClosed();
     show(stack[stack.length - 1], true);
     return true;
   }
@@ -657,22 +646,29 @@
   // ==========================================================================
   // הגדרות
   // ==========================================================================
+  const BOOLS = ['mic', 'vibe', 'volKeys'];
   function openSettings() {
     app.querySelectorAll('[data-set]').forEach((el) => {
       const k = el.dataset.set;
       if (k === 'names') el.value = buildNames(cfg.names).join('\n');
-      else if (k === 'mic' || k === 'vibe' || k === 'volKeys') el.value = cfg[k] ? '1' : '0';
+      else if (k === 'searchMode') el.checked = cfg.searchMode === 'secret';
+      else if (BOOLS.includes(k)) el.checked = Boolean(cfg[k]);
       else el.value = cfg[k] == null ? '' : cfg[k];
     });
-    const ms = q('[data-micstat]');
-    if (!cfg.mic) ms.textContent = '';
-    else if (!window.NotesNative && !(window.SpeechRecognition || window.webkitSpeechRecognition)) ms.textContent = 'המיקרופון עובד רק באפליקציה המותקנת';
     countNames();
+    syncSettings();
     go('settings');
+  }
+  // שורות שרלוונטיות רק כשהמתג שלהן דולק
+  function syncSettings() {
+    q('[data-decoy-row]').style.display = cfg.searchMode === 'secret' ? '' : 'none';
+    q('[data-log-row]').style.display = cfg.mic ? '' : 'none';
+    const can = native || window.SpeechRecognition || window.webkitSpeechRecognition;
+    q('[data-micstat]').textContent = can ? 'מקשיב לצופה. לא תמיד שומע נכון' : 'עובד רק באפליקציה המותקנת';
   }
   function countNames() {
     const n = q('[data-set="names"]').value.split('\n').filter((l) => l.trim()).length;
-    q('[data-ncount]').textContent = n >= 100 ? '' : `(${n}/100 - השאר יושלמו מהרשימה הרגילה)`;
+    q('[data-ncount]').textContent = n >= 100 ? '100 שורות' : `${n} מתוך 100. השאר יושלמו במפורסמים`;
   }
 
   app.addEventListener('click', (e) => {
@@ -735,8 +731,12 @@
         countNames();
       } else if (k === 'ageDays') {
         cfg.ageDays = Math.max(1, Math.min(400, Number(el.value) || DEF.ageDays));
-      } else if (k === 'mic' || k === 'vibe' || k === 'volKeys') {
-        cfg[k] = el.value === '1';
+      } else if (k === 'searchMode') {
+        cfg.searchMode = el.checked ? 'secret' : 'spectator';
+        syncSettings();
+      } else if (BOOLS.includes(k)) {
+        cfg[k] = el.checked;
+        syncSettings();
         if (k === 'mic') applyMic();
         if (k === 'volKeys') applyVolKeys();
       } else {
@@ -785,40 +785,67 @@
     },
     wrapBack(fn) { window.NotesBack = () => fn(back); },
     onOpenHomeSettings(fn) { q('[data-home-setup]').addEventListener('click', fn); },
+    openSettings,
     homeStatus(t) { q('[data-home-status]').textContent = t; }
   };
 
   // ==========================================================================
-  // עדכונים מתוך האפליקציה: בודקים את version.json באתר. יש גרסה חדשה -> נקודה אדומה
-  // קטנה על ⋮ (נראה כמו התראה רגילה), ובהגדרות כפתור "עדכן עכשיו" שמוריד את ה-APK.
+  // עדכונים בלחיצה אחת. רוב העדכונים הם רק קבצי הדף: האפליקציה מורידה אותם לעצמה,
+  // בודקת שהם שלמים ונטענת מחדש - בלי קובץ ובלי התקנה. רק כשמשתנה החלק של אנדרואיד
+  // (native ב-version.json) צריך להתקין APK.
   // ==========================================================================
-  const UPDATE_URL = 'https://tzur2010.github.io/app-lockscreen/notes/version.json';
+  const SITE = 'https://tzur2010.github.io/app-lockscreen/notes/';
   const native = window.NotesNative;
   const myCode = native && native.versionCode ? Number(native.versionCode()) : 0;
-  const myName = native && native.versionName ? String(native.versionName()) : 'אתר';
-  let update = null;
-  q('[data-ver]').textContent = myName;
-
+  let update = null, updating = false, updText = '';
+  function showUpdate(text) {
+    updText = text;
+    q('[data-upd-t]').textContent = update ? 'יש עדכון חדש' : 'גרסה ' + VERSION;
+    q('[data-upd-s]').textContent = text;
+    q('[data-upd-btn]').textContent = update ? 'עדכן' : 'בדוק';
+    q('[data-upd-btn]').disabled = updating;
+    q('[data-upd-box]').classList.toggle('new', Boolean(update));
+    if (window.NotesTrick.onUpdate) window.NotesTrick.onUpdate(update, text, updating);
+  }
+  function pickUpdate(v) {
+    if (!native) return null;
+    if (native.applyUpdate && Number(v.web) > WEB && myCode >= Number(v.native)) return { kind: 'web', v };
+    if (Number(v.code) > myCode && Number(v.native) > myCode) return { kind: 'apk', v };
+    return null;
+  }
   function checkUpdate() {
-    fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    if (updating) return;
+    fetch(SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' })
       .then((r) => r.json())
       .then((v) => {
-        update = native && Number(v.code) > myCode ? v : null;
-        app.classList.toggle('has-update', Boolean(update));
-        q('[data-upd-s]').textContent = update ? `יש גרסה חדשה: ${v.version}${v.notes ? ' - ' + v.notes : ''}` : (native ? 'יש לך את הגרסה האחרונה ✓' : 'גרסת אתר - תמיד מעודכנת');
-        q('[data-upd-btn]').style.display = update ? '' : 'none';
+        if (updating) return;
+        update = pickUpdate(v);
+        showUpdate(update ? (v.notes || 'גרסה ' + v.version) : 'הכל מעודכן');
       })
-      .catch(() => { q('[data-upd-s]').textContent = 'אין חיבור - לא הצלחתי לבדוק עדכונים'; });
+      .catch(() => { if (!updating) showUpdate(update ? updText : 'אין חיבור לאינטרנט, לא נבדק'); });
   }
-  q('[data-upd-btn]').addEventListener('click', () => {
-    if (!update) return;
-    q('[data-upd-s]').textContent = 'מוריד... כשההורדה מסתיימת: לוחצים על הקובץ ← "עדכן"';
-    native.openUrl(update.apk_url + '?v=' + update.code);
-  });
+  function runUpdate() {
+    if (updating) return;
+    if (!update) { showUpdate('בודק...'); return checkUpdate(); }
+    if (update.kind === 'apk') {
+      showUpdate('הקובץ יורד ב-Chrome. בסוף לוחצים עליו ועל "עדכן"');
+      return native.openUrl(update.v.apk_url + '?v=' + update.v.code);
+    }
+    updating = true;
+    showUpdate('מעדכן...');
+    native.applyUpdate(JSON.stringify(update.v)); // בהצלחה הדף נטען מחדש
+  }
+  window.onUpdateFailed = () => { updating = false; showUpdate('העדכון לא הצליח. נסה שוב בעוד דקה'); };
+  q('[data-upd-btn]').addEventListener('click', runUpdate);
+  window.NotesTrick.runUpdate = runUpdate;
+  window.NotesTrick.version = VERSION;
+  window.NotesTrick.pickUpdate = pickUpdate;
+  window.NotesTrick.refreshUpdate = () => showUpdate(updText);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 
   renderList();
   applyMic();
   applyVolKeys();
+  showUpdate('');
   checkUpdate();
 })();

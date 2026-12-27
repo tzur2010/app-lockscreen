@@ -38,7 +38,11 @@
   const el = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
   // ---- המידות של המסך המלא (גם מתחת לשורת הסטטוס ולכפתורי הניווט) ----
   const screenH = () => (native && native.screenHeight ? native.screenHeight() : 0) || innerHeight;
+  let bars = '';
   function sysBars(home, darkIcons) {
+    const now = home + '/' + darkIcons;
+    if (now === bars) return; // קריאה מיותרת לאנדרואיד באמצע החלקה גורמת לגמגום
+    bars = now;
     try { if (native && native.homeMode) native.homeMode(Boolean(home), Boolean(darkIcons)); } catch (e) {}
   }
   function nearest(page, x, y, ratio, max) {
@@ -53,7 +57,7 @@
   // ==========================================================================
   // מסך הבית עצמו
   // ==========================================================================
-  const home = el('<div id="home"><canvas class="hm-wall"></canvas><div class="hm-track"></div><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
+  const home = el('<div id="home"><canvas class="hm-wall"></canvas><canvas class="hm-ind"></canvas><div class="hm-track"></div><i class="bdg"></i><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
   document.body.appendChild(home);
   const track = home.querySelector('.hm-track');
   const opener = home.querySelector('.hm-open');
@@ -79,7 +83,31 @@
   // ---- תנועה: העמוד הולך עם האצבע, וכשעוזבים הוא ממשיך במהירות שלה ונעצר בקפיץ רך ----
   // בעברית העמוד הבא נמצא משמאל, לכן מחליקים ימינה כדי להתקדם
   let x = 0, raf = 0;
-  function draw() { track.style.transform = `translate3d(${x}px,0,0)`; }
+  const indEl = home.querySelector('.hm-ind');
+  let ind = null, indAt = -1; // נקודות העמודים: { y, h, x, w, shots } - נשארות במקום ורק הנקודה הפעילה מתחלפת
+  function draw() {
+    track.style.transform = `translate3d(${x}px,0,0)`;
+    const at = Math.max(0, Math.min(data.pages.length - 1, Math.round(x / innerWidth)));
+    if (ind && at !== indAt) { indAt = at; indEl.getContext('2d').drawImage(ind[at], 0, 0); }
+  }
+  // הנקודות הן פס נמוך וצר באמצע, מעל השורה התחתונה, באותו גובה בכל העמודים
+  function findDots(masks, w, h2) {
+    const from = Math.round(h2 * 0.72), to = Math.round(h2 * 0.9), rows = [];
+    for (let y = from; y < to; y++) {
+      let a = w, b = -1;
+      for (const m of masks) for (let i = 0; i < w; i++) if (m[y * w + i] > 100) { if (i < a) a = i; if (i > b) b = i; }
+      rows.push([a, b]);
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][1] < 0) continue;
+      let j = i, a = w, b = -1;
+      while (j < rows.length && rows[j][1] >= 0) { a = Math.min(a, rows[j][0]); b = Math.max(b, rows[j][1]); j++; }
+      const inAll = masks.every((m) => { for (let y = from + i; y < from + j; y++) for (let k = a; k <= b; k++) if (m[y * w + k] > 100) return true; return false; });
+      if (i > 0 && j < rows.length && j - i < h2 * 0.018 && a > w * 0.25 && b < w * 0.75 && inAll) return { y: from + i - 2, h: j - i + 4, x: a - 2, w: b - a + 5 };
+      i = j;
+    }
+    return null;
+  }
   function settle(v) {
     cancelAnimationFrame(raf);
     const to = idx * innerWidth, a = x - to, w = 0.0155, b = v + w * a, t0 = performance.now();
@@ -92,6 +120,21 @@
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
+  }
+
+  // ---- עיגול "הודעות שלא נקראו": לפני הקסם מספר רגיל, ואחרי כל ספרה - המספר שנקלט ----
+  // data.badge = { x, y, page, n }. בשורה התחתונה הוא נראה בכל העמודים
+  const homeBadge = home.querySelector('.bdg');
+  const inDock = (b) => b.y > DOCK - 0.04; // העיגול יושב בפינה, קצת מעל מרכז האייקון
+  function badgeHere(i) { return data.badge && !(data.wall && inDock(data.badge)) && (inDock(data.badge) || data.badge.page === i); }
+  function placeBadge(b, w, h2) {
+    b.style.setProperty('--w', w + 'px');
+    b.style.left = data.badge.x * w + 'px';
+    b.style.top = data.badge.y * h2 + 'px';
+  }
+  function showBadge() {
+    const v = toNumber(digits) || (data.badge && data.badge.n) || '';
+    home.querySelectorAll('.bdg').forEach((b) => { b.textContent = v; b.style.display = data.badge && v && (b !== homeBadge || (data.wall && inDock(data.badge))) ? '' : 'none'; });
   }
 
   const loadImg = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
@@ -122,15 +165,50 @@
     }
     let solid = 0;
     for (let i = 0; i < n; i++) if (!out[i]) solid++;
-    // חור גדול = חלק מהאייקון, נסתם. חור קטן = הרווח בתוך אות, נשאר שקוף כדי שהרקע לא יזוז איתה
+    // חור גדול או עמוק = חלק מהאייקון, נסתם. חור קטן שקרוב לרקע = הרווח בתוך אות, נשאר שקוף
+    const outer = out.slice(), far = Math.max(3, Math.round(w / 90));
+    const free = (j) => j >= 0 && j < n && outer[j];
     for (let i = 0; i < n; i++) {
       if (out[i] || m[i] >= 128) continue;
       head = tail = 0;
       add(i);
       while (head < tail) { const j = q[head++], cx = j % w; if (cx > 0) add(j - 1); if (cx < w - 1) add(j + 1); if (j >= w) add(j - w); if (j < n - w) add(j + w); }
-      if (tail > 400) for (let k = 0; k < tail; k++) m[q[k]] = 255;
+      const c = q[tail >> 1];
+      const deep = !free(c - far) && !free(c + far) && !free(c - far * w) && !free(c + far * w);
+      if (tail > 400 || deep) for (let k = 0; k < tail; k++) m[q[k]] = 255;
     }
     return { m, part: solid / n };
+  }
+  // פיקסל בקצה של אות או אייקון הוא תערובת של הצבע שלו ושל הרקע. מפרידים ביניהם,
+  // אחרת חתיכה מהרקע (למשל אדום) נדבקת לשם וזזה איתו
+  function cleanEdges(pg, wall, m, w, h2) {
+    const edge = [];
+    for (let y = 2; y < h2 - 2; y++) {
+      for (let c = 2, i = y * w + 2; c < w - 2; c++, i++) {
+        if (!m[i]) continue;
+        if (m[i] < 128 || m[i - 1] < 128 || m[i + 1] < 128 || m[i - w] < 128 || m[i + w] < 128 || m[i - 2] < 128 || m[i + 2] < 128 || m[i - 2 * w] < 128 || m[i + 2 * w] < 128) edge.push(i);
+      }
+    }
+    const out = new Uint8ClampedArray(edge.length * 4);
+    edge.forEach((i, k) => {
+      let best = i, bd = -1; // הצבע האמיתי: השכן שהכי רחוק מהרקע שמתחתיו
+      for (let y = -2; y <= 2; y++) {
+        for (let c = -2; c <= 2; c++) {
+          const j = i + y * w + c, p = j * 4;
+          const d = Math.abs(pg[p] - wall[p]) + Math.abs(pg[p + 1] - wall[p + 1]) + Math.abs(pg[p + 2] - wall[p + 2]);
+          if (d > bd) { bd = d; best = j; }
+        }
+      }
+      let num = 0, den = 0;
+      for (let c = 0; c < 3; c++) {
+        const f = pg[best * 4 + c], b = wall[i * 4 + c];
+        num += (pg[i * 4 + c] - b) * (f - b);
+        den += (f - b) * (f - b);
+        out[k * 4 + c] = f;
+      }
+      out[k * 4 + 3] = den > 300 ? 255 * num / den : m[i];
+    });
+    edge.forEach((i, k) => { for (let c = 0; c < 3; c++) pg[i * 4 + c] = out[k * 4 + c]; m[i] = out[k * 4 + 3]; });
   }
   // בונים פעם אחת ומשאירים מוכן, כדי שלא יהיה הבהוב או גמגום מול הצופה
   let building = null;
@@ -147,9 +225,27 @@
     const w = ims[0].width, h2 = ims[0].height, H = screenH();
     const layers = ims.map((im) => pixels(im, w, h2));
     wallEl.style.display = wallIm ? '' : 'none';
+    if (!wallIm) { ind = null; indEl.style.display = 'none'; }
     if (wallIm) {
       const wall = pixels(wallIm, w, h2);
+      const orig = wall.d.data.slice();
       const masks = layers.map((l) => iconMask(l.d.data, wall.d.data, w, h2).m);
+      const dots = layers.length > 1 ? findDots(masks, w, h2) : null;
+      ind = null;
+      indAt = -1;
+      indEl.style.display = dots ? '' : 'none';
+      if (dots) {
+        ind = layers.map((l) => {
+          const c = document.createElement('canvas');
+          c.width = dots.w; c.height = dots.h;
+          c.getContext('2d').putImageData(l.g.getImageData(dots.x, dots.y, dots.w, dots.h), 0, 0);
+          return c;
+        });
+        masks.forEach((m) => { for (let y = dots.y; y < dots.y + dots.h; y++) m.fill(0, y * w + dots.x, y * w + dots.x + dots.w); });
+        indEl.width = dots.w; indEl.height = dots.h;
+        const k = innerWidth / w;
+        indEl.style.cssText = `left:${dots.x * k}px;top:${dots.y / h2 * H}px;width:${dots.w * k}px;height:${dots.h / h2 * H}px`;
+      }
       // השורה התחתונה (Dock) זהה בכל העמודים -> גם היא נשארת במקום
       if (layers.length > 1) {
         const a = layers[0].d.data;
@@ -161,6 +257,7 @@
           masks.forEach((m) => { m[i] = 0; });
         }
       }
+      layers.forEach((l, k) => cleanEdges(l.d.data, orig, masks[k], w, h2));
       layers.forEach((l, k) => { for (let i = 0; i < w * h2; i++) l.d.data[i * 4 + 3] = masks[k][i]; l.g.putImageData(l.d, 0, 0); });
       wallEl.width = w; wallEl.height = h2; wallEl.style.height = H + 'px';
       wallEl.getContext('2d').putImageData(wall.d, 0, 0);
@@ -170,10 +267,17 @@
       if (!layers[i]) return;
       const d = el('<div class="hm-page"></div>');
       d.style.cssText = `right:${i * 100}%;height:${H}px`;
-      d.appendChild(layers[i].c);
+      // עותק רגיל: הקנבס שקראנו ממנו פיקסלים יושב בזיכרון הרגיל, ומזיזים אותו לאט יותר
+      const shot = document.createElement('canvas');
+      shot.width = w; shot.height = h2;
+      shot.getContext('2d').drawImage(layers[i].c, 0, 0);
+      layers[i].c.width = 0;
+      d.appendChild(shot);
       p.spots.forEach((sp) => { const b = el(`<i class="hm-tag">${sp.v === 'notes' ? 'Notes' : sp.v}</i>`); b.style.left = sp.x * 100 + '%'; b.style.top = sp.y * 100 + '%'; d.appendChild(b); });
+      if (badgeHere(i)) { const b = el('<i class="bdg"></i>'); placeBadge(b, innerWidth, H); d.appendChild(b); }
       track.appendChild(d);
     });
+    if (data.badge) placeBadge(homeBadge, innerWidth, H);
     built = mine === stamp; // השתנה משהו באמצע -> בונים שוב
   }
 
@@ -187,6 +291,7 @@
     home.classList.toggle('practice', practice);
     prac('החלק מאפליקציה, ובסוף גע ב-Notes');
     opener.className = 'hm-open';
+    showBadge();
     cancelAnimationFrame(raf);
     x = 0;
     draw();
@@ -229,7 +334,7 @@
     if (!down || e.pointerId !== down.id) return;
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     down.far = Math.max(down.far, Math.hypot(dx, dy));
-    if (!down.drag && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) { down.drag = true; down.x0 = e.clientX; }
+    if (!down.drag && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
     if (!down.drag) return;
     const now = performance.now();
     down.log.push([now, e.clientX]);
@@ -251,8 +356,8 @@
       if (performance.now() - b[0] < 60 && b[0] > a[0]) v = Math.max(-4, Math.min(4, (b[1] - a[1]) / (b[0] - a[0])));
       const moved = x - idx * innerWidth;
       if (!cancelled) {
-        if ((v > 0.3 && moved > 0) || (moved > innerWidth * 0.4 && v > -0.3)) idx = Math.min(data.pages.length - 1, idx + 1);
-        else if ((v < -0.3 && moved < 0) || (moved < -innerWidth * 0.4 && v < 0.3)) idx = Math.max(0, idx - 1);
+        if ((v > 0.12 && moved > 0) || (moved > innerWidth * 0.2 && v > -0.12)) idx = Math.min(data.pages.length - 1, idx + 1);
+        else if ((v < -0.12 && moved < 0) || (moved < -innerWidth * 0.2 && v < 0.12)) idx = Math.max(0, idx - 1);
       }
       sysBars(true, data.pages[idx].light);
     }
@@ -263,6 +368,7 @@
     if (tap) pressAt(s);
     if (s.v === 'notes') { if (tap) launchNotes(s); return; }
     digits += s.v;
+    showBadge();
     T.vibe('10');
     prac('נקלט: ' + s.v);
   }
@@ -277,6 +383,7 @@
       <div class="he-help" data-he-help></div>
       <div class="he-tabs" data-he-tabs></div>
       <div class="he-shot" data-he-shot></div>
+      <div class="he-wall" data-he-badge></div>
       <div class="he-wall" data-he-wall></div>
       <div class="he-row"><button type="button" class="btn" data-he="del">מחק את העמוד הזה</button></div>
       <div class="he-msg" data-he-msg></div>
@@ -289,7 +396,7 @@
   </div>`);
   document.body.appendChild(edit);
   const h = (s) => edit.querySelector(s);
-  let page = 0, pending = null, forWall = false;
+  let page = 0, pending = null, forWall = false, placing = false, dragged = false;
 
   function msg(t) { h('[data-he-msg]').textContent = t || ''; }
   function renderEdit() {
@@ -306,9 +413,26 @@
       : (ready() ? 'גע באפליקציה כדי לתת לה ספרה. בקסם מחליקים את האצבע מהאפליקציה של 9 ואז מהאפליקציה של 7, וזה 97. כדאי שבכל עמוד יהיו כל הספרות. את 100 מכניסים כ-1, 0, 0.' : '<b>גע באייקון של Notes וסמן "זאת Notes".</b> אחר כך תן ספרה לכל אפליקציה.');
     h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי רק האייקונים זזים כשמדפדפים. צלם עמוד בית ריק, בלי אף אייקון חוץ מהשורה התחתונה, ובחר אותו כאן.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
     h('[data-he-wall]').style.display = p ? '' : 'none';
+    const bg = data.badge;
+    h('[data-he-badge]').style.display = p ? '' : 'none';
+    h('[data-he-badge]').innerHTML = !p ? '' : `<b>הודעות שלא נקראו ${bg ? '✓' : ''}</b><span>${
+      placing ? 'עכשיו גע בתמונה באייקון של WhatsApp.'
+        : bg ? 'בקסם העיגול מראה את המספר שנקלט. אם הוא לא יושב בדיוק בפינה, גרור אותו בתמונה.'
+          : 'עיגול עם מספר על WhatsApp. ברגע שהספרות נקלטות הוא מראה אותן, וככה אתה יודע שזה עבד.'}</span>`
+      + (bg ? '<label class="he-n">כמה הודעות רואים לפני <input type="number" min="0" max="99" inputmode="numeric" data-he-n></label>' : '')
+      + (placing ? '<button type="button" class="he-x" data-he="unplace">ביטול</button>' : `<button type="button" class="he-x" data-he="place">${bg ? 'העבר לאפליקציה אחרת' : 'הוסף'}</button>`)
+      + (bg && !placing ? '<button type="button" class="he-x" data-he="nobadge">הסר</button>' : '');
+    if (bg) h('[data-he-n]').value = bg.n;
     h('[data-he-shot]').innerHTML = p ? `<img src="${p.img}" alt="">` + p.spots.map((s) => `<i class="${s.v === 'notes' ? 'nt' : ''}" style="left:${s.x * 100}%;top:${s.y * 100}%">${s.v === 'notes' ? 'Notes' : s.v}</i>`).join('') : '';
+    if (p && bg && (inDock(bg) || bg.page === page)) {
+      const shot = h('[data-he-shot]'), b = el('<i class="bdg"></i>');
+      b.textContent = bg.n || '0';
+      shot.appendChild(b);
+      placeBadge(b, shot.clientWidth, shot.clientHeight);
+      if (!shot.clientHeight || !shot.querySelector('img').complete) shot.querySelector('img').onload = () => placeBadge(b, shot.clientWidth, shot.clientHeight);
+    }
   }
-  function openEdit() { page = 0; msg(''); renderEdit(); edit.classList.add('on'); }
+  function openEdit() { page = 0; placing = false; msg(''); edit.classList.add('on'); renderEdit(); }
   function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
   function statusText() {
     if (!data.pages.length) return 'עוד לא הוגדר';
@@ -365,6 +489,35 @@
     e.target.value = '';
     if (f) importShot(f);
   });
+  edit.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-he-n]')) return;
+    data.badge.n = Math.max(0, Math.min(99, Math.round(Number(e.target.value)) || 0));
+    save();
+    const b = h('[data-he-shot] .bdg');
+    if (b) b.textContent = data.badge.n;
+  });
+  // גרירת העיגול למקום המדויק
+  h('[data-he-shot]').addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.bdg');
+    if (!b) return;
+    e.preventDefault();
+    const r = h('[data-he-shot]').getBoundingClientRect(), g = data.badge, sx = e.clientX, sy = e.clientY, x0 = g.x, y0 = g.y;
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    const move = (ev) => {
+      g.x = Math.max(0, Math.min(1, x0 + (ev.clientX - sx) / r.width));
+      g.y = Math.max(0, Math.min(1, y0 + (ev.clientY - sy) / r.height));
+      placeBadge(b, r.width, r.height);
+    };
+    const up = () => {
+      ['pointermove', 'pointerup', 'pointercancel'].forEach((n) => b.removeEventListener(n, n === 'pointermove' ? move : up));
+      dragged = true; // כדי שהשחרור לא ייחשב נגיעה באפליקציה
+      setTimeout(() => { dragged = false; }, 80);
+      save();
+    };
+    b.addEventListener('pointermove', move);
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+  });
   edit.addEventListener('click', (e) => {
     const t = e.target;
     const act = t.closest('[data-he]');
@@ -372,9 +525,18 @@
       const a = act.dataset.he;
       if (a === 'close') closeEdit();
       if (a === 'add' || a === 'wall') { forWall = a === 'wall'; h('[data-he-file]').click(); }
+      if (a === 'place' || a === 'unplace') { placing = a === 'place'; renderEdit(); if (placing) h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
+      if (a === 'nobadge') { delete data.badge; save(); renderEdit(); }
       if (a === 'nowall') { delete data.wall; save(); renderEdit(); }
       if (a === 'toggle') { data.on = !data.on; save(); renderEdit(); }
-      if (a === 'del' && confirm('למחוק את העמוד הזה ואת הסימונים שלו?')) { data.pages.splice(page, 1); save(); renderEdit(); }
+      if (a === 'del' && confirm('למחוק את העמוד הזה ואת הסימונים שלו?')) {
+        data.pages.splice(page, 1);
+        const g = data.badge;
+        if (g && (!data.pages.length || (g.page === page && !inDock(g)))) delete data.badge;
+        else if (g && g.page > page) g.page--;
+        save();
+        renderEdit();
+      }
       return;
     }
     const tab = t.closest('[data-tab]');
@@ -395,10 +557,18 @@
       return renderEdit();
     }
     const shot = t.closest('[data-he-shot]');
+    if (dragged) { dragged = false; return; }
     if (shot && data.pages[page]) {
       const r = shot.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       const spot = nearest(data.pages[page], x, y, r.height / r.width);
+      if (placing) { // הפינה השמאלית העליונה של האייקון, כמו בסמסונג בעברית
+        const at = spot || { x, y };
+        data.badge = { x: at.x - 0.056, y: at.y - 0.057 * r.width / r.height, page, n: data.badge ? data.badge.n : 3 };
+        placing = false;
+        save();
+        return renderEdit();
+      }
       pending = spot ? { x: spot.x, y: spot.y, spot } : { x, y };
       h('[data-v="remove"]').style.visibility = spot ? '' : 'hidden';
       h('[data-he-sheet]').classList.add('on');

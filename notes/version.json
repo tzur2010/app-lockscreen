@@ -1,16 +1,16 @@
 {
-    "version":  "2.6",
+    "version":  "2.7",
     "code":  16,
     "native":  16,
-    "web":  2,
+    "web":  3,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "רשימות מוכנות לבחירה, ורשימה משלך",
+    "notes":  "המספר שנקלט מופיע על WhatsApp, ודפדוף חופשי יותר",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "0e4fdcef2fb213d33c4898cbf7cfcb75b00159d7d24bf8291bb0e322d53ec08e",
-                  "home.js":  "60f032a2e749805f81f41fdfeee40bf2d1f5cd6a42d89ce1049a19ce65c96f48",
-                  "notes.css":  "a233ee937c373f0168ea45b4c1c65c2604695231368ab321ef36f98bcaf58b69",
+                  "notes.js":  "32af75609db41c7ff1043832acc749c61c6d5a671b6f35addbdb7ed9ee72fb8b",
+                  "home.js":  "0be2329445860aef124ac1bb3f3672b1411c01cffa1122478edee0e6a2a096e2",
+                  "notes.css":  "59c930a0bded49fcf37cb98bac8e098e6a739d4d81ca22a5b0e69781294a3b82",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"
               }

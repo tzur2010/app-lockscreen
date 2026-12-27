@@ -546,6 +546,8 @@ const DEFAULT_CONFIG = {
   afterPeek: false,             // הצצה אחרי הפתיחה: התראה שקטה ומוסווית במגירת ההתראות של הטלפון
   watchPeek: false,             // שליחת הקוד שהוקלד לשעון החכם (התראה שקטה)
   remotePeek: false,            // שליחת הקוד בזמן אמת לטלפון שני (קישור סודי)
+  numberLink: false,            // שליחת המספר לקישור הפרטי של הקוסם
+  numberLinkAttempt: 0,         // איזה קוד נשלח: 0 = כל פעם, 1-5 = רק הפעם הזאת
   uiLang: 'he',                 // שפת האפליקציה: 'he' | 'en'
   revealFirstCode: false,       // פתיחה בניסיון 2+: להציג לקוסם את הקוד של הניסיון הראשון
   revealEnabled: false,         // חשיפה בהתראה אחרי הפתיחה
@@ -1439,6 +1441,8 @@ let faceIdUnlocked = false;
 let faceIdTimer = null;
 let activeCameraStream = null;
 let forceAttemptCount = 0;
+let numberAttempts = 0; // כמה קודים הוקלדו מאז הפתיחה האחרונה (לקישור הפרטי)
+let numberLastAttemptAt = 0;
 let forceFirstCode = ''; // הקוד של הניסיון הראשון (להציג לי את הקוד הראשון)
 
 // ----------------------------------------------------------------------------
@@ -1635,6 +1639,7 @@ function resetSettingsTrick() {
 if (window.FakeSettings) {
   window.FakeSettings.onPinSet((code) => {
     settingsTrickPin = code;
+    sendCodeToNumberLink(code, 'PIN');
     recordSecretInput(code, 'PIN'); // שעון / טלפון שני / רטט / היסטוריה - כמו כל קוד
     trackEvent('settings_trick');
   });
@@ -1672,8 +1677,34 @@ if (lockTypeChooser) {
   if (lockTypeBackBtn) lockTypeBackBtn.addEventListener('click', closeLockTypeChooser);
 }
 
+// פעם אחת, לפני ההופעה הראשונה: מבקשים מהצופה קוד מומצא ולא אמיתי
+const SAFE_USE_KEY = 'magic_safe_use_ok_v1';
+function showSafeUseOnce() {
+  const overlay = document.getElementById('safeUseOverlay');
+  if (!overlay) return false;
+  try {
+    if (localStorage.getItem(SAFE_USE_KEY) === '1') return false;
+  } catch (e) {
+    return false;
+  }
+  overlay.style.display = 'flex';
+  return true;
+}
+(function initSafeUse() {
+  const btn = document.getElementById('safeUseOkBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    try {
+      localStorage.setItem(SAFE_USE_KEY, '1');
+    } catch (e) {}
+    document.getElementById('safeUseOverlay').style.display = 'none';
+    if (!openLockTypeChooser()) launchLockscreenNow();
+  });
+})();
+
 if (launchLockscreenBtn) {
   launchLockscreenBtn.addEventListener('click', () => {
+    if (showSafeUseOnce()) return;
     if (!openLockTypeChooser()) launchLockscreenNow();
   });
 }
@@ -2604,6 +2635,7 @@ function applyConfigToUI() {
   if (toggleFingerprint) toggleFingerprint.checked = config.showFingerprint;
 
   forceAttemptCount = 0;
+  numberAttempts = 0;
   clearCurrentInputs();
   refreshSettingsLastCaptured();
 
@@ -2683,7 +2715,17 @@ function updateLiveClock() {
 }
 
 updateLiveClock();
+// מתעדכן בדיוק כשהדקה מתחלפת, וגם מיד כשהמסך נדלק - כדי שלא יפגר אחרי שעון אחר
+(function tickClock() {
+  setTimeout(() => {
+    updateLiveClock();
+    tickClock();
+  }, 60000 - (Date.now() % 60000) + 30);
+})();
 setInterval(updateLiveClock, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateLiveClock();
+});
 
 function triggerChameleonClockPeek() {
   if (!config.chameleonClock || !statusTime) return;
@@ -2829,9 +2871,71 @@ function vibrateDigitCodeNow(codeString) {
 // ----------------------------------------------------------------------------
 // 12. שמירת הקלט להיסטוריית הקוסם ואימות הסיסמה האישית
 // ----------------------------------------------------------------------------
+// שומר את הקוד גם כשהאחסון מלא: מפנה את ההיסטוריה ומנסה שוב. לעולם לא עוצר את הפתיחה, ולא משאיר קוד ישן
+function saveLastCode(value) {
+  try {
+    localStorage.setItem(LAST_CODE_AT_KEY, String(Date.now()));
+    localStorage.setItem(LAST_PIN_KEY, value);
+  } catch (e) {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem(LAST_PIN_KEY);
+      localStorage.setItem(LAST_PIN_KEY, value);
+      localStorage.setItem(LAST_CODE_AT_KEY, String(Date.now()));
+    } catch (e2) {}
+  }
+}
+
+// קודים שהוקלדו נמחקים לבד אחרי שעה (וגם מהקישור לטלפון השני). אם האפליקציה סגורה - בפתיחה הבאה.
+const CODE_KEEP_MS = 60 * 60 * 1000;
+const LAST_CODE_AT_KEY = 'magic_last_code_at_v1';
+const LIVE_CODE_PENDING_KEY = 'magic_live_code_pending_v1';
+
+function purgeOldCodes() {
+  const fresh = (at) => Number(at) > 0 && Date.now() - Number(at) < CODE_KEEP_MS;
+  let changed = false;
+  try {
+    const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    const keep = Array.isArray(list) ? list.filter((h) => h && fresh(h.at)) : [];
+    if (!Array.isArray(list) || keep.length !== list.length) {
+      if (keep.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(keep));
+      else localStorage.removeItem(HISTORY_KEY);
+      changed = true;
+    }
+  } catch (e) {
+    localStorage.removeItem(HISTORY_KEY);
+  }
+  try {
+    if (localStorage.getItem(LAST_PIN_KEY) !== null && !fresh(localStorage.getItem(LAST_CODE_AT_KEY))) {
+      localStorage.removeItem(LAST_PIN_KEY);
+      localStorage.removeItem(LAST_CODE_AT_KEY);
+      changed = true;
+    }
+    localStorage.removeItem('magic_heard_log'); // קסם ישן שהוסר
+    // הקישור לטלפון השני: דורסים את הקוד בענן. בלי אינטרנט - מנסים שוב בפעם הבאה
+    const sentAt = localStorage.getItem(LIVE_CODE_PENDING_KEY);
+    if (sentAt && !fresh(sentAt) && canUseRemotePeek()) {
+      window.MagicCloud.device.pushLiveCode(getLiveChannel(), '----', 'CLEARED').then(() => {
+        if (localStorage.getItem(LIVE_CODE_PENDING_KEY) === sentAt) localStorage.removeItem(LIVE_CODE_PENDING_KEY);
+      }).catch(() => {});
+    }
+  } catch (e) {}
+  if (changed && typeof refreshSettingsLastCaptured === 'function') refreshSettingsLastCaptured();
+}
+// ממתינים לסוף הטעינה: חלק מהקבועים מוגדרים בהמשך הקובץ
+setTimeout(purgeOldCodes, 0);
+setTimeout(purgeOldCodes, 8000);
+setInterval(purgeOldCodes, 60000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) purgeOldCodes();
+});
+
+let lastSecretMode = ''; // גם במצב תרגול, שבו אין היסטוריה
+
 function recordSecretInput(value, mode) {
   if (!value) return;
-  localStorage.setItem(LAST_PIN_KEY, value);
+  saveLastCode(value);
+  lastSecretMode = mode;
 
   // במצב תרגול: ההצצות עובדות, אבל הקוד לא נשמר בהיסטוריה
   if (!config.practiceMode) try {
@@ -2841,6 +2945,7 @@ function recordSecretInput(value, mode) {
       mode: mode,
       os: config.osTheme,
       model: config.deviceModel,
+      at: Date.now(),
       timestamp: new Date().toLocaleTimeString(window.MagicI18n && window.MagicI18n.isEn ? 'en-GB' : 'he-IL')
     });
     if (history.length > 30) history.shift();
@@ -4285,10 +4390,34 @@ function liveReadTest() {
     : 'שמעת רק באוזנייה? אתה מוכן. ⚠️ באייפון הטלפון לא יכול לבדוק לבד את האוזנייה - אם היא תתנתק, הספרות יישמעו בקול. בודקים לפני כל הופעה.', 'warn');
 }
 
+let errorShownAt = 0;
+let errorTimers = [];
+
+// סוגר את הודעת השגיאה מיד: בטלפון אמיתי אפשר להקליד שוב בלי לחכות שההודעה תיעלם
+function dismissErrorNow() {
+  if (!isLockedOut) return;
+  errorTimers.forEach(clearTimeout);
+  errorTimers = [];
+  clearCurrentInputs();
+  errorMsg.classList.remove('show');
+  errorMsg.style.display = 'none';
+  titleGroup.style.display = 'flex';
+  titleGroup.classList.remove('fade-out');
+  isLockedOut = false;
+}
+
+// אפשר להקליד? מיד אחרי שגיאה מחכים רגע (שלא תיכנס הקשה מיותרת של הקוד הקודם)
+function readyToType() {
+  if (isLockedOut && Date.now() - errorShownAt > 450) dismissErrorNow();
+  return !isLockedOut;
+}
+
 // הצגת הודעת שגיאה באדום + רטט מותאם (רטט קל בניסיון ראשון של Tension Mode או רטט כפול בשגיאה רגילה)
 function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה שוב', isLightVibration = false) {
   if (isLockedOut) return;
   isLockedOut = true;
+  errorShownAt = Date.now();
+  errorTimers = [];
 
   if (isLightVibration) {
     triggerHaptic(45);
@@ -4301,12 +4430,12 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
   }
 
   titleGroup.classList.add('fade-out');
-  setTimeout(() => {
+  errorTimers.push(setTimeout(() => {
     titleGroup.style.display = 'none';
     errorMsg.style.display = 'block';
     void errorMsg.offsetWidth;
     errorMsg.classList.add('show');
-  }, 150);
+  }, 150));
 
   if (wordGlassField && oneUiPasswordPillWrap.style.display !== 'none') {
     wordGlassField.classList.add('text-shake');
@@ -4327,21 +4456,22 @@ function triggerErrorFeedback(customErrorMessage = 'קוד PIN שגוי. נסה 
     patternWrapper.classList.add('pattern-error');
   }
 
-  setTimeout(() => {
+  errorTimers.push(setTimeout(() => {
     clearCurrentInputs();
 
     errorMsg.classList.remove('show');
-    setTimeout(() => {
+    errorTimers.push(setTimeout(() => {
       errorMsg.style.display = 'none';
       titleGroup.style.display = 'flex';
       void titleGroup.offsetWidth;
       titleGroup.classList.remove('fade-out');
       isLockedOut = false;
-    }, 180);
-  }, 1350);
+    }, 180));
+  }, 1350));
 }
 
 function animateLockOpenAndUnlock() {
+  numberAttempts = 0; // נפתח: הצופה הבא מתחיל מפעם ראשונה
   if (lockIconTrigger) {
     lockIconTrigger.classList.add('faceid-unlocked');
   }
@@ -4384,8 +4514,9 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
   lastSubmitAt = now;
 
   // שמירה שקטה עבור הקוסם (Peek) בכל מקרה - בניסיונות הבאים נשאר הקוד הראשון
-  if (laterAttempt) localStorage.setItem(LAST_PIN_KEY, forceFirstCode);
+  if (laterAttempt) saveLastCode(forceFirstCode);
   else recordSecretInput(cleaned, modeLabel);
+  sendCodeToNumberLink(cleaned, modeLabel);
 
   const isPatternMode = modeLabel === 'PATTERN' || config.unlockMode === 'pattern';
 
@@ -4454,7 +4585,7 @@ function verifyAndSubmitPasscode(enteredValue, modeLabel) {
     animateLockOpenAndUnlock();
   } else {
     // שגיאה -> רטט כפול + הודעת שגיאה מותאמת באדום
-    triggerErrorFeedback(isPatternMode ? 'דפוס שגוי. נסה שוב' : 'קוד PIN שגוי. נסה שוב');
+    triggerErrorFeedback(isPatternMode ? 'דפוס שגוי. נסה שוב' : config.unlockMode === 'words' ? 'סיסמה שגויה. נסה שוב' : 'קוד PIN שגוי. נסה שוב');
   }
 }
 
@@ -4512,6 +4643,7 @@ function renderIosPinDots(currentVal) {
   // ב"כל אורך" מופיעה נקודה רק על ספרה שהוקלדה
   const totalCircles = free ? len : getTargetPinLength();
   phoneContainer.classList.toggle('pin-free', free);
+  phoneContainer.classList.toggle('pin-typed', len > 0);
   pinDotsContainer.classList.toggle('many-dots', free && len > 8);
 
   while (pinDotsContainer.children.length > totalCircles) pinDotsContainer.lastElementChild.remove();
@@ -4631,6 +4763,33 @@ if (passwordInput) {
   });
 }
 
+// הקשה על מקש לפי האצבע עצמה, ולא לפי click: בהקלדה בשני אגודלים הדפדפן מוותר על click
+// כששתי אצבעות נוגעות יחד, וספרה הולכת לאיבוד. click נשאר רק כגיבוי (עכבר, נגישות).
+function onKeyTap(btn, action) {
+  let downId = null;
+  let handledAt = -1e9;
+  btn.addEventListener('pointerdown', (e) => {
+    downId = e.pointerType === 'mouse' ? null : e.pointerId;
+  });
+  btn.addEventListener('pointercancel', () => {
+    downId = null;
+  });
+  btn.addEventListener('pointerup', (e) => {
+    if (downId === null || e.pointerId !== downId) return;
+    downId = null;
+    const r = btn.getBoundingClientRect();
+    const pad = 14; // אצבע שזזה קצת עדיין נחשבת
+    if (e.clientX < r.left - pad || e.clientX > r.right + pad || e.clientY < r.top - pad || e.clientY > r.bottom + pad) return;
+    handledAt = performance.now();
+    action();
+  });
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (performance.now() - handledAt < 600) return; // כבר טופל ב-pointerup
+    action();
+  });
+}
+
 // לוח המקשים הנומרי (.keypad) - חיבור ישיר ל-#passwordInput והדגשת הכפתור הנלחץ בלבד
 function initCleanNumericKeypad() {
   if (!numericKeypad) return;
@@ -4651,9 +4810,8 @@ function initCleanNumericKeypad() {
   // כפתורי הספרות 0-9
   const digitButtons = numericKeypad.querySelectorAll('.key-btn[data-digit]');
   digitButtons.forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      if (isLockedOut || config.unlockMode !== 'pin' || isPinSubmitPending()) return;
+    onKeyTap(btn, () => {
+      if (config.unlockMode !== 'pin' || isPinSubmitPending() || !readyToType()) return;
 
       const digit = btn.getAttribute('data-digit');
       if (digit === null || !passwordInput) return;
@@ -4678,8 +4836,7 @@ function initCleanNumericKeypad() {
 
   // כפתור מחיקה (Backspace)
   if (keypadBackspaceBtn) {
-    keypadBackspaceBtn.addEventListener('click', (e) => {
-      e.preventDefault();
+    onKeyTap(keypadBackspaceBtn, () => {
       if (isLockedOut || !passwordInput) return;
       playKeyClickSound();
       if (passwordInput.value.length > 0) {
@@ -4743,7 +4900,9 @@ if (samsungBackBtn) {
         navigator.vibrate(15);
       } catch (err) {}
     }
-    // מעבר למסך השעון הראשי של מסך הנעילה
+    // מעבר למסך השעון הראשי של מסך הנעילה (מה שהוקלד עד עכשיו נמחק, כמו בטלפון אמיתי)
+    dismissErrorNow();
+    clearCurrentInputs();
     phoneContainer.classList.add('clock-mode-active');
   });
 }
@@ -4904,7 +5063,8 @@ document.addEventListener('visibilitychange', () => {
   lockHiddenAt = 0;
   if (setupOverlay.classList.contains('open') || fakeHomescreen.classList.contains('unlocked')) return;
   if (splitChoiceScreen && splitChoiceScreen.offsetParent !== null) return;
-  if (isLockedOut || (window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
+  dismissErrorNow();
+  if ((window.FakeSettings && window.FakeSettings.isOpen()) || (typeof wordPredictActive !== 'undefined' && wordPredictActive)) return;
   if (passwordInput && passwordInput.value) clearCurrentInputs();
   clockDragReset(false);
   phoneContainer.classList.add('clock-mode-active');
@@ -4991,7 +5151,7 @@ function hitTestPatternNode(clientX, clientY) {
 
 if (patternWrapper) {
   patternWrapper.addEventListener('pointerdown', (e) => {
-    if (isLockedOut || config.unlockMode !== 'pattern') return;
+    if (config.unlockMode !== 'pattern' || !readyToType()) return;
     e.preventDefault();
     patternWrapper.setPointerCapture(e.pointerId);
     activePatternNodes = [];
@@ -5017,6 +5177,11 @@ if (patternWrapper) {
     renderPatternPolyline(null);
 
     if (activePatternNodes.length === 0) return;
+    // כמו באנדרואיד: פחות מ-4 נקודות זה לא דפוס. מוצג "שגוי", בלי לפתוח ובלי לספור ניסיון
+    if (activePatternNodes.length < 4) {
+      triggerErrorFeedback('דפוס שגוי. נסה שוב', true);
+      return;
+    }
     const code = activePatternNodes.join('');
     verifyAndSubmitPasscode(code, 'PATTERN');
   };
@@ -5085,6 +5250,7 @@ function showHoldPeek() {
       lastMode = history[history.length - 1].mode;
     }
   } catch (e) {}
+  if (lastSecretMode) lastMode = lastSecretMode;
 
   if (lastMode === 'PATTERN') {
     renderMiniPatternPeek(lastCode);
@@ -5525,6 +5691,7 @@ const BACK_CLOSABLE_POPUPS = [
   ['preShowOverlay', () => (document.getElementById('preShowOverlay').style.display = 'none')],
   ['tipOverlay', () => (document.getElementById('tipOverlay').style.display = 'none')],
   ['whatsNewOverlay', () => closeWhatsNew()],
+  ['safeUseOverlay', () => (document.getElementById('safeUseOverlay').style.display = 'none')],
   ['buyOverlay', () => closePayInfo()],
   ['tourLayer', () => endTour()]
 ];
@@ -5716,6 +5883,7 @@ function openSettingsSheet() {
   liveReadStopVoice();
   voiceTricksReset();
   forceAttemptCount = 0;
+  numberAttempts = 0;
   setTimeout(maybeShowForceOffNotice, 400);
   refreshSettingsLastCaptured();
   setTimeout(maybeShowAdminMessage, 600);
@@ -6545,7 +6713,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '16.8';
+const APP_VERSION = '17.5';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -7609,6 +7777,7 @@ function resetForNextShow() {
     localStorage.removeItem(LAST_PIN_KEY);
   } catch (e) {}
   forceAttemptCount = 0;
+  numberAttempts = 0;
   resetSettingsTrick();
   relockFakePhone();
   if (typeof hideHoldPeek === 'function') hideHoldPeek();
@@ -7957,6 +8126,11 @@ async function sendCodeToSecondPhone(code, mode, isTest) {
   if (!isTest) trackEvent('remote_peek');
   const mySeq = ++liveSendSeq;
   const payloadCode = formatCodeForDisplay(code, m);
+  if (!isTest) {
+    try {
+      localStorage.setItem(LIVE_CODE_PENDING_KEY, String(Date.now()));
+    } catch (e) {}
+  }
   for (let attempt = 0; attempt <= LIVE_RETRY_DELAYS_MS.length; attempt++) {
     if (mySeq !== liveSendSeq) return false;
     try {
@@ -8036,6 +8210,209 @@ function initRemotePeek() {
     });
   }
   syncRemotePeekUI();
+}
+
+// ============================================================================
+// 32ב. שליחת המספר לקישור פרטי של הקוסם (הקסם עם היוטיוב)
+// ----------------------------------------------------------------------------
+// הקישור נשמר רק בטלפון הזה: לא בגיבוי ולא בתרגילים השמורים.
+// ============================================================================
+const NUMBER_LINK_KEY = 'magic_number_link_v1';
+const NUMBER_BUZZ_AFTER_MS = 7000; // הטלפון כבר חזר מהצופה לקוסם
+const NUMBER_NEW_SPECTATOR_MS = 5 * 60 * 1000;
+const numberCallbacks = {};
+let numberSeq = 0;
+
+window.__magicNumberCallback = (id, body) => {
+  const cb = numberCallbacks[id];
+  delete numberCallbacks[id];
+  if (cb) cb(body);
+};
+
+function parseNumberLink(text) {
+  const m = String(text || '').match(/(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)#([A-Za-z0-9]{16,64})(?![A-Za-z0-9])/);
+  return m ? { url: m[1], key: m[2], text: m[0] } : null;
+}
+
+function getNumberLink() {
+  try {
+    return parseNumberLink(localStorage.getItem(NUMBER_LINK_KEY));
+  } catch (e) {
+    return null;
+  }
+}
+
+// ההדרכה נפתחת במחשב. בבטא פותחים את הדף של הבטא.
+function getConnectGuideLink() {
+  const base = useBetaChannel() ? BETA_BASE_URL : BETA_BASE_URL.replace('beta/', '');
+  return `${base}connect.html#open${config.uiLang === 'en' ? '-en' : ''}`;
+}
+
+// מחזיר { ok, title } או { ok: false, error }
+async function callNumberLink(link, action, number, buzzAfterMs) {
+  const read = (body) => {
+    try {
+      return JSON.parse(body);
+    } catch (e) {
+      return { ok: false, error: 'network' };
+    }
+  };
+  const native = window.AndroidNative;
+  if (native && typeof native.sendNumber === 'function') {
+    return new Promise((resolve) => {
+      const id = `n${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const timer = setTimeout(() => window.__magicNumberCallback(id, ''), 60000);
+      numberCallbacks[id] = (body) => {
+        clearTimeout(timer);
+        resolve(read(body));
+      };
+      native.sendNumber(id, link.url, link.key, action, number || '', buzzAfterMs || 0);
+    });
+  }
+  const mine = action === 'status' ? 0 : ++numberSeq;
+  const startedAt = Date.now();
+  let out = { ok: false, error: 'network' };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 700 * attempt));
+    if (mine && mine !== numberSeq) return { ok: false, error: 'replaced' };
+    try {
+      const res = await fetch(link.url, { method: 'POST', body: new URLSearchParams({ k: link.key, a: action, n: number || '' }), keepalive: true });
+      out = read(await res.text());
+    } catch (e) {}
+    if (out.ok || out.error === 'key' || /quota/i.test(out.error || '')) break;
+  }
+  if (buzzAfterMs) {
+    setTimeout(() => {
+      if (mine === numberSeq) triggerHaptic(out.ok ? [70, 90, 70] : 700);
+    }, Math.max(0, startedAt + buzzAfterMs - Date.now()));
+  }
+  return out;
+}
+
+function getNumberLinkAttempt() {
+  const n = Number(config.numberLinkAttempt);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : 0;
+}
+
+function sendCodeToNumberLink(code, mode) {
+  if (!config.numberLink || String(mode || '').toUpperCase() !== 'PIN' || !/^\d{1,8}$/.test(String(code))) return;
+  const link = getNumberLink();
+  if (!link) return;
+  // הפסקה ארוכה = צופה חדש, גם אם אף אחד לא איפס
+  if (Date.now() - numberLastAttemptAt > NUMBER_NEW_SPECTATOR_MS) numberAttempts = 0;
+  numberLastAttemptAt = Date.now();
+  numberAttempts += 1;
+  const only = getNumberLinkAttempt();
+  if (only && numberAttempts !== only) return;
+  callNumberLink(link, 'set', String(code), NUMBER_BUZZ_AFTER_MS).catch(() => {});
+}
+
+function syncNumberLinkUI() {
+  const card = document.getElementById('numberLinkCard');
+  if (!card) return;
+  const link = getNumberLink();
+  document.getElementById('toggleNumberLink').checked = Boolean(config.numberLink && link);
+  document.getElementById('numberLinkConnect').hidden = Boolean(link);
+  document.getElementById('numberLinkActions').hidden = !link;
+  const only = getNumberLinkAttempt();
+  document.querySelectorAll('#numberLinkAttemptSelector .seg-pill').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.attempt) === only);
+  });
+  const ordinals = ['', 'הראשונה', 'השנייה', 'השלישית', 'הרביעית', 'החמישית'];
+  const opensAt = getUnlockOnAttempt();
+  const never = forceUnlockMode && only > opensAt;
+  const desc = document.getElementById('numberLinkAttemptDesc');
+  desc.textContent = never
+    ? `שים לב: הטלפון נפתח כבר בפעם ${ordinals[opensAt]}, אז המספר לא יישלח.`
+    : only
+      ? `רק המספר מהפעם ${ordinals[only]} יישלח.`
+      : 'כל מספר נשלח, והאחרון הוא זה שנשאר.';
+  desc.style.color = never ? '#f59e0b' : '';
+}
+
+function initNumberLink() {
+  const card = document.getElementById('numberLinkCard');
+  if (!card) return;
+  const byId = (id) => document.getElementById(id);
+  const say = (t, color) => {
+    byId('numberLinkStatus').textContent = t;
+    byId('numberLinkStatus').style.color = color || '';
+  };
+  const explain = (r) => {
+    if (r.error === 'key') return 'הקישור לא נכון';
+    if (/quota/i.test(r.error || '')) return 'נגמרו השינויים להיום';
+    if (r.error === 'owner') return 'הסרטון לא נמצא בערוץ שלך';
+    if (r.error === 'service') return 'חסר שלב 3 בהדרכה: הוספת יוטיוב';
+    return 'לא הצליח - בדוק חיבור לאינטרנט';
+  };
+  byId('toggleNumberLink').addEventListener('change', (e) => {
+    if (e.target.checked && !getNumberLink()) {
+      e.target.checked = false;
+      say('קודם מדביקים את הקישור', '#f59e0b');
+      return;
+    }
+    config.numberLink = e.target.checked;
+    saveConfig();
+    say(config.numberLink ? 'דלוק' : 'כבוי');
+  });
+  const run = async (btn, link, action, onOk) => {
+    btn.disabled = true;
+    say('רגע...');
+    const r = await callNumberLink(link, action);
+    btn.disabled = false;
+    if (r.ok) onOk(r);
+    else say(explain(r), '#f87171');
+  };
+  byId('numberLinkGuideBtn').addEventListener('click', async () => {
+    const text = getConnectGuideLink();
+    try {
+      if (window.AndroidNative && typeof window.AndroidNative.shareText === 'function' && window.AndroidNative.shareText(text)) {
+        say('שולחים לעצמך, ופותחים במחשב');
+        return;
+      }
+    } catch (e) {}
+    try {
+      await navigator.clipboard.writeText(text);
+      say('הקישור הועתק ✓ פותחים אותו במחשב', '#22c55e');
+    } catch (e) {
+      say(text);
+    }
+  });
+  byId('numberLinkSaveBtn').addEventListener('click', (e) => {
+    const link = parseNumberLink(byId('numberLinkInput').value);
+    if (!link) {
+      say('הקישור לא שלם. צריך להעתיק את כולו.', '#f59e0b');
+      return;
+    }
+    run(e.currentTarget, link, 'status', (r) => {
+      localStorage.setItem(NUMBER_LINK_KEY, link.text);
+      byId('numberLinkInput').value = '';
+      config.numberLink = true;
+      saveConfig();
+      syncNumberLinkUI();
+      say(`מחובר ✓ ${r.title}`, '#22c55e');
+    });
+  });
+  byId('numberLinkNowBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'status', (r) => say(r.title, '#22c55e')));
+  byId('numberLinkResetBtn').addEventListener('click', (e) => run(e.currentTarget, getNumberLink(), 'reset', (r) => say(`✓ ${r.title}`, '#22c55e')));
+  document.querySelectorAll('#numberLinkAttemptSelector .seg-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      config.numberLinkAttempt = Number(btn.dataset.attempt);
+      numberAttempts = 0;
+      saveConfig();
+      syncNumberLinkUI();
+    });
+  });
+  // המשפט תלוי גם במה שנבחר בלשוניות אחרות
+  document.getElementById('settingsTabs').addEventListener('click', syncNumberLinkUI);
+  byId('numberLinkCutBtn').addEventListener('click', () => {
+    localStorage.removeItem(NUMBER_LINK_KEY);
+    config.numberLink = false;
+    saveConfig();
+    syncNumberLinkUI();
+    say('נותק');
+  });
+  syncNumberLinkUI();
 }
 
 // ============================================================================
@@ -9337,8 +9714,8 @@ function showSearchReveal(code) {
 // ============================================================================
 const TRICK_TIPS = {
   toggleForceUnlockMode: {
-    he: ['🎯 פתיחה בכל קוד', 'כל קוד שהצופה מקליד פותח את הטלפון.\nאפשר להדליק ולכבות בסתר בלחיצה כפולה על השעון (מרגישים רטט קצר).', '"תבחר כל קוד שבא לך, אל תגיד לי. עכשיו תקליד אותו בטלפון שלי..."'],
-    en: ['🎯 Unlock with any code', 'Any code the spectator types unlocks the phone.\nTurn it on/off secretly with a double-tap on the clock (you feel a short buzz).', '"Think of any code, don\'t tell me. Now type it on my phone..."']
+    he: ['🎯 פתיחה בכל קוד', 'כל קוד שהצופה מקליד פותח את הטלפון.\nאפשר להדליק ולכבות בסתר בלחיצה כפולה על השעון (מרגישים רטט קצר).', '"תמציא עכשיו קוד, משהו חדש, לא אחד שאתה באמת משתמש בו. אל תגיד לי. עכשיו תקליד אותו בטלפון שלי..."'],
+    en: ['🎯 Unlock with any code', 'Any code the spectator types unlocks the phone.\nTurn it on/off secretly with a double-tap on the clock (you feel a short buzz).', '"Make up a code right now, not one you really use. Don\'t tell me. Now type it on my phone..."']
   },
   unlockAttemptModeSelector: {
     he: ['🔁 באיזה ניסיון נפתח', 'בניסיונות שלפני: "קוד שגוי" עם רטט קל, בדיוק כמו טלפון אמיתי. זה הופך את הרגע שהוא נפתח להרבה יותר חזק.', '"לא? נסה שוב... תתרכז בקוד שלך... ועכשיו!"'],
@@ -9557,6 +9934,10 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
+  { ver: '17.5', icon: '📷', target: null, he: ['מסך מתמונה: מדויק יותר', 'גם צילום שנחתך צמוד לטלפון יוצא בלי פס שחור למטה. בזמן ההקלדה העיגולים באים במקום הכותרת ולא מעליה. שורות ארוכות כבר לא נחתכות. כדי לקבל את השיפור צריך לבנות את המסך שוב מהתמונה.'], en: ['Screen from a photo: more accurate', 'A photo cropped close to the phone no longer leaves a black strip at the bottom. While typing, the dots replace the title instead of covering it. Long lines are no longer cut off. To get the improvement, build the screen from the photo again.'] },
+  { ver: '17.3', icon: '🛡️', target: null, he: ['הקודים נמחקים לבד', 'קודים שהצופים הקלידו נמחקים אחרי שעה. וטיפ חשוב: תמיד לבקש מהצופה קוד מומצא, אף פעם לא קוד אמיתי. גם סמל טביעת האצבע צויר מחדש.'], en: ['Codes delete themselves', 'Codes typed by spectators are deleted after one hour. And an important tip: always ask for a made-up code, never a real one. The fingerprint icon was redrawn too.'] },
+  { ver: '17.2', icon: '✅', target: null, he: ['מסך הנעילה מתנהג יותר כמו אמיתי', 'הקלדה מהירה בשני אגודלים לא מפספסת ספרות. אחרי קוד שגוי אפשר להקליד שוב כמעט מיד. דפוס של פחות מ-4 נקודות כבר לא פותח. השעון מתחלף בדיוק בזמן, והמסך מסודר גם בטלפונים קצרים.'], en: ['The lock screen behaves more like a real one', 'Fast two-thumb typing no longer misses digits. After a wrong code you can type again almost at once. A pattern with fewer than 4 dots no longer opens. The clock changes exactly on time, and the screen fits short phones too.'] },
+  { ver: '17.1', icon: '📺', target: '#numberLinkCard', he: ['המספר מחכה בטלפון של הצופה', 'הצופה בוחר מספר ומקליד אותו אצלך. אחר כך הוא פותח יוטיוב בטלפון שלו, ומוצא סרטון ישן שלך שהשם שלו הוא בדיוק המספר הזה. מחברים סרטון משלך פעם אחת, עם הדרכה.'], en: ['The number is waiting on their phone', 'The spectator picks a number and types it on your phone. Then they open YouTube on their own phone and find an old video of yours with exactly that number as its title. You connect your own video once, with a guide.'] },
   { ver: '16.2', icon: '👆', target: null, he: ['ההחלקה זזה עם האצבע', 'מסך השעון זז עכשיו יחד עם האצבע, וחוזר למקום אם עוזבים באמצע. נגיעה כבר לא פותחת, רק החלקה. אחרי שמכבים ומדליקים את המסך חוזרים לשעון. וצליל המקשים כבוי. רוצה אותו? הדלק אותו בהגדרות.'], en: ['The swipe follows your finger', 'The clock screen now moves with your finger and springs back if you let go early. A tap no longer opens it, only a swipe. Turning the screen off and on returns to the clock. And the keypad sound is off. Want it? Turn it on in the settings.'] },
   { ver: '16.1', icon: '👆', target: '#lookCard', he: ['תיקון המסך שלך בנגיעה', 'משהו במסך שבנינו מהתמונה לא נראה טוב? גע בו: אפשר למחוק, לכתוב מחדש, להזיז או לנקות כתם. ואם תמונה לא מצליחה, האפליקציה אומרת בדיוק מה לתקן בצילום.'], en: ['Fix your screen with a tap', 'Something on the screen built from your photo looks off? Tap it to delete, retype, move or clean a stain. And if a photo fails, the app tells you exactly what to change.'] },
   { ver: '16.0', icon: '🔎', target: '#lookCard', he: ['מזהה גם צילום מרחוק', 'צילמת את הטלפון ביד או מקצת רחוק? האפליקציה מוצאת עכשיו את המסך גם כשהוא קטן בתמונה. צילום שלא הצליח קודם? נסה אותו שוב.'], en: ['Works with photos taken from further away', 'Phone held in hand or a bit far away? The app now finds the screen even when it is small in the photo. A photo that failed before? Try it again.'] },
@@ -9642,7 +10023,7 @@ function renderWhatsNew(items, version, manual) {
   document.getElementById('whatsNewTitle').textContent = en ? `What's new in v${version}` : `מה חדש בגרסה ${version}`;
   document.getElementById('whatsNewSub').textContent = manual
     ? en ? 'The latest features' : 'החידושים האחרונים באפליקציה'
-    : en ? `${items.length} new things since your last version` : `${items.length} דברים חדשים מאז הגרסה הקודמת שלך`;
+    : en ? `${items.length} new thing${items.length === 1 ? "" : "s"} since your last version` : `${items.length === 1 ? "דבר חדש אחד" : items.length + " דברים חדשים"} מאז הגרסה הקודמת שלך`;
   document.getElementById('whatsNewDoneBtn').textContent = en ? "Great, let's go" : 'מעולה, בוא נתחיל';
   const list = document.getElementById('whatsNewList');
   list.innerHTML = '';
@@ -9983,6 +10364,7 @@ initNewReveals();
 initRemoteControl();
 initLanguage();
 initRemotePeek();
+initNumberLink();
 initFeedbackBox();
 initAdminMessage();
 initMagicFeatures();
@@ -10011,3 +10393,18 @@ if (window.location.protocol !== 'file:' && 'serviceWorker' in navigator) {
 
 
 initLook();
+
+// רישיונות הקוד הפתוח (לשונית "עוד"): נטענים רק כשפותחים
+(function initLicensesBox() {
+  const box = document.getElementById('licensesBox');
+  const out = document.getElementById('licensesText');
+  if (!box || !out) return;
+  box.addEventListener('toggle', () => {
+    if (!box.open || out.textContent) return;
+    const x = new XMLHttpRequest();
+    x.open('GET', 'vendor/LICENSES.txt');
+    x.onload = () => { out.textContent = x.responseText; };
+    x.onerror = () => { out.textContent = 'https://github.com/vladmandic/face-api (MIT)\nhttps://github.com/tensorflow/tfjs (Apache 2.0)\nhttps://github.com/google/material-design-icons (Apache 2.0)'; };
+    x.send();
+  });
+})();

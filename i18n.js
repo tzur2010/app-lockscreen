@@ -31,6 +31,12 @@
   document.documentElement.dir = 'ltr';
 
   var D = {
+    'לפני ההופעה הראשונה': 'Before your first show',
+    'תמיד מבקשים מהצופה קוד שהוא ממציא עכשיו. אף פעם לא קוד אמיתי של טלפון או של בנק.': 'Always ask the spectator to make up a code on the spot. Never a real phone or bank code.',
+    'הצופה הקליד בטעות קוד אמיתי? לא שומרים אותו ולא משתמשים בו, ואומרים לו להחליף.': 'They typed a real code by mistake? Do not keep it or use it, and tell them to change it.',
+    'הקודים נמחקים מהאפליקציה לבד אחרי שעה. אפשר למחוק גם קודם, בלשונית הצצה.': 'Codes delete themselves from the app after one hour. You can also clear them earlier, in the Peek tab.',
+    'הבנתי, מתחילים': 'Got it, start',
+    'רישיונות קוד פתוח': 'Open source licenses',
     'בחר את הטלפון שלך': 'Choose your phone',
     '1. בוחרים את הטלפון שלך: Samsung, Pixel או Xiaomi (גם Redmi ו-POCO), ואת הדגם.': '1. Choose your phone: Samsung, Pixel or Xiaomi (Redmi and POCO too), and the model.',
     'הטלפון יוצא באמת למסך הבית האמיתי שלך.': 'The phone really exits to your real home screen.',
@@ -77,6 +83,31 @@
     'הצצה בטלפון עצמו': 'Peek on the phone itself',
     'הצצה מרחוק': 'Remote peek',
     'תרגול': 'Practice',
+    '📺 המספר בסרטון שלך': '📺 The number on your video',
+    'הצופה מקליד מספר אצלך, ואז מוצא בטלפון שלו סרטון יוטיוב שלך שזה השם שלו. שני רטטים קצרים = השם השתנה. רטט ארוך = לא הצליח. לכבות אחרי ההופעה.': 'The spectator types a number on your phone, then finds your YouTube video with that title on their own phone. Two short buzzes = the title changed. One long buzz = it failed. Turn it off after the show.',
+    'פעם ראשונה? שולחים את ההדרכה למחשב, מחברים שם סרטון משלך (כ-10 דקות), ומדביקים כאן את הקישור שמקבלים בסוף.': 'First time? Send the guide to your computer, connect your own video there (about 10 minutes), and paste the link you get at the end here.',
+    'שלח לי את ההדרכה למחשב': 'Send me the guide for my computer',
+    'שולחים לעצמך, ופותחים במחשב': 'Send it to yourself and open it on a computer',
+    'הקישור הועתק ✓ פותחים אותו במחשב': 'Link copied ✓ Open it on a computer',
+    'הסרטון לא נמצא בערוץ שלך': "The video isn't on your channel",
+    'חסר שלב 3 בהדרכה: הוספת יוטיוב': 'Step 3 of the guide is missing: adding YouTube',
+    'הדבק כאן את הקישור': 'Paste the link here',
+    'חבר': 'Connect',
+    'מה כתוב עכשיו?': 'What does it say now?',
+    'חזרה למספר ההתחלתי': 'Back to the first number',
+    'ביטול החיבור': 'Disconnect',
+    'איזה מספר לשלוח': 'Which number to send',
+    'כל פעם': 'All',
+    'כל מספר נשלח, והאחרון הוא זה שנשאר.': 'Every number is sent, and the last one stays.',
+    'כבוי': 'Off',
+    'נותק': 'Disconnected',
+    'רגע...': 'One moment...',
+    'קודם מדביקים את הקישור': 'Paste the link first',
+    'דלוק': 'On',
+    'הקישור לא נכון': 'Wrong link',
+    'הקישור לא שלם. צריך להעתיק את כולו.': 'The link is incomplete. Copy all of it.',
+    'נגמרו השינויים להיום': 'No changes left for today',
+    'לא הצליח - בדוק חיבור לאינטרנט': 'Failed - check your internet connection',
     'בדיוק כמו הטלפון שלי': 'Exactly like my phone',
     'דגם הטלפון': 'Phone model',
     'טפט': 'Wallpaper',
@@ -701,10 +732,13 @@
   };
 
   var ORD = { 'הראשון': '1st', 'השני': '2nd', 'השלישי': '3rd', 'הרביעי': '4th', 'החמישי': '5th' };
+  var NTH = { 'הראשונה': 'first', 'השנייה': 'second', 'השלישית': 'third', 'הרביעית': 'fourth', 'החמישית': 'fifth' };
   var KIND = { 'קוד': 'Code', 'סיסמה': 'Password', 'דפוס': 'Pattern' };
 
   // טקסטים עם מספרים / ערכים משתנים
   var R = [
+    [/^רק המספר מהפעם (\S+) יישלח\.$/, function (m, o) { return 'Only the number from the ' + NTH[o] + ' time is sent.'; }],
+    [/^שים לב: הטלפון נפתח כבר בפעם (\S+), אז המספר לא יישלח\.$/, function (m, o) { return 'Note: the phone already opens the ' + NTH[o] + ' time, so the number will not be sent.'; }],
     [/^רשמי \((.+)\)$/, 'Official ($1)'],
     [/^(קוד|סיסמה|דפוס) · (.*)$/, function (m, k, t) { return KIND[k] + ' · ' + t; }],
     [/^גרסה מותקנת: (\S+) · 🧪 בודק בטא$/, 'Installed version: $1 · 🧪 Beta tester'],

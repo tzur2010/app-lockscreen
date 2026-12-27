@@ -19,6 +19,7 @@
   let built = false, stamp = 0;
   let data = { on: true, pages: [] }; // pages: [{ img, light, spots: [{ x, y, v }] }]   v = '0'-'9' או 'notes'
   try { data = Object.assign(data, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+  function keep() { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) {} }
   function save() {
     built = false;
     stamp++;
@@ -225,7 +226,10 @@
       ring.forEach((i, k) => { known[i] = 1; for (let c = 0; c < 3; c++) d[i * 4 + c] = vals[k][c]; });
       todo = todo.filter((i) => !known[i]);
     }
-    for (let t = 0; t < rounds; t++) all.forEach((i) => { const n = near(i); for (let c = 0; c < 3; c++) d[i * 4 + c] = n.reduce((a, j) => a + d[j * 4 + c], 0) / n.length; });
+    // מחליקים בשברים (לא במספרים שלמים), אחרת נשארים פסים
+    const f = Float32Array.from(d), by = all.map(near);
+    for (let t = 0; t < rounds; t++) for (let k = 0; k < all.length; k++) { const p = all[k] * 4, b = by[k]; for (let c = 0; c < 3; c++) { let a = 0; for (let j = 0; j < b.length; j++) a += f[b[j] * 4 + c]; f[p + c] += (a / b.length - f[p + c]) * 1.7; } }
+    all.forEach((i) => { for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.max(0, Math.min(255, Math.round(f[i * 4 + c]))); });
   }
   function regions(test, w, h2) { // רכיבים מחוברים -> מערך של מערכי פיקסלים
     const seen = new Uint8Array(w * h2), list = [];
@@ -241,75 +245,187 @@
     }
     return list;
   }
-  // מוצאים את הרקע לבד מתוך כמה עמודים: מה שזהה בכולם הוא הרקע (וגם שורת החיפוש והשורה התחתונה).
-  // במקום שונה, הרקע הוא בעמוד שבו הצבע ממשיך ברצף מבחוץ. מכוסה בכל העמודים -> משלימים מסביב
+  // מוצאים את הרקע לבד מתוך כמה עמודים. איפה שהעמודים זהים - זה הרקע (וגם שורת החיפוש והשורה התחתונה).
+  // איפה שהם שונים, ההפרש מצייר את הצורה של כל אייקון וּוידג'ט. לכל צורה בודקים באיזה עמוד היא נמצאת,
+  // ולוקחים את הרקע מהעמוד השני. מכוסה בכל העמודים -> משלימים מהצבעים שמסביב
   function autoWall(layers, w, h2) {
     const lw = 270, lh = Math.round(h2 * lw / w), n = lw * lh, N = layers.length;
     const px = layers.map((l) => pixels(l.c, lw, lh).d.data);
-    const dist = (d, i, j) => Math.max(Math.abs(d[i * 4] - d[j * 4]), Math.abs(d[i * 4 + 1] - d[j * 4 + 1]), Math.abs(d[i * 4 + 2] - d[j * 4 + 2]));
-    const grow = (m, r) => { let a = m; for (let t = 0; t < r; t++) { const b = a.slice(); for (let i = 0; i < n; i++) if (a[i]) { const c = i % lw; if (c > 0) b[i - 1] = 1; if (c < lw - 1) b[i + 1] = 1; if (i >= lw) b[i - lw] = 1; if (i < n - lw) b[i + lw] = 1; } a = b; } return a; };
-    let D = new Uint8Array(n);
-    for (let i = 0; i < n; i++) for (let k = 1; k < N; k++) if (Math.max(Math.abs(px[0][i * 4] - px[k][i * 4]), Math.abs(px[0][i * 4 + 1] - px[k][i * 4 + 1]), Math.abs(px[0][i * 4 + 2] - px[k][i * 4 + 2])) > 10) D[i] = 1;
-    D = grow(D, 2);
-    const parts = regions((i) => D[i], lw, lh), part = new Int32Array(n).fill(-1);
-    parts.forEach((q, k) => q.forEach((i) => { part[i] = k; }));
-    // בקו הגבול של כל אזור בודקים באיזה עמוד יש קפיצה חדה בצבע: שם מתחיל האייקון, ובעמוד השני רואים שם רקע
-    const score = parts.map(() => new Float64Array(N)), rim = px.map(() => new Uint8Array(n));
-    for (let y = 6; y < lh - 6; y++) for (let c = 6; c < lw - 6; c++) {
-      const i = y * lw + c;
-      if (!D[i]) continue;
-      for (const s of [1, -1, lw, -lw]) {
-        if (D[i - s]) continue;
-        const st = px.map((d) => Math.max(dist(d, i + 3 * s, i - s), dist(d, i + 5 * s, i - s)));
-        st.forEach((v, k) => { score[part[i]][k] += v; });
-        const lo = Math.min(...st);
-        st.forEach((v, k) => { if (v > lo + 5 && v > lo * 1.35) rim[k][i] = 1; });
+    const gap = (a, i, b, j) => Math.max(Math.abs(a[i * 4] - b[j * 4]), Math.abs(a[i * 4 + 1] - b[j * 4 + 1]), Math.abs(a[i * 4 + 2] - b[j * 4 + 2]));
+    const spread = (m, r, v) => { let a = m; for (let t = 0; t < r; t++) { const b = a.slice(); for (let i = 0; i < n; i++) if (a[i] === v) { const c = i % lw; if (c > 0) b[i - 1] = v; if (c < lw - 1) b[i + 1] = v; if (i >= lw) b[i - lw] = v; if (i < n - lw) b[i + lw] = v; } a = b; } return a; };
+    const boxOf = (q) => { let x0 = lw, y0 = lh, x1 = 0, y1 = 0; q.forEach((i) => { const c = i % lw, y = (i / lw) | 0; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return { x0, y0, x1, y1 }; };
+    const label = new Int8Array(n), objs = layers.map(() => []), body = [];
+    let low = px[0].slice(), miss = new Uint8Array(n);
+
+    // עמוד k מול מה שכבר ידוע (בהתחלה: העמוד הראשון)
+    for (let k = 1; k < N; k++) {
+      const A = low.slice(), B = px[k], D = new Uint8Array(n);
+      for (let i = 0; i < n; i++) D[i] = gap(A, i, B, i) > 12 ? 1 : 0;
+      // מורידים רעש ושמות דקים, ונשארות הצורות הגדולות
+      const core = spread(spread(spread(spread(D, 1, 1), 5, 0), 4, 1), 0, 1), shapes = regions((i) => core[i], lw, lh).filter((q) => q.length > 150);
+      const step = shapes.map((q) => {
+        const inside = new Uint8Array(n);
+        q.forEach((i) => { inside[i] = 1; });
+        let a = 0, b = 0;
+        q.forEach((i) => { for (const s of [1, -1, lw, -lw]) { const o = i - 4 * s, p = i + 3 * s; if (inside[i - s] || o < 0 || o >= n || p < 0 || p >= n || !inside[p]) continue; a += gap(A, p, A, o); b += gap(B, p, B, o); } });
+        return { q, a, b };
+      });
+      const sumA = step.reduce((t, s) => t + (s.a > s.b ? s.q.length : 0), 0), sumB = step.reduce((t, s) => t + (s.b >= s.a ? s.q.length : 0), 0);
+      const busyA = sumA >= sumB; // העמוד העמוס. הצורות שייכות אליו אלא אם רואים אחרת
+      const inA = new Uint8Array(n), inB = new Uint8Array(n), shapeA = [], shapeB = [];
+      step.forEach((s) => { const isA = busyA ? s.b < 1.5 * s.a : s.a > 1.5 * s.b, r = boxOf(s.q); (isA ? shapeA : shapeB).push(r); s.q.forEach((i) => { (isA ? inA : inB)[i] = 1; }); });
+      // בעמוד הפחות עמוס יכולים להתחבא ווידג'טים בדיוק מתחת לצורות של העמוד העמוס
+      const quiet = busyA ? B : A, zoneQ = spread(busyA ? inA : inB, 4, 1);
+      const hid = new Uint8Array(n), rim = new Uint8Array(n), bodyA = spread(inA, 2, 1), bodyB = spread(inB, 2, 1); // body = האייקונים עצמם, בלי שמות
+      const grid = gridOf(busyA ? shapeA : shapeB);
+      // לאייקון בעמוד העמוס יש גם שם מתחתיו
+      (busyA ? shapeA : shapeB).filter((r) => r.x1 - r.x0 < 52 && r.y1 - r.y0 < 56).forEach((r) => { for (let y = r.y1; y <= Math.min(lh - 1, r.y0 + 58); y++) for (let c = Math.max(0, r.x0 - 5); c <= Math.min(lw - 1, r.x1 + 5); c++) if (D[y * lw + c]) (busyA ? inA : inB)[y * lw + c] = 1; });
+      hidden(quiet, zoneQ).filter((r) => fits(r, grid)).forEach((r) => {
+        (busyA ? shapeB : shapeA).push(r);
+        // בדיוק לפי הצורה, עם פינות עגולות: מה שמסביב הוא רקע אמיתי, ואסור שיזוז עם הווידג'ט
+        const R = Math.min(12, (r.y1 - r.y0) / 2 + 3), x0 = r.x0 + 1, x1 = r.x1 - 1, y0 = r.y0 - 3, y1 = r.y1 + 3; // הצלעות נמדדות 2 פיקסלים מחוץ לקצה לרוחב, ו-2 בתוכו לגובה
+        for (let y = Math.max(0, y0); y <= Math.min(lh - 1, y1); y++) {
+          const dy = Math.max(0, y0 + R - y, y - (y1 - R)), cut = Math.round((R - Math.sqrt(Math.max(0, R * R - dy * dy))) * 0.8);
+          for (let c = x0 + cut; c <= x1 - cut; c++) { hid[y * lw + c] = 1; (busyA ? bodyB : bodyA)[y * lw + c] = 1; }
+        }
+        if (r.tail) for (let y = Math.max(0, r.y0 - 7); y <= Math.min(lh - 1, r.y1 + 6); y++) for (let c = Math.max(0, r.x0 - 5); c <= Math.min(lw - 1, r.x1 + 5); c++) rim[y * lw + c] = 1; // קו המתאר של האייקון יוצא קצת מהצורה
+        if (r.tail) for (let y = y1 + 1; y <= Math.min(lh - 1, y1 + r.tail); y++) for (let c = Math.max(0, r.x0 - 8); c <= Math.min(lw - 1, r.x1 + 8); c++) hid[y * lw + c] = 1;
+      });
+      const a2 = spread(inA, 3, 1), b2 = spread(inB, 3, 1);
+      for (let i = 0; i < n; i++) if (hid[i] || rim[i]) (busyA ? b2 : a2)[i] = 1;
+      const wide = spread(D, 2, 1), was = miss;
+      // אזור שעוד לא ידוע, והעמוד הזה נראה בו כמו הווידג'ט שכיסה אותו: גם כאן זה וידג'ט ולא רקע
+      const same = spread(spread(was.map((v, i) => (v && !D[i] ? 1 : 0)), 2, 0), 5, 1);
+      for (let i = 0; i < n; i++) if (same[i] && was[i]) { b2[i] = 1; bodyB[i] = 1; }
+      miss = new Uint8Array(n);
+      for (let i = 0; i < n; i++) {
+        const oa = a2[i] || was[i], ob = b2[i];
+        let from = 0; // 0 = נשארים עם הקודם, 1 = העמוד החדש
+        if (was[i]) { if (ob) miss[i] = 1; else from = 1; } else if (oa && ob) miss[i] = 1; else if (wide[i]) {
+          if (oa) from = 1; else if (!ob) from = busyA ? 1 : 0; // שמות דקים ורעש: שייכים לעמוד העמוס
+        }
+        if (from) { label[i] = k; for (let c = 0; c < 3; c++) low[i * 4 + c] = B[i * 4 + c]; }
       }
+      if (k === 1) { objs[0] = shapeA; body[0] = bodyA; }
+      objs[k] = shapeB;
+      body[k] = bodyB;
     }
-    // קטעי גבול קרובים = אותו אייקון או ווידג'ט. הוא ממלא את כל המלבן שלהם
-    const objs = rim.map((m) => { const g = grow(m, 3); return regions((i) => g[i], lw, lh).map((q) => box(q.filter((i) => m[i]))).filter(Boolean); });
-    function box(q) { let x0 = lw, y0 = lh, x1 = -1, y1 = -1; q.forEach((i) => { const c = i % lw, y = (i / lw) | 0; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return q.length < 4 ? null : { x0, y0, x1, y1 }; }
-    const paint = (list) => { const o = new Uint8Array(n); list.forEach((r) => { for (let y = r.y0; y <= r.y1; y++) for (let c = r.x0; c <= r.x1; c++) if (D[y * lw + c]) o[y * lw + c] = 1; }); return o; };
-    let obj = objs.map(paint);
-    // ווידג'ט שחלק ממנו מכוסה בעמוד אחר: ממשיכים מהחלק הגלוי לפי הצבע, עד הקצה שלו
-    objs.forEach((list, k) => list.forEach((r) => {
-      const seen = new Uint8Array(n), q = [];
-      for (let y = r.y0; y <= r.y1; y++) for (let c = r.x0; c <= r.x1; c++) { const i = y * lw + c; if (D[i] && rim[k][i]) continue; if (D[i]) { seen[i] = 1; q.push(i); } }
-      const start = q.length;
-      for (let t = 0; t < q.length; t++) for (const s of [1, -1, lw, -lw]) { const j = q[t] + s; if (j >= 0 && j < n && !seen[j] && D[j] && obj.some((o, m) => m !== k && o[j]) && dist(px[k], q[t], j) < 7) { seen[j] = 1; q.push(j); } }
-      if (q.length > start + 30) { const g = box(q); if (g) { r.x0 = Math.min(r.x0, g.x0); r.x1 = Math.max(r.x1, g.x1); r.y0 = Math.min(r.y0, g.y0); r.y1 = Math.max(r.y1, g.y1); } }
-    }));
-    // שוליים קטנים, כי הצל והקצה של אייקון שייכים אליו
-    obj = objs.map((list) => paint(list.map((r) => ({ x0: Math.max(0, r.x0 - 2), x1: Math.min(lw - 1, r.x1 + 2), y0: Math.max(0, r.y0 - 2), y1: Math.min(lh - 1, r.y1 + 2) }))));
-    const label = new Int8Array(n), miss = new Uint8Array(n), open = new Uint8Array(n), low = px[0].slice();
-    const take = (i, k) => { label[i] = k; for (let c = 0; c < 3; c++) low[i * 4 + c] = px[k][i * 4 + c]; };
-    for (let i = 0; i < n; i++) {
-      if (!D[i]) continue;
-      const free = [];
-      for (let k = 0; k < N; k++) if (!obj[k][i]) free.push(k);
-      if (!free.length) { miss[i] = 1; label[i] = -1; } else if (free.length === 1) take(i, free[0]); else open[i] = 1;
+
+    // הטורים והשורות של מסך הבית, לפי האייקונים שכבר נמצאו
+    function gridOf(list) {
+      const ic = list.filter((r) => r.x1 - r.x0 > 28 && r.x1 - r.x0 < 52 && r.y1 - r.y0 > 28 && r.y1 - r.y0 < 60);
+      const lines = (v) => { const out = []; v.sort((a, b) => a - b).forEach((x) => { const g = out[out.length - 1]; if (g && x - g[g.length - 1] < 9) g.push(x); else out.push([x]); }); return out.map((g) => g[g.length >> 1]); };
+      if (ic.length < 4) return null;
+      const size = ic.map((r) => r.x1 - r.x0).sort((a, b) => a - b)[ic.length >> 1], cols = lines(ic.map((r) => (r.x0 + r.x1) / 2)), rows = lines(ic.map((r) => r.y0 + size / 2));
+      const step = (v) => { const d = v.slice(1).map((x, i) => x - v[i]).sort((a, b) => a - b); return d[0] || 0; };
+      return { size, cols, rows, dx: step(cols), dy: step(rows) };
     }
-    // נשאר ספק: בוחרים את העמוד שממשיך הכי יפה את מה שכבר ידוע מסביב
-    regions((i) => open[i], lw, lh).forEach((q) => {
-      const cost = new Float64Array(N);
-      q.forEach((i) => { for (const s of [1, -1, lw, -lw]) { const j = i + s; if (j < 0 || j >= n || open[j] || miss[j]) continue; for (let k = 0; k < N; k++) cost[k] += Math.abs(px[k][i * 4] - low[j * 4]) + Math.abs(px[k][i * 4 + 1] - low[j * 4 + 1]) + Math.abs(px[k][i * 4 + 2] - low[j * 4 + 2]); } });
-      const best = cost.indexOf(Math.min(...cost));
-      q.forEach((i) => take(i, best));
-    });
-    fillIn(low, miss, lw, lh, 30);
+    // אייקון או ווידג'ט אמיתי יושב על הטורים והשורות. ציור שברקע לא
+    function fits(r, g) {
+      const W = r.x1 - r.x0, H = r.y1 - r.y0, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+      if (!g || !g.dx || !g.dy) return W > 70 || (W > 30 && W < 44 && Math.abs(W - H) < 5);
+      const on = (v, list, d, half) => list.some((x) => { const m = (v - x) / d * (half ? 2 : 1); return Math.abs(m - Math.round(m)) * d / (half ? 2 : 1) < 5; });
+      const icon = Math.abs(W - g.size + 2) < 5.5 && Math.abs(W - H) < 5;
+      if (icon) return on(cx, g.cols, g.dx) && on(cy, g.rows, g.dy);
+      return W > g.dx * 1.4 && H > g.dy * 0.4 && on(cx, g.cols, g.dx, true) && on(cy, g.rows, g.dy, true);
+    }
+    // מלבן עם ארבע צלעות ישרות וצבע אחיד לאורכן = ווידג'ט או אייקון
+    function hidden(d, zone) {
+      const T = 11, row = new Uint16Array((lw + 1) * lh), segs = [], found = [];
+      for (let y = 2; y < lh - 2; y++) for (let c = 0; c < lw; c++) row[y * (lw + 1) + c + 1] = row[y * (lw + 1) + c] + (gap(d, (y - 2) * lw + c, d, (y + 2) * lw + c) > T ? 1 : 0);
+      const side = (y, a, b) => (y < 2 || y >= lh - 2 ? 0 : (row[y * (lw + 1) + b + 1] - row[y * (lw + 1) + a]) / (b - a + 1));
+      for (let c = 2; c < lw - 2; c++) {
+        let a = -1, last = -1;
+        for (let y = 0; y <= lh; y++) {
+          const i = y * lw + c, on = y < lh && zone[i] && gap(d, i - 2, d, i + 2) > T;
+          if (on) { if (a < 0) a = y; last = y; } else if (a >= 0 && y - last > 2) { if (last - a >= 11) segs.push({ c, a, b: last }); a = -1; }
+        }
+      }
+      for (const p of segs) for (const q of segs) {
+        const W = q.c - p.c, a = Math.max(p.a, q.a), b = Math.min(p.b, q.b);
+        if (W < 26 || b - a < 10) continue;
+        const m0 = p.c + Math.round(W * 0.3), m1 = q.c - Math.round(W * 0.3), pad = 3;
+        let t = -1, e = -1;
+        for (let y = a + 4; y > a - 24 && t < 0; y--) if (side(y, m0, m1) > 0.8) t = y;
+        for (let y = b - 4; y < b + 24 && e < 0; y++) if (side(y, m0, m1) > 0.8) e = y;
+        if (t < 0 || e < 0 || e - t < 26 || b - a < 0.35 * (e - t)) continue;
+        const ring = [];
+        for (let c = m0; c <= m1; c += 2) ring.push((t + pad + 1) * lw + c, (e - pad - 1) * lw + c);
+        for (let y = a + 2; y <= b - 2; y += 2) ring.push(y * lw + p.c + pad, y * lw + q.c - pad);
+        const mean = [0, 1, 2].map((z) => ring.reduce((v, i) => v + d[i * 4 + z], 0) / ring.length);
+        const same = ring.filter((i) => Math.max(...mean.map((g, z) => Math.abs(g - d[i * 4 + z]))) < 26).length / ring.length;
+        if (same > 0.82) found.push({ x0: p.c, x1: q.c, y0: t, y1: e, score: same * Math.sqrt(W * (e - t)) });
+      }
+      const keep = [];
+      found.sort((a, b) => b.score - a.score).forEach((f) => { if (!keep.some((g) => f.x0 < g.x1 && f.x1 > g.x0 && f.y0 < g.y1 && f.y1 > g.y0)) keep.push(Object.assign(f, { tail: f.x1 - f.x0 < 60 ? 15 : 0 })); });
+      return keep;
+    }
+    const hole = miss.slice();
+    // הצבעים למילוי נלקחים קצת רחוק מהקצה, שלא יזלוג לתוכם צבע של הווידג'ט
+    const paint = low.slice();
+    fillIn(paint, spread(miss, 4, 1), lw, lh, 120);
+    for (let i = 0; i < n; i++) if (hole[i]) for (let c = 0; c < 3; c++) low[i * 4 + c] = paint[i * 4 + c];
     const res = layers[0].g.createImageData(w, h2), to = res.data, kx = lw / w, ky = lh / h2;
     for (let y = 0; y < h2; y++) {
       const fy = Math.min(lh - 1.001, Math.max(0, (y + 0.5) * ky - 0.5)), y0 = fy | 0, ty = fy - y0, row = Math.min(lh - 1, (y * ky) | 0) * lw;
       for (let c = 0; c < w; c++) {
-        const p = (y * w + c) * 4, L = label[row + Math.min(lw - 1, (c * kx) | 0)];
-        if (L >= 0) { const d = layers[L].d.data; to[p] = d[p]; to[p + 1] = d[p + 1]; to[p + 2] = d[p + 2]; } else {
+        const p = (y * w + c) * 4, i = row + Math.min(lw - 1, (c * kx) | 0);
+        if (!hole[i]) { const d = layers[label[i]].d.data; to[p] = d[p]; to[p + 1] = d[p + 1]; to[p + 2] = d[p + 2]; } else {
           const fx = Math.min(lw - 1.001, Math.max(0, (c + 0.5) * kx - 0.5)), x0 = fx | 0, tx = fx - x0, a = (y0 * lw + x0) * 4, b = a + lw * 4;
           for (let z = 0; z < 3; z++) to[p + z] = (low[a + z] * (1 - tx) + low[a + 4 + z] * tx) * (1 - ty) + (low[b + z] * (1 - tx) + low[b + 4 + z] * tx) * ty;
         }
         to[p + 3] = 255;
       }
     }
-    return res;
+    // לניקוי: איפה בכלל יש אייקונים בכל עמוד (כולל מקום לשם שמתחת לאייקון)
+    const zone = body.map((o) => {
+      const z = o.slice(), out = new Uint8Array(n);
+      for (let t = 0; t < 17; t++) for (let i = n - 1; i >= lw; i--) if (z[i - lw]) z[i] = 1;
+      for (let i = 0; i < n; i++) if (z[i] && !o[i]) for (let c = Math.max(0, i % lw - 9); c <= Math.min(lw - 1, i % lw + 9); c++) out[i - i % lw + c] = 1;
+      return out;
+    });
+    return { img: res, zone, body, objs, lw, lh };
+  }
+  // פירורים: חתיכות קטנות של רקע מחוץ לכל אייקון לא צריכות לזוז עם העמוד
+  function dropCrumbs(m, zone, body, pg, wall, lw, lh, w, h2) {
+    const low = new Uint8Array(lw * lh), at = (y, c) => Math.min(lh - 1, (y * lh / h2) | 0) * lw + Math.min(lw - 1, (c * lw / w) | 0);
+    for (let y = 0; y < h2; y++) for (let c = 0; c < w; c++) if (m[y * w + c] > 40) low[at(y, c)] = 1;
+    // מתחת לאייקון נשאר רק השם: הוא בהיר מהרקע (או כהה ממנו). כל השאר שם הוא רקע ולא זז
+    let white = 0;
+    const diff = (i, c) => pg[i * 4 + c] - wall[i * 4 + c];
+    for (let y = 0; y < h2; y++) for (let c = 0; c < w; c++) { const i = y * w + c, j = at(y, c); if (m[i] > 128 && zone[j] && !body[j]) { const v = diff(i, 0) + diff(i, 1) + diff(i, 2); if (Math.abs(v) > 120) white += Math.sign(v); } }
+    const s = white >= 0 ? 1 : -1, tiny = 16 * (w / 392) * (w / 392);
+    for (let y = 0; y < h2; y++) for (let c = 0; c < w; c++) { const i = y * w + c; if (m[i] && !body[at(y, c)] && (!zone[at(y, c)] || Math.min(diff(i, 0) * s, diff(i, 1) * s, diff(i, 2) * s) < 4)) m[i] = 0; }
+    regions((i) => m[i] > 20, w, h2).forEach((q) => { if (q.length < tiny / 8 || (q.length < tiny && !q.some((i) => zone[at((i / w) | 0, i % w)]))) q.forEach((i) => { m[i] = 0; }); });
+    const drop = new Uint8Array(lw * lh);
+    regions((i) => low[i], lw, lh).forEach((q) => { if (q.length < 3 || (q.length < 500 && !q.some((i) => zone[i] || body[i]))) q.forEach((i) => { drop[i] = 1; }); });
+    for (let y = 0; y < h2; y++) for (let c = 0; c < w; c++) if (m[y * w + c] && drop[at(y, c)]) m[y * w + c] = 0;
+  }
+  // השמות של האפליקציות והשעה למעלה תמיד באותו צבע. לפי השמות יודעים אם השעה לבנה או שחורה
+  function labelsAreWhite(l, wall, objs, lw, w, h2) {
+    let sum = 0;
+    const f = w / lw, lum = (d, p) => d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11;
+    objs.filter((r) => r.x1 - r.x0 > 26 && r.x1 - r.x0 < 62 && r.y1 - r.y0 > 26 && r.y1 - r.y0 < 70).forEach((r) => {
+      for (let y = Math.round((r.y0 + 41) * f); y < Math.min(h2, Math.round((r.y0 + 56) * f)); y += 2) for (let c = Math.round(r.x0 * f); c < r.x1 * f; c += 2) { const p = (y * w + c) * 4, v = lum(l.d.data, p) - lum(wall, p); if (Math.abs(v) > 30) sum += Math.sign(v); }
+    });
+    return Math.abs(sum) < 40 ? null : sum > 0;
+  }
+  // מחפשים לבד שעון ספרתי: ארבע ספרות באותו גובה, עם שתי נקודות באמצע
+  function autoClock(l, w, h2) {
+    const d = l.d.data, f = 2, lw = Math.floor(w / f), lh = Math.floor(h2 * 0.75 / f), L = new Float32Array(lw * lh);
+    for (let y = 0; y < lh; y++) for (let c = 0; c < lw; c++) { const p = (y * f * w + c * f) * 4; L[y * lw + c] = d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11; }
+    const near = (b, a) => Math.abs(b.y0 - a.y0) < a.h * 0.15 && Math.abs(b.y1 - a.y1) < a.h * 0.15;
+    for (const dark of [true, false]) {
+      const bits = regions((i) => (dark ? L[i] < 90 : L[i] > 215), lw, lh).filter((q) => q.length > 3 && q.length < lw * lw * 0.01).map((q) => { let x0 = lw, y0 = lh, x1 = 0, y1 = 0; q.forEach((i) => { const c = i % lw, y = (i / lw) | 0; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }); return { x0, y0, x1, y1, h: y1 - y0 + 1, w: x1 - x0 + 1 }; });
+      const nums = bits.filter((b) => b.h > lw * 0.022 && b.h < lw * 0.09 && b.w < b.h && b.w > b.h * 0.12);
+      for (const a of nums) {
+        const line = nums.filter((b) => near(b, a) && b.x0 >= a.x0 && b.x0 - a.x0 < a.h * 4.2).sort((p, q) => p.x0 - q.x0);
+        if (line.length !== 4 || nums.some((b) => b !== a && near(b, a) && b.x1 < a.x0 && a.x0 - b.x1 < a.h * 0.6)) continue;
+        const dots = bits.filter((b) => b.h < a.h * 0.35 && b.w < a.h * 0.35 && b.x0 > line[1].x1 && b.x1 < line[2].x0 && b.y0 > a.y0 - 1 && b.y1 < a.y1 + 2);
+        if (dots.length === 2 && Math.abs(dots[0].x0 - dots[1].x0) < 3) { const k = findClock(l, (line[0].x0 + line[3].x1) / 2 / lw, (a.y0 + a.y1) / 2 * f / h2, w, h2); if (k) return k; }
+      }
+    }
+    return null;
   }
   // מוחקים את השעה הישנה מהצילום; במקומה מצוירת השעה האמיתית
   function wipeClock(d, k, w, h2) {
@@ -375,17 +491,31 @@
     const wallEl = home.querySelector('.hm-wall');
     const w = ims[0].width, h2 = ims[0].height, H = screenH();
     const layers = ims.map((im) => pixels(im, w, h2));
+    data.pages.forEach((p, i) => {
+      if (p.clock || p.noClock || !layers[i]) return;
+      p.clock = autoClock(layers[i], w, h2) || undefined;
+      p.noClock = !p.clock;
+      keep();
+    });
     data.pages.forEach((p, i) => { if (p.clock && layers[i]) { wipeClock(layers[i].d.data, p.clock, w, h2); layers[i].g.putImageData(layers[i].d, 0, 0); } });
     const auto = !wallIm && layers.length > 1 ? autoWall(layers, w, h2) : null, hasWall = Boolean(wallIm || auto);
     wallEl.style.display = hasWall ? '' : 'none';
     if (!hasWall) { ind = null; indEl.style.display = 'none'; }
     if (hasWall) {
-      const wall = wallIm ? pixels(wallIm, w, h2) : { d: auto };
+      const wall = wallIm ? pixels(wallIm, w, h2) : { d: auto.img };
       const orig = wall.d.data.slice();
       const masks = layers.map((l) => iconMask(l.d.data, wall.d.data, w, h2).m);
       // מתחת לשורת הסטטוס תמיד רקע: שם הצילומים שונים קצת בגלל מחיקת השעה הישנה
       const top = native && native.statusHeight ? Math.ceil(native.statusHeight() / H * h2) + 6 : 0;
-      masks.forEach((m) => { solidWidgets(m, w, h2); m.fill(0, 0, top * w); });
+      masks.forEach((m, k) => {
+        if (auto) dropCrumbs(m, auto.zone[k], auto.body[k], layers[k].d.data, orig, auto.lw, auto.lh, w, h2);
+        solidWidgets(m, w, h2);
+        m.fill(0, 0, top * w);
+      });
+      if (auto && !data.pages[0].ink) { // צילום ישן, שבו כבר נמחק צבע השעה
+        const white = labelsAreWhite(layers[0], orig, auto.objs[0], auto.lw, w, h2);
+        if (white !== null) data.pages.forEach((p) => { p.light = !white; });
+      }
       const dots = layers.length > 1 ? findDots(masks, w, h2) : null;
       ind = null;
       indAt = -1;
@@ -660,14 +790,14 @@
         const img = c.toDataURL('image/jpeg', quality);
         if (swap && data.pages[page]) { // צילום חדש לאותו עמוד: הספרות והסימונים נשארים
           const p = data.pages[page], before = Object.assign({}, p);
-          Object.assign(p, { img, light: dark });
+          Object.assign(p, { img, light: dark, ink: bar > 0, noClock: false });
           delete data.bar;
           if (p.clock) { const k = p.clock; p.clock = findClock(pixels(c, c.width, c.height), (k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, c.width, c.height) || undefined; }
           if (save()) { msg('הצילום התעדכן. הספרות נשארו.'); renderEdit(); return; }
           Object.assign(p, before);
           continue;
         }
-        data.pages.push({ img, light: dark, spots: [] });
+        data.pages.push({ img, light: dark, ink: bar > 0, spots: [] });
         if (save()) { page = data.pages.length - 1; msg(''); renderEdit(); return; }
         data.pages.pop();
       }
@@ -719,7 +849,7 @@
       if (a === 'add' || a === 'wall' || a === 'swap') { forWall = a === 'wall'; swap = a === 'swap'; h('[data-he-file]').click(); }
       if (a === 'place' || a === 'unplace') { placing = a === 'place'; renderEdit(); if (placing) h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
       if (a === 'clock') { placing = 'clock'; renderEdit(); h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
-      if (a === 'noclock') { delete data.pages[page].clock; save(); renderEdit(); }
+      if (a === 'noclock') { delete data.pages[page].clock; data.pages[page].noClock = true; save(); renderEdit(); }
       if (a === 'bar') { data.bar = darkBar(page) ? 'light' : 'dark'; save(); renderEdit(); }
       if (a === 'nobadge') { delete data.badge; save(); renderEdit(); }
       if (a === 'nowall') { delete data.wall; save(); renderEdit(); }

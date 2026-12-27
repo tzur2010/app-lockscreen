@@ -764,6 +764,17 @@
   // ---- חיבור למסך הבית המדומה (home.js) ----
   window.NotesTrick = {
     vibe,
+    // מסך הבחירה שנפתח בכניסה: מה יופיע, שם הפתק והרשימה
+    get: () => ({ preset: cfg.preset || '', title: cfg.title || DEF.title, names: names.slice() }),
+    set(k, v) {
+      if (k === 'names') {
+        const lines = v.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 100).join('\n');
+        cfg.names = lines === DEFAULT_NAMES.join('\n') ? '' : lines;
+        names = buildNames(cfg.names);
+      } else cfg[k] = v;
+      save();
+    },
+    newShow() { secret.name = ''; secret.num = 0; secret.revealed = false; shown = names.slice(); renderList(); },
     toList() { real.blur(); drawer(false); stack = ['list']; show('list'); q('[data-list-scroll]').scrollTop = 0; },
     setFromHome(num) {
       if (secret.revealed) secret.name = ''; // הצופה הקודם כבר נגמר

@@ -13,9 +13,11 @@
   const MAX_PAGES = 4;
   const HIT = 0.095; // רדיוס הנגיעה סביב אפליקציה, ביחס לרוחב המסך
 
+  let built = false;
   let data = { on: true, pages: [] }; // pages: [{ img, light, spots: [{ x, y, v }] }]   v = '0'-'9' או 'notes'
   try { data = Object.assign(data, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
   function save() {
+    built = false;
     try { localStorage.setItem(STORE, JSON.stringify(data)); return true; } catch (e) { return false; }
   }
 
@@ -63,12 +65,15 @@
     idx = 0;
     busy = false;
     T.toList();
-    track.innerHTML = '';
-    data.pages.forEach((p, i) => {
-      const d = el('<div class="hm-page"></div>');
-      d.style.cssText = `right:${i * 100}%;height:${screenH()}px;background-image:url("${p.img}")`;
-      track.appendChild(d);
-    });
+    if (!built) { // נבנה פעם אחת ונשאר מוכן, כדי שבחזרה מהפתקים לא יהבהב מסך שחור
+      built = true;
+      track.innerHTML = '';
+      data.pages.forEach((p, i) => {
+        const d = el('<div class="hm-page"></div>');
+        d.style.cssText = `right:${i * 100}%;height:${screenH()}px;background-image:url("${p.img}")`;
+        track.appendChild(d);
+      });
+    }
     opener.className = 'hm-open';
     place(0, false);
     home.classList.add('on');
@@ -166,7 +171,7 @@
     h('[data-he-shot]').innerHTML = p ? `<img src="${p.img}" alt="">` + p.spots.map((s) => `<i class="${s.v === 'notes' ? 'nt' : ''}" style="left:${s.x * 100}%;top:${s.y * 100}%">${s.v === 'notes' ? 'Notes' : s.v}</i>`).join('') : '';
   }
   function openEdit() { page = 0; msg(''); renderEdit(); edit.classList.add('on'); }
-  function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); }
+  function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
   function statusText() {
     if (!data.pages.length) return 'עוד לא הוגדר';
     if (!ready()) return 'חסר: לסמן איפה Notes';
@@ -256,6 +261,7 @@
       if (h('[data-he-sheet]').classList.contains('on')) h('[data-he-sheet]').classList.remove('on'); else closeEdit();
       return true;
     }
+    if (start.classList.contains('on')) return false; // ממסך הבחירה יוצאים מהאפליקציה
     if (isOpen) return true;
     if (inner()) return true;
     if (!active()) return false;
@@ -264,8 +270,75 @@
   });
   T.onOpenHomeSettings(openEdit);
   T.homeStatus(statusText());
-  // לחיצה על האייקון האמיתי כשהאפליקציה כבר פתוחה ברקע -> מתחילים ממסך הבית
-  window.onNotesRelaunch = () => { if (active() && !edit.classList.contains('on')) openHome(); };
+
+  // ==========================================================================
+  // מסך הבחירה: נפתח בכל כניסה לאפליקציה. בוחרים מה יופיע -> עוברים למסך הבית המזויף
+  // ==========================================================================
+  function renderStart() {
+    const c = T.get();
+    st('[data-st-title]').textContent = c.title;
+    st('[data-st-home]').textContent = statusText();
+    st('[data-st="setup"]').textContent = data.pages.length ? 'שנה' : 'הגדר';
+    st('[data-st="go"]').textContent = active() ? 'עבור למסך הבית' : (data.on ? 'הגדר את מסך הבית שלי' : 'פתח את הפתקים');
+    st('[data-st="notes"]').style.display = active() || !data.on ? 'none' : '';
+    renderPicks();
+  }
+  // שמות מהרשימה שמתאימים למה שמקלידים - אפשר פשוט ללחוץ
+  function renderPicks() {
+    const v = st('[data-st-item]').value.trim();
+    const all = T.get().names;
+    const hit = v ? all.filter((n) => n.includes(v) && n !== v) : all;
+    const box = st('[data-st-picks]');
+    box.innerHTML = '';
+    hit.slice(0, 8).forEach((n) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.pick = n; b.textContent = n; box.appendChild(b); });
+  }
+  function openStart() {
+    isOpen = false;
+    home.classList.remove('on');
+    sysBars(false, true);
+    T.newShow();
+    T.toList();
+    const c = T.get();
+    st('[data-st-item]').value = c.preset;
+    st('[data-st-name]').value = c.title;
+    st('[data-st-names]').value = c.names.join('\n');
+    st('details').open = false;
+    renderStart();
+    start.classList.add('on');
+  }
+  function leaveStart() {
+    if (document.activeElement) document.activeElement.blur(); // המקלדת נסגרת לפני שמסך הבית מופיע
+    start.classList.remove('on');
+    T.newShow();
+    if (active()) openHome();
+  }
+  const start = el(`<div id="start"><div class="st-body">
+    <h1>מה יופיע?</h1>
+    <input class="inp" data-st-item maxlength="40" placeholder="כתוב, או בחר מהרשימה" autocomplete="off" aria-label="מה יופיע במספר">
+    <div class="st-picks" data-st-picks></div>
+    <details><summary>הרשימה: <b data-st-title></b></summary>
+      <label class="lbl">שם הפתק</label><input class="inp" data-st-name maxlength="40">
+      <label class="lbl">100 שורות, אחת לכל מספר</label><textarea class="inp ta" data-st-names rows="9"></textarea>
+    </details>
+    <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
+    </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
+    <button type="button" class="st-skip" data-st="notes">פתח את הפתקים בלי מסך בית</button></div></div>`);
+  const st = (s) => start.querySelector(s);
+  document.body.appendChild(start);
+  st('[data-st-item]').addEventListener('input', (e) => { T.set('preset', e.target.value); renderPicks(); });
+  st('[data-st-name]').addEventListener('input', (e) => { T.set('title', e.target.value); st('[data-st-title]').textContent = T.get().title; });
+  st('[data-st-names]').addEventListener('input', (e) => { T.set('names', e.target.value); renderPicks(); });
+  start.addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-pick]');
+    if (pick) { st('[data-st-item]').value = pick.dataset.pick; T.set('preset', pick.dataset.pick); return renderPicks(); }
+    const b = e.target.closest('[data-st]');
+    if (!b) return;
+    if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
+    leaveStart();
+  });
+
+  // לחיצה על האייקון האמיתי כשהאפליקציה כבר פתוחה ברקע -> שוב מסך הבחירה
+  window.onNotesRelaunch = () => { if (!edit.classList.contains('on') && !start.classList.contains('on')) openStart(); };
   window.NotesHome = { toNumber };
-  if (active()) openHome();
+  openStart();
 })();

@@ -6713,7 +6713,7 @@ function initDeviceLicenseGate() {
 // החלון מוצג רק כשמסך ההגדרות פתוח (בפתיחת האפליקציה / בתפריט הסודי),
 // ולעולם לא מעל מסך הנעילה הפעיל מול קהל.
 // ============================================================================
-const APP_VERSION = '17.4';
+const APP_VERSION = '17.5';
 const DEFAULT_APK_URL = 'https://github.com/tzur2010/app-lockscreen/raw/main/Lockscreen.apk';
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const UPDATE_DISMISS_KEY = 'magic_update_dismissed_version';
@@ -9934,7 +9934,7 @@ function initTour() {
 const WHATS_NEW_SEEN_KEY = 'magic_whats_new_seen_v1';
 const WHATS_NEW_MAX_ITEMS = 6;
 const WHATS_NEW = [
-  { ver: '17.4', icon: '📷', target: null, he: ['מסך מתמונה: מדויק יותר', 'גם צילום שנחתך צמוד לטלפון יוצא בלי פס שחור למטה. בזמן ההקלדה העיגולים באים במקום הכותרת ולא מעליה. כדי לקבל את השיפור צריך לבנות את המסך שוב מהתמונה.'], en: ['Screen from a photo: more accurate', 'A photo cropped close to the phone no longer leaves a black strip at the bottom. While typing, the dots replace the title instead of covering it. To get the improvement, build the screen from the photo again.'] },
+  { ver: '17.5', icon: '📷', target: null, he: ['מסך מתמונה: מדויק יותר', 'גם צילום שנחתך צמוד לטלפון יוצא בלי פס שחור למטה. בזמן ההקלדה העיגולים באים במקום הכותרת ולא מעליה. שורות ארוכות כבר לא נחתכות. כדי לקבל את השיפור צריך לבנות את המסך שוב מהתמונה.'], en: ['Screen from a photo: more accurate', 'A photo cropped close to the phone no longer leaves a black strip at the bottom. While typing, the dots replace the title instead of covering it. Long lines are no longer cut off. To get the improvement, build the screen from the photo again.'] },
   { ver: '17.3', icon: '🛡️', target: null, he: ['הקודים נמחקים לבד', 'קודים שהצופים הקלידו נמחקים אחרי שעה. וטיפ חשוב: תמיד לבקש מהצופה קוד מומצא, אף פעם לא קוד אמיתי. גם סמל טביעת האצבע צויר מחדש.'], en: ['Codes delete themselves', 'Codes typed by spectators are deleted after one hour. And an important tip: always ask for a made-up code, never a real one. The fingerprint icon was redrawn too.'] },
   { ver: '17.2', icon: '✅', target: null, he: ['מסך הנעילה מתנהג יותר כמו אמיתי', 'הקלדה מהירה בשני אגודלים לא מפספסת ספרות. אחרי קוד שגוי אפשר להקליד שוב כמעט מיד. דפוס של פחות מ-4 נקודות כבר לא פותח. השעון מתחלף בדיוק בזמן, והמסך מסודר גם בטלפונים קצרים.'], en: ['The lock screen behaves more like a real one', 'Fast two-thumb typing no longer misses digits. After a wrong code you can type again almost at once. A pattern with fewer than 4 dots no longer opens. The clock changes exactly on time, and the screen fits short phones too.'] },
   { ver: '17.1', icon: '📺', target: '#numberLinkCard', he: ['המספר מחכה בטלפון של הצופה', 'הצופה בוחר מספר ומקליד אותו אצלך. אחר כך הוא פותח יוטיוב בטלפון שלו, ומוצא סרטון ישן שלך שהשם שלו הוא בדיוק המספר הזה. מחברים סרטון משלך פעם אחת, עם הדרכה.'], en: ['The number is waiting on their phone', 'The spectator picks a number and types it on your phone. Then they open YouTube on their own phone and find an old video of yours with exactly that number as its title. You connect your own video once, with a guide.'] },

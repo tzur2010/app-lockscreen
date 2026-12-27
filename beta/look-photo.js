@@ -968,7 +968,14 @@ function buildPhotoCss() {
   const out = [];
   const put = (sel, css, scope = pin) => out.push(`${scope} ${sel}{${css}}`);
   const text = (q, extra) => {
-    const f = photoFont(q.text || 'Abc', q, fam, [300, 400, 500, 700]);
+    // שורה שנייה ומספרים אף פעם לא מודגשים בטלפון. הם רק נראים עבים בצילום מטושטש
+    const f = photoFont(q.text || 'Abc', q, fam, q.role === 'sub' ? [300, 400, 500] : [300, 400, 500, 700]);
+    // הטקסט כולו נראה בתמונה, ולכן הרוחב שנמדד הוא הקובע ושום מילה לא נחתכת
+    const wide = q.text && q.w && !photoCut(q, f, fam) ? (photoFontInfo(q.text, fam, f.weight).w * f.size) / q.w : 1;
+    if (wide > 1.06) {
+      f.size /= wide;
+      f.up /= wide;
+    }
     return { f, css: `font-size:${n(f.size * k)}!important;font-weight:${f.weight};letter-spacing:0;white-space:nowrap;text-align:center;line-height:${n(f.size * 1.4 * fx)};direction:${/[א-ת]/.test(q.text || '') ? 'rtl' : 'ltr'};${extra || ''}` };
   };
   put('*', `font-family:${fam}!important`);
@@ -1002,7 +1009,7 @@ function buildPhotoCss() {
   put('#keypadOkBtn', `visibility:hidden;color:${ink(1)};${at(G.cx + G.dx, G.y0 + 3 * G.dy + oy, Sx, S)}`);
   if (!photoRole('ok')) out.push(`${pin}.pin-free #keypadOkBtn{visibility:visible}`);
   const inkOf = (wt) => photoMedian('123456789'.split('').map((t) => photoFontInfo(t, fam, wt).ink));
-  const d = photoFont('8', { h: p.digit.h, ink: p.digit.ink, inkOf }, fam, [300, 400, 500, 700]);
+  const d = photoFont('8', { h: p.digit.h, ink: p.digit.ink, inkOf }, fam, [300, 400, 500]);
   const lh = d.size * 1.2;
   put('.key-number', `position:absolute;left:0;right:0;text-align:center;color:${ink(1)};font-size:${n(d.size * k)};font-weight:${d.weight};line-height:${n(lh * fx)};top:${n((S / 2 - oy - lh / 2 + d.up) * fx)}`);
   if (p.letters) {
@@ -1107,8 +1114,10 @@ function buildPhotoCss() {
 
 // האם הטקסט המלא ארוך ממה שנראה בתמונה (כותרת שנגללת הצידה)
 function photoCut(q, f, fam) {
-  if (!q.text) return false;
-  return photoFontInfo(q.text, fam, f.weight).w * f.size > q.w * 1.18;
+  if (!q.text || q.role !== 'title') return false;
+  const w = photoFontInfo(q.text, fam, f.weight).w * f.size;
+  // רק כותרת שבאמת לא נכנסת במסך נגללת. כותרת קצרה פשוט נמדדה צר
+  return w > q.w * 1.18 && w > config.look.photo.W * 0.66;
 }
 
 function syncPhotoLayer() {
@@ -1861,19 +1870,20 @@ function photoHole(flat, res) {
   const ring = (x, y, r) => Array.from({ length: 12 }, (_, i) => lum(x + Math.cos((i / 6) * Math.PI) * r, y + Math.sin((i / 6) * Math.PI) * r));
   let best = null;
   for (const cx of [res.W / 2, 26, 34, res.W - 34, res.W - 26]) {
-    for (let y = 14; y <= 56; y += 2) {
+    for (let y = 12; y <= 60; y += 2) {
       for (let x = cx - 6; x <= cx + 6; x += 2) {
-        const core = Math.max(lum(x, y), ...ring(x, y, 3.5));
-        if (core > 40) continue;
-        for (const r of [10, 13, 16, 19]) {
-          if (y - r < 1) continue;
-          const v = Math.min(...ring(x, y, r)) - core;
-          if (v > 16 && (!best || v > best.v + 3)) best = { v, x, y, r };
+        // חציון, כי בעדשה יש לפעמים נקודת בוהק
+        const core = photoMedian([lum(x, y), ...ring(x, y, 2.5), ...ring(x, y, 4.5)]);
+        for (const r of [10, 13, 16, 19, 22, 25]) {
+          if (y - r < 0) continue;
+          const out = ring(x, y, r).sort((a, b) => a - b)[2];
+          const v = out - core;
+          if (v > 14 && core < out * 0.72 && (!best || v > best.v * 1.12)) best = { v, x, y, r };
         }
       }
     }
   }
-  return best ? [[best.x, best.y, best.r + 5]] : [];
+  return best ? [[best.x, best.y, best.r + 6]] : [];
 }
 
 // נשארה מסגרת שחורה בתוך המסך (למשל צילום שנחתך צמוד לטלפון): מוצאים את הקצה האמיתי של כל צד.

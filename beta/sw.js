@@ -1,5 +1,5 @@
 // להעלות את המספר בכל עדכון כדי לנקות מטמון ישן
-const CACHE_NAME = 'magic-lockscreen-v17.3';
+const CACHE_NAME = 'magic-lockscreen-v17.4';
 const ASSETS = [
   './',
   './index.html',

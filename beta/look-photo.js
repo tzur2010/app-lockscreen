@@ -722,6 +722,9 @@ function analyzeLockPhoto(img, W, H, hint) {
   low.filter((q) => q.kind === 'text').sort((a, b) => (Math.abs(a.cy - b.cy) < 14 ? a.cx - b.cx : a.cy - b.cy)).forEach((q, i) => { q.role = ['emer', 'back'][i] || 'none'; });
   const fp = low.find((q) => q.kind === 'icon' && Math.abs(q.cx - mid) < 20 && q.w > 24);
   if (fp) fp.role = 'fp';
+  // חץ קטן בפינה למטה: חזרה למסך השעון
+  const arrow = low.find((q) => q.kind === 'icon' && !q.role && Math.abs(q.cx - mid) > g.dx * 0.6 && q.h > 9 && q.h < 26 && q.h / q.w > 1.2 && q.h / q.w < 2.8);
+  if (arrow && !low.some((q) => q.role === 'back')) arrow.role = 'back';
   items.forEach((q) => { q.role = q.role || 'none'; });
   // השורה העליונה: גובה, גודל ומרחק מהצדדים
   const tiny = bl.blobs.filter((b) => b.cy > 8 && b.cy < 44 && b.h >= 5 && b.h <= 17 && b.w <= 30 && b.x > 7 && b.x + b.w < W - 7);
@@ -790,6 +793,62 @@ function photoRing(L, w, h, bg, peak) {
   return { x, y, r, line: Math.max(3, Math.min(r * 0.3, photoMedian(lines) * 0.85)) };
 }
 
+// סמל המחיקה מוכר: מציירים אותו חד באותו גודל, במקום הצורה המרוחה מהצילום
+function photoDelIcon(L, w, h, bg, peak, pad, color) {
+  const rel = (x, y) => (L[Math.min(h - 1, Math.max(0, Math.round(y))) * w + Math.min(w - 1, Math.max(0, Math.round(x)))] - bg) / (peak - bg);
+  const W = w - pad * 2;
+  const H = h - pad * 2;
+  const col = (t) => {
+    let n = 0;
+    for (let i = 0; i <= 20; i++) if (rel(pad + W * t, pad + (H * i) / 20) > 0.45) n++;
+    return n;
+  };
+  // בצד אחד חוד ובצד השני קיר גבוה
+  const l = col(0.06);
+  const r = col(0.94);
+  if (Math.abs(l - r) < 6 || Math.max(l, r) < 11) return null;
+  const flip = l > r;
+  // האם הצורה מלאה: הרצועה שבין האיקס לקיר
+  const body = photoMedian([0.3, 0.5, 0.7].map((t) => rel(pad + W * (flip ? 0.16 : 0.84), pad + H * t)));
+  const full = body > 0.55;
+  const c = document.createElement('canvas');
+  c.width = w * 2;
+  c.height = h * 2;
+  const g = c.getContext('2d');
+  g.scale(2, 2);
+  if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+  const line = Math.max(3, H * 0.12);
+  const o = pad + (full ? 0 : line / 2);
+  const x2 = w - o;
+  const y2 = h - o;
+  const neck = o + W * 0.3;
+  const R = H * 0.16;
+  g.fillStyle = g.strokeStyle = color;
+  g.lineWidth = line;
+  g.lineJoin = g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(neck, o);
+  g.arcTo(x2, o, x2, y2, R);
+  g.arcTo(x2, y2, neck, y2, R);
+  g.lineTo(neck, y2);
+  g.lineTo(o, h / 2);
+  g.closePath();
+  if (full) {
+    g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.strokeStyle = '#000';
+  } else g.stroke();
+  const cx = pad + W * 0.61;
+  const k = H * 0.17;
+  g.beginPath();
+  g.moveTo(cx - k, h / 2 - k);
+  g.lineTo(cx + k, h / 2 + k);
+  g.moveTo(cx + k, h / 2 - k);
+  g.lineTo(cx - k, h / 2 + k);
+  g.stroke();
+  return c.toDataURL('image/png');
+}
+
 // סמל שאין לו גופן: צורה נקייה בצבע אחד שנגזרת מהתמונה (לא חתיכה מהתמונה עצמה)
 function photoIconMask(src, hm, q, sign, color) {
   const rgb = q.color || color || (sign > 0 ? [255, 255, 255] : [0, 0, 0]);
@@ -805,6 +864,8 @@ function photoIconMask(src, hm, q, sign, color) {
   const bg = photoMedian(edge);
   const sorted = Array.from(L).sort((a, b) => a - b);
   const peak = Math.max(bg + 12, sorted[Math.floor(n * 0.97)]);
+  const key = q.kind === 'icon' && q.role === 'del' && q.w / q.h > 1.2 && q.w / q.h < 2.2 && photoDelIcon(L, im.width, im.height, bg, peak, pad * z, `rgba(${rgb.join(',')},${Math.min(1, q.tone + 0.05)})`);
+  if (key) return { src: key, w: q.w + pad * 2, h: q.h + pad * 2 };
   const ring = q.kind === 'icon' ? photoRing(L, im.width, im.height, bg, peak) : null;
   for (let i = 0; i < n; i++) {
     // אותיות נשארות רכות יותר, אחרת הן נמרחות זו לזו
@@ -955,12 +1016,23 @@ function buildPhotoCss() {
     if (p.letters.plus) put('.key-btn[data-digit="0"] .key-letters::after', `content:"+";${css}`);
   } else put('.key-letters', 'display:none');
   // עיגולי הקוד
-  const dots = p.dots || { y: G.y0 - G.dy * 0.95, size: 12, step: 28, cx: p.W / 2, hollow: false, line: 0 };
+  // אין מקום פנוי בין הכותרת למקשים: העיגולים באים במקום הכותרת, כמו בטלפון, ולא מעליה
+  const head = p.items.filter((q) => q.role === 'title' || q.role === 'sub');
+  const freeY = G.y0 - G.dy * 0.95;
+  const swap = p.dots ? null : head.find((q) => Math.abs(q.cy - freeY) < q.h / 2 + 14) && (head.find((q) => q.role === 'title') || head[0]);
+  const dots = p.dots || { y: swap ? swap.cy : freeY, size: 12, step: 28, cx: p.W / 2, hollow: false, line: 0 };
   put('#pinDots', `position:absolute!important;margin:0;min-height:0;gap:${n((dots.step - dots.size) * fx)};${at(dots.cx, dots.y, p.W, dots.size)}`);
   put('.pin-dynamic-dot', `width:${n(dots.size * fx)};height:${n(dots.size * fx)};box-sizing:border-box;box-shadow:none;border:${dots.hollow ? `${n(dots.line * fx)} solid ${ink(0.95)}` : 'none'};background:${dots.hollow ? 'transparent' : ink(0.32)}`);
   put('.pin-dynamic-dot.filled', `background:${ink(1)}`);
   // בתמונה אין עיגולים ריקים: כל עיגול מופיע רק כשמקלידים
   if (!p.dots) put('.pin-dynamic-dot:not(.filled)', 'display:none');
+  if (swap) {
+    const typed = pin + '.pin-typed';
+    put('.photo-item[data-role="' + swap.role + '"]', 'visibility:hidden!important', typed);
+    put(swap.role === 'title' ? '#mainTitle' : '#subTitle', 'visibility:hidden!important', typed);
+    // הודעת השגיאה יושבת באותו מקום
+    out.push(`${pin}:has(#errorMsg.show) #pinDots{visibility:hidden}`);
+  }
   // כותרות
   put('#lockHeaderArea', 'position:absolute!important;inset:0;margin:0;display:block;pointer-events:none');
   put('#titleGroup', 'position:absolute;inset:0');
@@ -1068,7 +1140,7 @@ function syncPhotoLayer() {
     if (live) {
       el.addEventListener('click', () => {
         if (q.role === 'ok') keypadOkBtn.click();
-        else if (q.role === 'del' || (passwordInput && passwordInput.value)) keypadBackspaceBtn.click();
+        else if (q.role === 'del' || (q.kind === 'text' && passwordInput && passwordInput.value)) keypadBackspaceBtn.click();
         else if (samsungBackBtn) samsungBackBtn.click();
       });
     }
@@ -1571,7 +1643,7 @@ function photoFindScreen(src, W, H, cutY, turned) {
 // ---------- מה כתוב: משווים את הטקסט שבתמונה לניסוחים המוכרים ולכיתובים של הטלפון עצמו ----------
 const PHOTO_PHRASES = {
   title: ['הזן PIN', 'Wrong PIN', 'PIN שגוי', 'קוד PIN שגוי', 'PIN required after device restarts', 'הזן/י קוד', 'הזן/י קוד גישה', 'הזן/י את קוד הגישה', 'הזן/י סיסמה', 'הזן קוד גישה', 'הזן קוד אימות', 'Touch ID or Enter Passcode', 'Swipe up for Face ID or Enter Passcode', 'Please enter your PIN', 'Please Enter Your PIN', 'הזן קוד PIN', 'הזן את קוד ה-PIN', 'הזן את קוד הגישה', 'הזן סיסמה', 'הזן את הסיסמה', 'יש להזין קוד אימות', 'יש להזין את קוד האימות', 'יש להזין קוד גישה', 'יש להזין PIN', 'יש להזין קוד', 'הזן את קוד מסך הנעילה', 'הזנת קוד גישה', 'הזנת PIN', 'הקש PIN', 'הזן קוד', 'הזן קוד PIN או השתמש בטביעת אצבע', 'הזן PIN או השתמש בטביעת אצבע', 'השתמש בטביעת אצבע או הזן PIN', 'יש להשתמש בטביעת אצבע או להזין קוד אימות', 'Enter PIN', 'Enter your PIN', 'Enter PIN or use fingerprint', 'Enter PIN or use fingerprint to unlock', 'Enter PIN or use Face unlock', 'Use fingerprint or enter PIN', 'Use fingerprint or PIN', 'Unlock with PIN or fingerprint', 'Unlock with PIN', 'Enter password', 'Enter passcode', 'Enter Passcode', 'Enter PIN code', 'Enter screen lock password', 'Enter lock screen password', 'PIN'],
-  sub: ['iPhone requires your passcode after restarting', 'Your PIN contains at least 4 digits.', 'Your PIN contains at least 4 digits', 'ה-PIN מכיל לפחות 4 ספרות.', 'קוד ה-PIN מכיל לפחות 4 ספרות.', 'PIN contains at least 4 digits', 'Your passcode is required to enable Face ID', 'Your passcode is required when iPhone restarts', 'כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
+  sub: ['קוד ה-PIN שלך מכיל לפחות 4 ספרות.', 'קוד ה-PIN שלך מכיל לפחות 4 ספרות', 'ה-PIN שלך מכיל לפחות 4 ספרות.', 'קוד ה-PIN שלך מכיל 4 ספרות לפחות.', 'קוד ה-PIN שלך מכיל לפחות 6 ספרות.', 'iPhone requires your passcode after restarting', 'Your PIN contains at least 4 digits.', 'Your PIN contains at least 4 digits', 'ה-PIN מכיל לפחות 4 ספרות.', 'קוד ה-PIN מכיל לפחות 4 ספרות.', 'PIN contains at least 4 digits', 'Your passcode is required to enable Face ID', 'Your passcode is required when iPhone restarts', 'כדי לאבטח את המידע', 'קוד ה-PIN נדרש לאחר הפעלה מחדש', 'יש להזין קוד אימות אחרי הפעלה מחדש', 'השתמש בזיהוי פנים או הזן PIN', 'נעול', 'המכשיר נעול', 'הקש למעלה כדי להשתמש בזיהוי פנים', 'פתיחה באמצעות טביעת אצבע', 'או השתמש בטביעת אצבע', 'או פתח באמצעות טביעת אצבע', 'Tap above to use Face unlock', 'Unlock with PIN or fingerprint', 'Or unlock with fingerprint', 'or use fingerprint', 'PIN required after restart', 'PIN required after device restarts', 'PIN is required after device restarts', 'Device locked', 'For added security, enter PIN', 'Use Face unlock or enter PIN'],
   emer: ['שיחת חירום', 'חירום', 'מקרה חירום', 'שיחות חירום', 'Emergency call', 'EMERGENCY CALL', 'Emergency Call', 'Emergency', 'EMERGENCY', 'SOS'],
   back: ['חזרה', 'חזור', 'הקודם', 'ביטול', 'BACK', 'Back', 'CANCEL', 'Cancel'],
   del: ['מחק', 'מחיקה', 'DELETE', 'Delete'],
@@ -1779,6 +1851,106 @@ function photoEdgeMask(flat, res) {
   return out;
 }
 
+// עיגול שחור קטן בחלק העליון שמסביבו בהיר יותר מכל הכיוונים
+function photoHole(flat, res) {
+  const z = PHOTO_Z;
+  const lum = (x, y) => {
+    const i = (Math.min(flat.height - 1, Math.max(0, Math.round(y * z))) * flat.width + Math.min(flat.width - 1, Math.max(0, Math.round(x * z)))) * 4;
+    return flat.data[i] * 0.3 + flat.data[i + 1] * 0.59 + flat.data[i + 2] * 0.11;
+  };
+  const ring = (x, y, r) => Array.from({ length: 12 }, (_, i) => lum(x + Math.cos((i / 6) * Math.PI) * r, y + Math.sin((i / 6) * Math.PI) * r));
+  let best = null;
+  for (const cx of [res.W / 2, 26, 34, res.W - 34, res.W - 26]) {
+    for (let y = 14; y <= 56; y += 2) {
+      for (let x = cx - 6; x <= cx + 6; x += 2) {
+        const core = Math.max(lum(x, y), ...ring(x, y, 3.5));
+        if (core > 40) continue;
+        for (const r of [10, 13, 16, 19]) {
+          if (y - r < 1) continue;
+          const v = Math.min(...ring(x, y, r)) - core;
+          if (v > 16 && (!best || v > best.v + 3)) best = { v, x, y, r };
+        }
+      }
+    }
+  }
+  return best ? [[best.x, best.y, best.r + 5]] : [];
+}
+
+// נשארה מסגרת שחורה בתוך המסך (למשל צילום שנחתך צמוד לטלפון): מוצאים את הקצה האמיתי של כל צד.
+// מאמינים רק לקצה עם פינות מעוגלות, כי פס כהה עם פינות כאלה הוא תמיד גוף הטלפון ולא חלק מהטפט
+function photoTrim(flat, W, H, cropped) {
+  const z = PHOTO_Z;
+  const lum = (x, y) => {
+    const i = (Math.min(flat.height - 1, Math.max(0, Math.round(y * z))) * flat.width + Math.min(flat.width - 1, Math.max(0, Math.round(x * z)))) * 4;
+    return flat.data[i] * 0.3 + flat.data[i + 1] * 0.59 + flat.data[i + 2] * 0.11;
+  };
+  const sides = {
+    t: { len: W, max: H * 0.16, f: (t, d) => lum(t, d) },
+    b: { len: W, max: H * 0.16, f: (t, d) => lum(t, H - d) },
+    l: { len: H, max: W * 0.12, f: (t, d) => lum(d, t) },
+    r: { len: H, max: W * 0.12, f: (t, d) => lum(W - d, t) }
+  };
+  // קצה בחלק אחד של הצד: מבחוץ שחור, מבפנים בהיר יותר, לכל האורך
+  const half = (s, a, b) => {
+    const ts = Array.from({ length: 25 }, (_, i) => s.len * (a + ((b - a) * i) / 24));
+    const all = [];
+    for (let d = 3; d <= s.max; d += 0.5) {
+      const out = ts.map((t) => s.f(t, d - 2.5));
+      const step = ts.map((t, i) => s.f(t, d + 2.5) - out[i]);
+      if (photoMedian(out) > 42 || step.filter((v) => v > 6).length < 18) continue;
+      const v = photoMedian(step);
+      if (v > 11) all.push({ v, d, out: photoMedian(out) });
+    }
+    // כל קפיצה פעם אחת, באמצע שלה
+    return all.filter((a) => !all.some((b) => Math.abs(a.d - b.d) < 5 && (b.v > a.v || (b.v === a.v && b.d < a.d))))
+      .map((a) => ({ ...a, d: photoMedian(all.filter((q) => Math.abs(q.d - a.d) < 5 && q.v > a.v * 0.9).map((q) => q.d)) }));
+  };
+  const line = {};
+  Object.keys(sides).forEach((k) => {
+    const second = half(sides[k], 0.54, 0.84);
+    // אותו קו בשני החצאים. קו שיש רק בחצי אחד הוא חלק מהטפט
+    half(sides[k], 0.16, 0.46).forEach((p) => second.forEach((q) => {
+      const v = Math.min(p.v, q.v) - Math.abs(p.d - q.d);
+      if (Math.abs(p.d - q.d) < 9 && (!line[k] || v > line[k].s)) line[k] = { s: v, p: p.d, q: q.d, v: Math.min(p.v, q.v), out: Math.max(p.out, q.out) };
+    }));
+  });
+  if (!Object.keys(line).length) return null;
+  const at = (k, t) => (line[k] ? line[k].p + ((t - 0.31) / 0.38) * (line[k].q - line[k].p) : 0);
+  // פינה: נקודת החיתוך של שני הצדדים, ומה שממש בתוכה עדיין שחור
+  const corner = (v, h) => {
+    let x = at(v, h === 't' ? 0 : 1);
+    let y = at(h, v === 'l' ? 0 : 1);
+    x = v === 'l' ? x : W - x;
+    y = h === 't' ? y : H - y;
+    const sx = v === 'l' ? 1 : -1;
+    const sy = h === 't' ? 1 : -1;
+    const e = line[h] || line[v];
+    // לאורך שני הצדדים, מעט אחרי העיגול, כבר חייבים לראות מסך. רק הפינה עצמה חסרה
+    const beside = [lum(x + sx * W * 0.25, y + sy * 5), lum(x + sx * 6, y + sy * W * 0.25)];
+    const cut = e && e.out + Math.min(e.v, Math.min(...beside) - e.out) * 0.5;
+    const dark = e && Math.min(...beside) > e.out + 9 && [[3, 3], [4, 6], [6, 4], [2, 5], [5, 2], [5, 5]].filter(([a, b]) => {
+      const q = lum(x + sx * a, y + sy * b);
+      return q < cut || beside.some((v) => Math.abs(v - q) > 25);
+    }).length > 3;
+    return { x, y, round: Boolean(dark) };
+  };
+  const c = { tl: corner('l', 't'), tr: corner('r', 't'), br: corner('r', 'b'), bl: corner('l', 'b') };
+  // בתמונה חתוכה קו חזק וישר מספיק שפינה אחת תהיה ברורה: בשנייה יש לפעמים בוהק או כיסוי שקוף
+  const fits = (k, a, b) => (a.round && b.round) || (cropped && (a.round || b.round) && line[k] && line[k].v > 22 && Math.abs(line[k].p - line[k].q) < 4);
+  const ok = { t: fits('t', c.tl, c.tr), b: fits('b', c.bl, c.br), l: fits('l', c.tl, c.bl), r: fits('r', c.tr, c.br) };
+  const bad = Object.keys(line).filter((k) => !ok[k]);
+  if (bad.length) {
+    bad.forEach((k) => delete line[k]);
+    if (!Object.keys(line).length) return null;
+  }
+  // פחות מנקודה וחצי זה לא מסגרת
+  if (Object.values(line).every((q) => Math.max(q.p, q.q) < 3.6)) return null;
+  return [['l', 't'], ['r', 't'], ['r', 'b'], ['l', 'b']].map(([v, h]) => {
+    const q = corner(v, h);
+    return [q.x, q.y];
+  });
+}
+
 function photoBackground(flat, res) {
   const s = 2 * PHOTO_Z;
   const w = Math.round(flat.width / s);
@@ -1802,6 +1974,8 @@ function photoBackground(flat, res) {
   res.items.forEach((q) => hide(q.cx, q.cy, q.w / 2 + 6, q.h / 2 + 5));
   res.items.forEach((q) => q.pill && hide(q.pill.cx, q.pill.cy, q.pill.w / 2 + 5, q.pill.h / 2 + 5));
   hide(res.W / 2, 0, res.W, 38);
+  // חור המצלמה של הטלפון שצולם: לטלפון של הקוסם כבר יש חור משלו
+  photoHole(flat, res).forEach(([x, y, r]) => hide(x, y, r, r));
   // השוליים והפינות המעוגלות: שם נכנסת המסגרת של הטלפון שצולם. משלימים אותם מתוך המסך
   hide(res.W / 2, res.H, res.W, 16);
   hide(0, res.H / 2, 9, res.H);
@@ -1959,6 +2133,7 @@ function photoRepaintSharp(flat, res, lift, gain) {
       if (px < 4 || y < 26 || py < 6 || (px < R && py < R && Math.hypot(R - px, R - py) > R - 7)) mask[y * w + x] = 1;
     }
   }
+  photoHole(flat, res).forEach(([x, y, r]) => box(x, y, r, r, (j) => { mask[j] = 1; }));
   photoEdgeMask(flat, res).forEach(([x, y, rx, ry]) => box(x, y, rx, ry, (j) => { mask[j] = 1; }));
   photoFillHoles(v, mask, w, h);
   if (photoDehaze(v, w, h)) {
@@ -2372,6 +2547,18 @@ async function photoAuto() {
     J.h = photoSolve(J.corners, J.W, J.H);
     if (J.h) {
       J.flat = photoWarp(J.src, J.h, 0, 0, J.W, J.H, PHOTO_Z);
+      for (let i = 0; i < 2; i++) {
+        const cut = photoTrim(J.flat, J.W, J.H, found.info.shot);
+        if (!cut) break;
+        const [tl, tr, br, bl] = cut;
+        const asp = (bl[1] + br[1] - tl[1] - tr[1]) / (tr[0] + br[0] - tl[0] - bl[0]);
+        if (!(asp > 1.6 && asp < 2.45)) break;
+        const corners = cut.map(([x, y]) => photoMap(J.h, x, y));
+        const tall = Math.round(J.W * asp);
+        const h = photoSolve(corners, J.W, tall);
+        if (!h) break;
+        Object.assign(J, { corners, h, H: tall, trim: (J.trim || 0) + 1, flat: photoWarp(J.src, h, 0, 0, J.W, tall, PHOTO_Z) });
+      }
       J.res = analyzeLockPhoto(J.flat, J.W, J.H);
     }
   }

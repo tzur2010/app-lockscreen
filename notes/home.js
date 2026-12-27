@@ -382,8 +382,8 @@
     <div class="he-body">
       <div class="he-help" data-he-help></div>
       <div class="he-tabs" data-he-tabs></div>
-      <div class="he-shot" data-he-shot></div>
       <div class="he-wall" data-he-badge></div>
+      <div class="he-shot" data-he-shot></div>
       <div class="he-wall" data-he-wall></div>
       <div class="he-row"><button type="button" class="btn" data-he="del">מחק את העמוד הזה</button></div>
       <div class="he-msg" data-he-msg></div>
@@ -432,7 +432,7 @@
       if (!shot.clientHeight || !shot.querySelector('img').complete) shot.querySelector('img').onload = () => placeBadge(b, shot.clientWidth, shot.clientHeight);
     }
   }
-  function openEdit() { page = 0; placing = false; msg(''); edit.classList.add('on'); renderEdit(); }
+  function openEdit(sign) { page = 0; placing = sign === true && !data.badge; msg(''); edit.classList.add('on'); renderEdit(); if (sign === true) h('[data-he-badge]').scrollIntoView({ block: 'start' }); }
   function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
   function statusText() {
     if (!data.pages.length) return 'עוד לא הוגדר';
@@ -601,6 +601,10 @@
     const c = T.get();
     renderLists();
     st('[data-st-home]').textContent = statusText();
+    st('[data-st-sign]').style.display = active() ? '' : 'none';
+    st('[data-st-signt]').textContent = data.badge ? 'המספר יופיע בעיגול ההודעות' : 'עוד לא הוספת, אז לא תראה כלום';
+    st('[data-st="sign"]').textContent = data.badge ? 'שנה' : 'הוסף';
+    st('[data-st-ver]').textContent = 'גרסה ' + T.version;
     st('[data-st="setup"]').textContent = data.pages.length ? 'שנה' : 'הגדר';
     st('[data-st="go"]').textContent = active() ? 'עבור למסך הבית' : (data.on ? 'הגדר את מסך הבית שלי' : 'פתח את הפתקים');
     st('[data-st="practice"]').style.display = active() ? '' : 'none';
@@ -661,6 +665,8 @@
       <button type="button" class="pill" data-st="reset"></button>
     </details>
     <div class="st-home"><span><b>מסך הבית שלי</b><small data-st-home></small></span><button type="button" class="he-x" data-st="setup"></button></div>
+    <div class="st-home" data-st-sign><span><b>סימן שהמספר נקלט</b><small data-st-signt></small></span><button type="button" class="he-x" data-st="sign"></button></div>
+    <div class="st-ver" data-st-ver></div>
     </div><div class="st-foot"><button type="button" class="st-go" data-st="go"></button>
     <button type="button" class="st-skip" data-st="practice">תרגול: תראה לי מה נקלט</button>
     <button type="button" class="st-skip" data-st="notes">פתח את הפתקים בלי מסך בית</button></div></div>`);
@@ -694,6 +700,7 @@
     if (b.dataset.st === 'reset') { if (confirm(T.get().own ? 'למחוק את הרשימה הזאת?' : 'להחזיר את הרשימה המקורית? השינויים שלך ברשימה יימחקו.')) { T.resetList(); fillStart(); } return; }
     if (b.dataset.st === 'update') return T.runUpdate();
     if (b.dataset.st === 'settings') { fromStart = true; start.classList.remove('on'); return T.openSettings(); }
+    if (b.dataset.st === 'sign') return openEdit(true);
     if (b.dataset.st === 'setup' || (b.dataset.st === 'go' && data.on && !active())) return openEdit();
     practice = b.dataset.st === 'practice';
     leaveStart();

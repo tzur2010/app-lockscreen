@@ -936,7 +936,7 @@
     busy = false;
   }
   window.onNotesHidden = cardDone;
-  // האייקון נמתח וגדל, ובינתיים אנדרואיד פותח מתוכו את החלון האמיתי של האפליקציה וממשיך את אותה תנועה (app_* בבנייה)
+  // האייקון נמתח וגדל, ובינתיים אנדרואיד פותח מתוכו את החלון האמיתי של האפליקציה וממשיך את אותה תנועה
   function launchReal(a) {
     if (practice) return prac('נגיעה פותחת: ' + a.n);
     if (!native.canLaunch(a.p)) return;

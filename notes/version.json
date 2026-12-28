@@ -1,15 +1,15 @@
 {
-    "version":  "3.5",
-    "code":  22,
-    "native":  22,
-    "web":  11,
+    "version":  "3.6",
+    "code":  23,
+    "native":  23,
+    "web":  12,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "החלון האמיתי של האפליקציה גדל מתוך האייקון. צריך להתקין פעם אחת",
+    "notes":  "אפליקציות גדלות מתוך האייקון במקום להיכנס מהצד. צריך להתקין פעם אחת",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "0d72b9a4268856383c9bab7cacd0f91274dcd889503c7b17dfdcc70137c48fae",
-                  "home.js":  "0fd0c81c50f690178c6a85149bfe51b193cbdbf9394bddcd3b0ca5fa14b3ac3d",
+                  "notes.js":  "4d0fe079a9f3e6cf0dc203d4d30597263f29667afb42ab4579360898d8512097",
+                  "home.js":  "dd9f08a7533d8dea4d048641f153a97ba0e3eba4024e3773966476a3723de1fd",
                   "notes.css":  "f6bcb0c8acbaac852034d2e5abadaaef7064fb80f350abf0507cd8af258114c7",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"

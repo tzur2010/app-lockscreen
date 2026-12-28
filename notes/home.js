@@ -63,7 +63,7 @@
   // ==========================================================================
   // מסך הבית עצמו
   // ==========================================================================
-  const home = el('<div id="home"><canvas class="hm-wall"></canvas><canvas class="hm-ind"></canvas><div class="hm-track"></div><i class="bdg"></i><div class="dr"><canvas class="dr-bg"></canvas><div class="dr-in"><canvas class="hm-ind"></canvas><div class="hm-track"></div></div></div><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><div class="hm-open"></div></div>');
+  const home = el('<div id="home"><canvas class="hm-wall"></canvas><canvas class="hm-ind"></canvas><div class="hm-track"></div><i class="bdg"></i><div class="dr"><canvas class="dr-bg"></canvas><div class="dr-in"><canvas class="hm-ind"></canvas><div class="hm-track"></div></div></div><div class="hm-press"></div><div class="hm-prac"><b></b><span></span></div><canvas class="hm-open"></canvas></div>');
   document.body.appendChild(home);
   const track = home.querySelector('.hm-track');
   const opener = home.querySelector('.hm-open');
@@ -913,55 +913,47 @@
     const spots = upTo ? list(drawer[D.idx]) : list(data.pages[P.idx]).concat(...data.pages.map((p, i) => (i === P.idx ? [] : list(p).filter((a) => a.y > DOCK))));
     return nearest({ spots }, cx / W, (cy - W * 0.028) / H, H / W * 0.7, TAP * 0.75);
   }
-  // ---- פתיחת אפליקציה: כרטיס עם פינות עגולות שגדל מתוך האייקון, כמו בטלפון האמיתי ----
-  // node = מה שגדל. top/tall = המקום שלו במסך המלא. middle = רואים קודם את האמצע שלו (מסך פתיחה) ולא את החלק העליון
-  function growCard(node, spot, top, tall, middle) {
+  // ---- פתיחת אפליקציה, נמדד פריים אחרי פריים מהטלפון האמיתי ----
+  // הפתקים: הדף שלהם גדל מתוך האייקון. top/tall = המקום שלו במסך המלא
+  function growCard(node, spot, top, tall) {
     const W = innerWidth, H = screenH(), s0 = W * 0.145, sx = spot.x * W, sy = spot.y * H, w = 0.021, STEP = 8, TIME = 344, list = [];
     for (let t = 0; t <= TIME; t += STEP) {
       const q = t === TIME ? 1 : 1 - (1 + w * t) * Math.exp(-w * t), k = (s0 + (W - s0) * q) / W;
-      const seen = H * (W / H + (1 - W / H) * Math.min(1, q * 3.5)), cut = middle ? (H - seen) / 2 : 0; // כמה מהגובה כבר רואים
-      const left = (sx + (W / 2 - sx) * q) - W * k / 2, up0 = (sy + (H / 2 - sy) * q) - seen * k / 2 - cut * k;
+      const seen = H * (W / H + (1 - W / H) * Math.min(1, q * 3.5)); // כמה מהגובה כבר רואים
+      const left = (sx + (W / 2 - sx) * q) - W * k / 2, up0 = (sy + (H / 2 - sy) * q) - seen * k / 2;
       const round = (s0 * 0.36 + (W * 0.09 - s0 * 0.36) * q) / k;
-      list.push({ transform: `translate(${left}px,${up0 + k * top - top}px) scale(${k})`, clipPath: `inset(${cut - top}px 0px ${top + tall - cut - seen}px 0px round ${round}px)`, opacity: Math.min(1, 0.25 + t / 50) });
+      list.push({ transform: `translate(${left}px,${up0 + k * top - top}px) scale(${k})`, clipPath: `inset(${-top}px 0px ${top + tall - seen}px 0px round ${round}px)`, opacity: Math.min(1, 0.25 + t / 50) });
     }
     node.style.transformOrigin = '0 0';
     return node.animate(list, { duration: TIME, fill: 'forwards' });
   }
-  // הצבע והאייקון של מסך הפתיחה של כל אפליקציה, מוכנים מראש כדי שהנגיעה לא תחכה
-  const looksOf = {};
-  window.onNotesLook = (key, look) => { looksOf[key] = look; };
-  function askLooks() {
-    if (!opens() || !native.loadLooks) return;
-    const keys = [...new Set(data.pages.concat(drawer).flatMap((p) => (p.apps || []).map((a) => a.p)))].filter((k) => k && !looksOf[k]);
-    if (keys.length) native.loadLooks(JSON.stringify(keys));
-  }
   let awayAt = 0, card = null;
   function cardDone() { // האפליקציה האמיתית כבר מכסה את המסך (או שלא נפתחה)
     if (!card) return;
-    clearTimeout(card.t1);
-    clearTimeout(card.t2);
-    card.anim.cancel();
+    clearTimeout(card.t);
+    card.anims.forEach((a) => a && a.cancel());
     card = null;
-    opener.innerHTML = '';
     busy = false;
   }
   window.onNotesHidden = cardDone;
+  // האייקון נמתח וגדל, ובינתיים אנדרואיד פותח מתוכו את החלון האמיתי של האפליקציה וממשיך את אותה תנועה (app_* בבנייה)
   function launchReal(a) {
     if (practice) return prac('נגיעה פותחת: ' + a.n);
     if (!native.canLaunch(a.p)) return;
     busy = true;
-    const look = looksOf[a.p] || { bg: '#ffffff' };
-    opener.style.background = look.bg;
-    opener.style.height = screenH() + 'px';
-    opener.innerHTML = '';
-    if (look.i) {
-      const im = el('<img alt="">');
-      im.src = look.i;
-      im.style.width = innerWidth * look.size + 'px';
-      opener.appendChild(im);
-    }
-    // מפעילים קצת לפני שהכרטיס מגיע לגודל מלא, כי לאנדרואיד לוקח רגע. האפליקציה מופיעה מעליו בהדרגה
-    card = { anim: growCard(opener, a, 0, screenH(), true), t1: setTimeout(() => { awayAt = Date.now(); native.launchApp(a.p); }, 190), t2: setTimeout(cardDone, 3000) };
+    awayAt = Date.now();
+    native.launchApp(a.p, a.x, a.y);
+    const s = innerWidth * 0.145, H = screenH(), inDock = !upTo && a.y > DOCK;
+    const at = upTo ? D.idx : inDock && !(data.pages[P.idx].apps || []).includes(a) ? data.pages.findIndex((p) => (p.apps || []).includes(a)) : P.idx;
+    const pic = ((upTo ? D : P).track.children[at] || home).querySelector('canvas'), n = 180;
+    opener.width = opener.height = n;
+    opener.style.cssText = `width:${s}px;height:${s}px;left:${a.x * innerWidth - s / 2}px;top:${a.y * H - s / 2}px`;
+    // האייקונים של השורה התחתונה מצוירים על הרקע ולא על העמוד, אז לוקחים את שניהם
+    [upTo ? drBg : home.querySelector('.hm-wall'), pic].forEach((c) => { if (c && c.width > 400) opener.getContext('2d').drawImage(c, (a.x - 0.0725) * c.width, a.y * c.height - 0.0725 * c.width, 0.145 * c.width, 0.145 * c.width, 0, 0, n, n); });
+    // לא זזים יותר מהמרכז של המסך: אותו כיוון שאליו החלון ממשיך
+    const dx = (0.5 - a.x) * innerWidth * 0.065, dy = (0.5 - a.y) * H * 0.065;
+    const anim = opener.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(1.4,1.85)`, opacity: 1 }], { duration: 110, easing: 'cubic-bezier(.3,0,.5,1)', fill: 'forwards' });
+    card = { anims: [anim], t: setTimeout(cardDone, 2500) };
   }
 
   async function openHome() {
@@ -975,7 +967,6 @@
     prac('החלק מאפליקציה, ובסוף גע ב-Notes');
     cardDone();
     flatH = Math.max(flatH, innerHeight);
-    setTimeout(askLooks, 600);
     showBadge();
     [P, D].forEach(stopGlide);
     stopLift();
@@ -1005,7 +996,7 @@
     T.toList();
     const app = document.getElementById('app'), H = screenH(), inset = flatH < H - 1, top = inset && native.statusHeight ? native.statusHeight() : 0, tall = inset ? flatH : H;
     app.style.cssText = `z-index:101;top:${top}px;bottom:auto;height:${tall}px;background:#fff;box-shadow:0 0 0 200px #fff;pointer-events:none`;
-    const anim = growCard(app, spot, top, tall, false);
+    const anim = growCard(app, spot, top, tall);
     setTimeout(() => {
       anim.cancel();
       let done = false;

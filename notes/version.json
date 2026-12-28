@@ -1,15 +1,15 @@
 {
-    "version":  "3.6",
+    "version":  "3.7",
     "code":  23,
     "native":  23,
-    "web":  12,
+    "web":  13,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "אפליקציות גדלות מתוך האייקון במקום להיכנס מהצד. צריך להתקין פעם אחת",
+    "notes":  "אחרי שנקלט מספר, האייקון תמיד פותח את הפתקים, גם אחרי כפתור הבית",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "4d0fe079a9f3e6cf0dc203d4d30597263f29667afb42ab4579360898d8512097",
-                  "home.js":  "dd9f08a7533d8dea4d048641f153a97ba0e3eba4024e3773966476a3723de1fd",
+                  "notes.js":  "237c28aef9eae34d0599753f00fc5ef33618a823413c00198454bee65dab0ed7",
+                  "home.js":  "abb48d329b3231ed6eb101a2eac5e6fb7743fc17c5ad942cded5b17ed65d7595",
                   "notes.css":  "f6bcb0c8acbaac852034d2e5abadaaef7064fb80f350abf0507cd8af258114c7",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"

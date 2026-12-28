@@ -705,7 +705,7 @@
     const dots = drawerDots(ims.map((im) => pixels(im, w, h2)), w, h2);
     if (!dots) return false;
     const list = drawer.map((p, i) => ({ p, at: dots.at[i] })), keepOnly = [];
-    list.forEach((a) => { const old = keepOnly.find((b) => Math.abs(b.at - a.at) < w * 0.012); if (old) old.p.img = a.p.img; else keepOnly.push(a); });
+    list.forEach((a) => { const old = keepOnly.find((b) => Math.abs(b.at - a.at) < w * 0.012); if (old) { old.p.img = a.p.img; old.p.seen = false; } else keepOnly.push(a); });
     drawer = keepOnly.sort((a, b) => b.at - a.at).map((a) => a.p);
     return true;
   }
@@ -771,6 +771,155 @@
     built = mine === stamp; // השתנה משהו באמצע -> בונים שוב
   }
 
+  // ==========================================================================
+  // נגיעה באייקון פותחת את האפליקציה האמיתית
+  // page.apps = [{ x, y, p, n, hand }]: מרכז האייקון, מזהה האפליקציה, השם שלה, ואם נבחרה ביד. p ריק = לא פותחים כלום
+  // ==========================================================================
+  const canOpen = Boolean(native && native.loadApps && native.launchApp);
+  const opens = () => canOpen && data.open !== false;
+  let phoneApps = null, askApps = null, scanning = null, scanned = () => {};
+  // האפליקציות שמותקנות בטלפון, עם האייקון של כל אחת. נשאר בטלפון
+  function getApps() {
+    if (phoneApps) return Promise.resolve(phoneApps);
+    if (!askApps) {
+      askApps = new Promise((ok) => {
+        const t = setTimeout(() => ok([]), 20000);
+        window.onNotesApps = (list) => { clearTimeout(t); ok(list || []); };
+        native.loadApps();
+      }).then((list) => { if (list.length) phoneApps = list; askApps = null; return list; });
+    }
+    return askApps;
+  }
+  // סכומים מצטברים: ממוצע צבע של כל מלבן בצילום בארבע פעולות
+  function sums(d, w, h2) {
+    const s = [0, 1, 2].map(() => new Uint32Array((w + 1) * (h2 + 1)));
+    for (let c = 0; c < 3; c++) for (let y = 0; y < h2; y++) { let row = 0; for (let i = 0; i < w; i++) { row += d[(y * w + i) * 4 + c]; s[c][(y + 1) * (w + 1) + i + 1] = s[c][y * (w + 1) + i + 1] + row; } }
+    return s;
+  }
+  function cells(s, w, h2, x0, y0, size, k, out) { // k על k ממוצעים של ריבוע בגודל size
+    for (let r = 0, o = 0; r < k; r++) {
+      const ya = Math.round(y0 + r * size / k), yb = Math.max(ya + 1, Math.round(y0 + (r + 1) * size / k));
+      for (let q = 0; q < k; q++) {
+        const xa = Math.round(x0 + q * size / k), xb = Math.max(xa + 1, Math.round(x0 + (q + 1) * size / k)), area = (xb - xa) * (yb - ya), W1 = w + 1;
+        for (let c = 0; c < 3; c++) out[o++] = (s[c][yb * W1 + xb] - s[c][ya * W1 + xb] - s[c][yb * W1 + xa] + s[c][ya * W1 + xa]) / area;
+      }
+    }
+    return out;
+  }
+  async function iconShape(a) {
+    if (a.big !== undefined) return a.big;
+    a.big = null;
+    try {
+      const N = 60, d = pixels(await loadImg(a.i), N, N).d.data, s = sums(d, N, N), solid = (k) => {
+        const m = new Uint8Array(k * k * 3), z = N / k;
+        for (let r = 0; r < k; r++) for (let q = 0; q < k; q++) {
+          let ok = 1;
+          for (let y = r * z; y < (r + 1) * z && ok; y++) for (let x = q * z; x < (q + 1) * z; x++) if (d[(y * N + x) * 4 + 3] < 250) { ok = 0; break; }
+          for (let c = 0; c < 3; c++) m[(r * k + q) * 3 + c] = ok;
+        }
+        return m;
+      };
+      const small = cells(s, N, N, 0, 0, N, 5, new Float32Array(75)), big = cells(s, N, N, 0, 0, N, 12, new Float32Array(432)), ms = solid(5), mb = solid(12);
+      if (ms.reduce((t, v) => t + v, 0) >= 27) a.big = { small, big, ms, mb, n: ms.reduce((t, v) => t + v, 0) };
+    } catch (e) {}
+    return a.big;
+  }
+  // כמה שני אייקונים שונים. מתעלמים מהחלק הכי שונה, כי לפעמים יושב שם עיגול של הודעות
+  function unlike(t, c) {
+    const dif = [];
+    let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0;
+    for (let i = 0; i < 432; i++) if (t.mb[i]) dif.push([Math.abs(t.big[i] - c[i]), i]);
+    dif.sort((p, q) => p[0] - q[0]);
+    dif.length = Math.floor(dif.length * 0.85);
+    let sum = 0;
+    dif.forEach(([v, i]) => { sum += v; n++; a += t.big[i]; b += c[i]; aa += t.big[i] * t.big[i]; bb += c[i] * c[i]; ab += t.big[i] * c[i]; });
+    const same = (ab - a * b / n) / Math.sqrt(Math.max(1, (aa - a * a / n) * (bb - b * b / n)));
+    return same < 0.88 ? 99 : sum / n;
+  }
+  let iconSize = 0; // נמדד בעמוד הראשון, וחוסך זמן בעמודים הבאים
+  // מחפשים בצילום כל אייקון של הטלפון: קודם חיפוש גס בכל המסך, ואז בדיקה עדינה של המקומות הטובים
+  async function findApps(img, apps, known) {
+    const im = await loadImg(img), w = 360, h2 = Math.round(w * im.height / im.width), s = sums(pixels(im, w, h2).d.data, w, h2);
+    const shapes = [];
+    for (const a of apps) { const t = await iconShape(a); if (t) shapes.push([a, t]); }
+    const hits = [], spotC = new Float32Array(75), fine = new Float32Array(432);
+    let tick = performance.now();
+    const rest = async () => { if (performance.now() - tick > 12) { await new Promise((ok) => setTimeout(ok, 4)); while (isOpen) await new Promise((ok) => setTimeout(ok, 500)); tick = performance.now(); } };
+    for (const size of known ? [known] : [44, 49, 54, 59]) {
+      for (let y = 14; y + size < h2; y += 4) {
+        await rest();
+        for (let x = 2; x + size < w; x += 4) {
+          cells(s, w, h2, x, y, size, 5, spotC);
+          let lo = 255, hi = 0;
+          for (let i = 0; i < 75; i++) { if (spotC[i] < lo) lo = spotC[i]; if (spotC[i] > hi) hi = spotC[i]; }
+          if (hi - lo < 14) continue; // רקע חלק
+          for (let k = 0; k < shapes.length; k++) {
+            const t = shapes[k][1], max = 20 * t.n;
+            let sum = 0;
+            for (let i = 0; i < 75; i++) { if (t.ms[i]) { const v = t.small[i] - spotC[i]; sum += v < 0 ? -v : v; if (sum > max) break; } }
+            if (sum <= max) hits.push({ k, x, y, size, v: sum / t.n });
+          }
+        }
+      }
+    }
+    hits.sort((a, b) => a.v - b.v);
+    const tried = new Map(), good = [];
+    for (const q of hits) {
+      const near = tried.get(q.k) || [];
+      if (near.length >= 6 || near.filter((o) => Math.abs(o.x - q.x) < 9 && Math.abs(o.y - q.y) < 9).length >= 2) continue;
+      near.push(q);
+      tried.set(q.k, near);
+      await rest();
+      const t = shapes[q.k][1];
+      let best = { v: 99 };
+      const look = (x, y, z) => { if (x < 0 || y < 0 || x + z >= w || y + z >= h2) return; const v = unlike(t, cells(s, w, h2, x, y, z, 12, fine)); if (v < best.v) best = { v, x, y, size: z }; };
+      for (let z = q.size - 3; z <= q.size + 3; z += 3) for (let dy = -4; dy <= 4; dy += 2) for (let dx = -4; dx <= 4; dx += 2) look(q.x + dx, q.y + dy, z);
+      if (best.v > 26) continue;
+      const b = Object.assign({}, best);
+      for (let z = b.size - 1; z <= b.size + 1; z++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) look(b.x + dx, b.y + dy, z);
+      if (best.v < 9) good.push({ k: q.k, size: best.size, v: best.v, x: best.x + best.size / 2, y: best.y + best.size / 2 });
+    }
+    // בכל מקום במסך נשאר רק האייקון הכי דומה
+    good.sort((a, b) => a.v - b.v);
+    const out = [], sure = good.slice(0, 7).map((g) => g.size).sort((a, b) => a - b), size = sure[sure.length >> 1]; // כל האייקונים במסך באותו גודל
+    good.forEach((g) => { if (Math.abs(g.size - size) < 3 && !out.some((o) => Math.hypot(o.x - g.x, o.y - g.y) < 32)) out.push(g); });
+    if (known && out.length < 3) return findApps(img, apps); // אולי כאן האייקונים בגודל אחר
+    if (out.length > 3) iconSize = size;
+    return out.map((g) => ({ x: g.x / w, y: g.y / h2, p: shapes[g.k][0].p, n: shapes[g.k][0].n }));
+  }
+  // עובר על עמודים שעוד לא נבדקו. רץ ברקע, ועוצר בזמן הקסם
+  function scanApps() {
+    if (!opens() || scanning) return scanning;
+    const next = () => data.pages.concat(drawer).find((p) => !p.seen);
+    if (!next()) return null;
+    scanning = (async () => {
+      const apps = await getApps();
+      for (let p = next(); p && apps.length; p = next()) {
+        const img = p.img, found = await findApps(img, apps, iconSize).catch(() => []);
+        if (p.img !== img) continue; // הצילום הוחלף בינתיים
+        const hand = (p.apps || []).filter((a) => a.hand);
+        p.apps = hand.concat(found.filter((a) => !nearest({ spots: hand }, a.x, a.y, screenH() / innerWidth)));
+        p.seen = true;
+        keep();
+        try { localStorage.setItem(STORE2, JSON.stringify(drawer)); } catch (e) {}
+        scanned();
+      }
+    })().catch(() => {}).then(() => { scanning = null; scanned(); });
+    return scanning;
+  }
+  function appAt(cx, cy) {
+    if (!opens()) return null;
+    const H = screenH(), W = innerWidth, list = (p) => (p && p.apps) || [];
+    const spots = upTo ? list(drawer[D.idx]) : list(data.pages[P.idx]).concat(...data.pages.map((p, i) => (i === P.idx ? [] : list(p).filter((a) => a.y > DOCK))));
+    return nearest({ spots }, cx / W, (cy - W * 0.028) / H, H / W * 0.7, TAP * 0.75);
+  }
+  let awayAt = 0;
+  function launchReal(a) {
+    if (practice) return prac('נגיעה פותחת: ' + a.n);
+    const s = innerWidth * 0.15;
+    if (native.launchApp(a.p, a.x * innerWidth - s / 2, a.y * screenH() - s / 2, s)) awayAt = Date.now();
+  }
+
   async function openHome() {
     digits = '';
     P.idx = 0;
@@ -828,7 +977,7 @@
     stopLift();
     const p = upTo ? D : P;
     stopGlide(p);
-    down = { p, x: e.clientX, y: e.clientY, id: e.pointerId, from: p.x, up0: up, drag: false, vert: false, far: 0, log: [], spot: spotAt(e.clientX, e.clientY) };
+    down = { p, x: e.clientX, y: e.clientY, id: e.pointerId, from: p.x, up0: up, drag: false, vert: false, far: 0, log: [], spot: spotAt(e.clientX, e.clientY), app: appAt(e.clientX, e.clientY) };
     try { home.setPointerCapture(e.pointerId); } catch (err) {}
   });
   const travel = () => screenH() * 0.3; // כמה צריך להחליק למעלה עד שמסך האפליקציות פתוח לגמרי
@@ -879,6 +1028,12 @@
     if (d.drag && p === P) after(() => { if (isOpen) sysBars(true, darkBar(P.idx)); });
     if (cancelled) return;
     const tap = d.far < 20, s = d.spot;
+    // נגיעה פותחת את האפליקציה האמיתית, והחלקה היא ספרה
+    if (tap && d.app && !(s && s.v === 'notes')) {
+      pressAt(d.app);
+      if (d.app.p) launchReal(d.app);
+      return;
+    }
     if (!s) return prac('כאן אין אפליקציה מסומנת');
     if (tap) pressAt(s);
     if (s.v === 'notes') { if (tap) launchNotes(s); return; }
@@ -898,6 +1053,7 @@
       <div class="he-tabs" data-he-tabs></div>
       <div class="he-wall" data-he-badge></div>
       <div class="he-shot" data-he-shot></div>
+      <div class="he-wall" data-he-real></div>
       <div class="he-wall" data-he-drawer></div>
       <div class="he-wall" data-he-wall></div>
       <div class="he-wall" data-he-more></div>
@@ -905,10 +1061,11 @@
       <div class="he-row"><button type="button" class="btn" data-he="del">מחק את העמוד הזה</button></div>
       <div class="he-msg" data-he-msg></div>
     </div>
-    <div class="he-sheet" data-he-sheet><div class="he-card"><b>מה האפליקציה הזאת?</b><div class="he-keys">
+    <div class="he-sheet" data-he-sheet><div class="he-card"><b>מה האפליקציה הזאת?</b><div class="he-opens" data-he-opens></div><div class="he-keys">
       ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((d) => `<button type="button" data-v="${d}">${d}</button>`).join('')}
       <button type="button" class="wide" data-v="notes">זאת Notes</button></div>
       <div class="he-row"><button type="button" class="he-x" data-v="remove">הסר סימון</button><button type="button" class="he-x" data-v="cancel">ביטול</button></div></div></div>
+    <div class="he-sheet he-pick" data-he-pick><div class="he-card"><b>מה ייפתח בנגיעה?</b><input class="he-find" data-he-find placeholder="חיפוש" aria-label="חיפוש אפליקציה"><div class="he-list" data-he-list></div><div class="he-row"><button type="button" class="he-x" data-app="-1">לא לפתוח כלום</button><button type="button" class="he-x" data-app="x">ביטול</button></div></div></div>
     <input type="file" accept="image/*" data-he-file hidden><input type="file" accept="image/*" data-he-files multiple hidden>
   </div>`);
   document.body.appendChild(edit);
@@ -920,6 +1077,7 @@
   const inDrawer = () => page >= data.pages.length && drawer.length > 0;
   const cur = () => (inDrawer() ? drawer[page - data.pages.length] : data.pages[page]);
   function renderEdit() {
+    if (data.pages.length) scanApps();
     page = Math.max(0, Math.min(page, data.pages.length + drawer.length - 1));
     const p = cur(), inD = inDrawer();
     h('[data-he="toggle"]').textContent = data.on ? 'דולק' : 'כבוי';
@@ -938,6 +1096,7 @@
     h('[data-he-help]').innerHTML = !p
       ? 'צלם צילום מסך של מסך הבית שלך ובחר אותו כאן. התמונה נשארת רק בטלפון.<br>כדאי להוריד לפני הצילום ווידג\'טים של שעון ומזג אוויר, כי הם יישארו קפואים.'
       : (ready() ? 'גע באפליקציה כדי לתת לה ספרה. בקסם מחליקים את האצבע מהאפליקציה של 9 ואז מהאפליקציה של 7, וזה 97. כדאי שבכל עמוד יהיו כל הספרות. את 100 מכניסים כ-1, 0, 0.' : '<b>גע באייקון של Notes וסמן "זאת Notes".</b> אחר כך תן ספרה לכל אפליקציה.');
+    queueMicrotask(renderReal); // אחרי שהתמונה מצוירת
     h('[data-he-drawer]').style.display = data.pages.length ? '' : 'none';
     h('[data-he-drawer]').innerHTML = `<b>מסך כל האפליקציות ${drawer.length ? '✓' : ''}</b><span>${drawer.length ? `יש ${drawer.length} עמודים. בקסם מחליקים למעלה והוא נפתח, ולמטה הוא נסגר. הסדר נקבע לבד.` : 'שגם אצלך יהיה אפשר להחליק למעלה ולראות את כל האפליקציות:<br>1. במסך הבית האמיתי החלק למעלה.<br>2. צלם מסך של כל עמוד שיש שם.<br>3. בחר כאן את הצילומים. הסדר לא חשוב.'}</span>${drawer.length < MAX_DRAWER ? `<button type="button" class="he-x" data-he="drawer">${drawer.length ? '+ עוד עמוד' : 'בחר צילומים'}</button>` : ''}${drawer.length ? '<button type="button" class="he-x" data-he="nodrawer">הסר הכל</button>' : ''}`;
     h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי הרקע לא זז. כדי שגם כאן זה יהיה נקי, צריך פעם אחת צילום של עמוד ריק:<br>1. לחיצה ארוכה על מקום ריק במסך הבית.<br>2. מחליקים עד העמוד עם ה-+ ולוחצים עליו.<br>3. לוחצים על כפתור הבית, עוברים לעמוד הריק ומצלמים מסך.<br>4. בוחרים את הצילום כאן. אחר כך אפשר למחוק את העמוד.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
@@ -961,8 +1120,54 @@
       if (!shot.clientHeight || !shot.querySelector('img').complete) shot.querySelector('img').onload = () => placeBadge(b, shot.clientWidth, shot.clientHeight);
     }
   }
+  // ---- אפליקציות אמיתיות: כמה זוהו, והחלפה ביד ----
+  function renderReal() {
+    const box = h('[data-he-real]'), p = cur();
+    box.style.display = p && canOpen ? '' : 'none';
+    if (!p || !canOpen) return;
+    const n = (p.apps || []).filter((a) => a.p).length;
+    box.innerHTML = `<b>נגיעה פותחת אפליקציות אמיתיות ${opens() ? '✓' : ''}</b><span>${!opens() ? 'כבוי. נגיעה באפליקציה לא תפתח אותה.' : !p.seen ? 'מזהה את האפליקציות בעמוד הזה...' : `זיהיתי ${n} בעמוד הזה, והן מסומנות בנקודה ירוקה. אם משהו חסר או לא נכון, גע בו בתמונה ובחר ידנית.`}</span><button type="button" class="he-x" data-he="opens">${opens() ? 'כבה' : 'הדלק'}</button>${opens() && p.seen ? '<button type="button" class="he-x" data-he="rescan">זהה שוב</button>' : ''}`;
+    h('[data-he-shot]').querySelectorAll('.he-app').forEach((b) => b.remove());
+    if (opens()) (p.apps || []).forEach((a) => { if (!a.p) return; const b = el('<i class="he-app"></i>'); b.style.left = a.x * 100 + '%'; b.style.top = a.y * 100 + '%'; h('[data-he-shot]').appendChild(b); });
+  }
+  scanned = () => { if (edit.classList.contains('on')) renderReal(); };
+  const appHere = (p, at) => nearest({ spots: (p && p.apps) || [] }, at.x, at.y, screenH() / innerWidth);
+  function renderList() {
+    const q = h('[data-he-find]').value.trim().toLowerCase();
+    h('[data-he-list]').innerHTML = '';
+    (phoneApps || []).forEach((a, i) => {
+      if (q && !a.n.toLowerCase().includes(q)) return;
+      const b = el(`<button type="button" data-app="${i}"><img alt=""><span></span></button>`);
+      b.firstChild.src = a.i;
+      b.lastChild.textContent = a.n;
+      h('[data-he-list]').appendChild(b);
+    });
+  }
+  async function openPick() {
+    h('[data-he-sheet]').classList.remove('on');
+    h('[data-he-pick]').classList.add('on');
+    h('[data-he-find]').value = '';
+    h('[data-he-list]').textContent = 'רגע...';
+    await getApps();
+    renderList();
+    if (!phoneApps) h('[data-he-list]').textContent = 'לא הצלחתי לקבל את רשימת האפליקציות. נסה שוב.';
+  }
+  h('[data-he-find]').addEventListener('input', renderList);
+  h('[data-he-pick]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-app]');
+    if (!b) return;
+    e.stopPropagation();
+    h('[data-he-pick]').classList.remove('on');
+    if (b.dataset.app === 'x' || !pending) return;
+    const p = cur(), old = appHere(p, pending), a = phoneApps && phoneApps[Number(b.dataset.app)];
+    p.apps = (p.apps || []).filter((o) => o !== old);
+    p.apps.push({ x: old ? old.x : pending.x, y: old ? old.y : pending.y, p: a ? a.p : '', n: a ? a.n : '', hand: true });
+    pending = null;
+    save();
+    renderEdit();
+  });
   function openEdit(sign, card) { page = 0; placing = sign === true && !data.badge; msg(''); edit.classList.add('on'); renderEdit(); if (sign === true) h('[data-he-badge]').scrollIntoView({ block: 'start' }); if (card === 'drawer') h('[data-he-drawer]').scrollIntoView({ block: 'center' }); }
-  function closeEdit() { edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
+  function closeEdit() { h('[data-he-pick]').classList.remove('on'); scanApps(); edit.classList.remove('on'); h('[data-he-sheet]').classList.remove('on'); T.homeStatus(statusText()); renderStart(); }
   function statusText() {
     if (!data.pages.length) return 'עוד לא הוגדר';
     if (!ready()) return 'חסר: לסמן איפה Notes';
@@ -1031,7 +1236,7 @@
         const img = c.toDataURL('image/jpeg', quality);
         if (swap && data.pages[page]) { // צילום חדש לאותו עמוד: הספרות והסימונים נשארים
           const p = data.pages[page], before = Object.assign({}, p);
-          Object.assign(p, { img, light: dark, ink: bar > 0, noClock: false });
+          Object.assign(p, { img, light: dark, ink: bar > 0, noClock: false, seen: false });
           delete data.bar;
           if (p.clock) { const k = p.clock; p.clock = findClock(pixels(c, c.width, c.height), (k.x0 + k.x1) / 2, (k.y0 + k.y1) / 2, c.width, c.height) || undefined; }
           if (save()) { msg('הצילום התעדכן. הספרות נשארו.'); renderEdit(); return; }
@@ -1104,6 +1309,9 @@
       const a = act.dataset.he;
       if (a === 'close') closeEdit();
       if (a === 'add' || a === 'wall' || a === 'swap') { forWall = a === 'wall'; swap = a === 'swap'; h('[data-he-file]').click(); }
+      if (a === 'pick') openPick();
+      if (a === 'opens') { data.open = !opens(); save(); renderEdit(); scanApps(); }
+      if (a === 'rescan') { phoneApps = null; cur().seen = false; save(); renderReal(); scanApps(); }
       if (a === 'drawer') h('[data-he-files]').click();
       if (a === 'nodrawer' && confirm('להסיר את מסך כל האפליקציות?')) { drawer = []; save(); renderEdit(); }
       if (a === 'place' || a === 'unplace') { placing = a === 'place'; renderEdit(); if (placing) h('[data-he-shot]').scrollIntoView({ block: 'center' }); }
@@ -1169,6 +1377,10 @@
       }
       pending = spot ? { x: spot.x, y: spot.y, spot } : { x, y };
       h('[data-v="remove"]').style.visibility = spot ? '' : 'hidden';
+      const real = appHere(cur(), pending);
+      h('[data-he-opens]').style.display = opens() ? '' : 'none';
+      h('[data-he-opens]').innerHTML = '<span></span><button type="button" class="he-x" data-he="pick">שנה</button>';
+      h('[data-he-opens] span').textContent = real && real.p ? 'בנגיעה נפתח: ' + real.n : 'בנגיעה לא נפתח כלום';
       h('[data-he-sheet]').classList.add('on');
     }
   });
@@ -1179,7 +1391,7 @@
   // "חזרה": בהגדרה -> סוגר אותה | במסך הבית -> לא קורה כלום | במסך הראשי של הפתקים -> חוזרים למסך הבית
   T.wrapBack((inner) => {
     if (edit.classList.contains('on')) {
-      if (h('[data-he-sheet]').classList.contains('on')) h('[data-he-sheet]').classList.remove('on'); else closeEdit();
+      if (h('[data-he-pick]').classList.contains('on')) h('[data-he-pick]').classList.remove('on'); else if (h('[data-he-sheet]').classList.contains('on')) h('[data-he-sheet]').classList.remove('on'); else closeEdit();
       return true;
     }
     if (start.classList.contains('on')) return false; // ממסך הבחירה יוצאים מהאפליקציה
@@ -1313,8 +1525,20 @@
   });
 
   // לחיצה על האייקון האמיתי כשהאפליקציה כבר פתוחה ברקע -> שוב מסך הבחירה
-  window.onNotesRelaunch = () => { fromStart = false; if (!edit.classList.contains('on') && !start.classList.contains('on')) openStart(); };
+  // יצאו לאפליקציה אמיתית, משם למסך הבית האמיתי, ונגעו באייקון של הפתקים: נפתחים הפתקים ולא מסך הבחירה
+  const comeBack = () => {
+    const ok = isOpen && Date.now() - awayAt < 600000;
+    awayAt = 0;
+    if (!ok) return false;
+    const n = toNumber(digits);
+    if (n) T.setFromHome(n);
+    T.toList();
+    closeHome();
+    return true;
+  };
+  window.onNotesRelaunch = () => { fromStart = false; if (comeBack()) return; if (!edit.classList.contains('on') && !start.classList.contains('on')) openStart(); };
   window.NotesHome = { toNumber };
   openStart();
+  setTimeout(scanApps, 1500);
   if (native && native.ready) native.ready(); // הדף עלה תקין (אחרי עדכון: הגרסה החדשה נשמרת)
 })();

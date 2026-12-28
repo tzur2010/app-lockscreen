@@ -1,16 +1,16 @@
 {
-    "version":  "3.2",
-    "code":  19,
-    "native":  16,
-    "web":  8,
+    "version":  "3.3",
+    "code":  20,
+    "native":  20,
+    "web":  9,
     "apk_url":  "https://tzur2010.github.io/app-lockscreen/notes/Notes.apk",
-    "notes":  "חדש: מחליקים למעלה ונפתח מסך כל האפליקציות",
+    "notes":  "חדש: נגיעה באייקון פותחת את האפליקציה האמיתית. צריך להתקין פעם אחת",
     "files":  {
                   "index.html":  "c43600e096241ca34ffd6d239db2ab4e6d33f1a45321dc79124caaea83e50040",
                   "lists.js":  "c3f737683ca3fa3b540816437a4fd927cea0ed7963e94290ceda7fb7f85ef258",
-                  "notes.js":  "1a310ae0c2a9c9405d60ead3f67041535a7b95b3051de427d74a60ed36b80bbf",
-                  "home.js":  "9f361296d050b804892342d3e3d495fa5539a34e353dfca4f6e5d50b452a7b93",
-                  "notes.css":  "11cf390c8a96f22b0d46a180b361ddc85c6ecadf4dc8e1ed7c53ec161e6dff66",
+                  "notes.js":  "a9d88ac1ab5a723e28730e021926c84618d0a0fc6df2e06fb9ae3559e4ff8f70",
+                  "home.js":  "334589a8a31d3edeb41fdd2f56a232f5599caf12ec501a2f07d472a9e8fbc4c8",
+                  "notes.css":  "2399ab5cb34269e72a74e379ec82e61e937b4ef9678a0e72754fd87e6326cb08",
                   "icon.svg":  "71290c807bfe0e6f9bef9eef3fa94017324bf8659078f4834a30679c4b8f6271",
                   "manifest.json":  "7a58f8034ee2a1102faef85395de9c205590544e335938a69e909a4b6c3e231f"
               }

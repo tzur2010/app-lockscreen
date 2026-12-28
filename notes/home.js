@@ -104,12 +104,12 @@
   }
 
   // ---- מסך כל האפליקציות: עולה עם האצבע. 0 = סגור, 1 = פתוח ----
-  let up = 0, upTo = 0, lift = null;
+  let up = 0, upTo = 0, lift = null, side = 1; // side = -1: סוגרים בהחלקה למעלה, והאייקונים ממשיכים לעלות
   const part = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
   const looks = [ // מה קורה לכל שכבה לאורך הדרך: מסך הבית נעלם, הרקע מיטשטש, והאייקונים גדלים למקום
     [() => [track, P.indEl, homeBadge], (u) => ({ opacity: 1 - part(u, 0, 0.45) })],
     [() => [drBg], (u) => ({ opacity: part(u, 0.05, 0.6) })],
-    [() => [drIn], (u) => ({ opacity: part(u, 0.35, 0.85), transform: `translate3d(0,${(1 - u) * 46}px,0) scale(${0.92 + 0.08 * u})` })],
+    [() => [drIn], (u) => ({ opacity: part(u, 0.35, 0.85), transform: `translate3d(0,${(1 - u) * 46 * side}px,0) scale(${0.92 + 0.08 * u})` })],
   ];
   function drawUp() {
     drEl.style.visibility = up > 0 ? 'visible' : 'hidden';
@@ -775,7 +775,7 @@
   // נגיעה באייקון פותחת את האפליקציה האמיתית
   // page.apps = [{ x, y, p, n, hand }]: מרכז האייקון, מזהה האפליקציה, השם שלה, ואם נבחרה ביד. p ריק = לא פותחים כלום
   // ==========================================================================
-  const canOpen = Boolean(native && native.loadApps && native.launchApp);
+  const canOpen = Boolean(native && native.loadApps && native.canLaunch);
   const opens = () => canOpen && data.open !== false;
   let phoneApps = null, askApps = null, scanning = null, scanned = () => {};
   // האפליקציות שמותקנות בטלפון, עם האייקון של כל אחת. נשאר בטלפון
@@ -913,11 +913,55 @@
     const spots = upTo ? list(drawer[D.idx]) : list(data.pages[P.idx]).concat(...data.pages.map((p, i) => (i === P.idx ? [] : list(p).filter((a) => a.y > DOCK))));
     return nearest({ spots }, cx / W, (cy - W * 0.028) / H, H / W * 0.7, TAP * 0.75);
   }
-  let awayAt = 0;
+  // ---- פתיחת אפליקציה: כרטיס עם פינות עגולות שגדל מתוך האייקון, כמו בטלפון האמיתי ----
+  // node = מה שגדל. top/tall = המקום שלו במסך המלא. middle = רואים קודם את האמצע שלו (מסך פתיחה) ולא את החלק העליון
+  function growCard(node, spot, top, tall, middle) {
+    const W = innerWidth, H = screenH(), s0 = W * 0.145, sx = spot.x * W, sy = spot.y * H, w = 0.021, STEP = 8, TIME = 344, list = [];
+    for (let t = 0; t <= TIME; t += STEP) {
+      const q = t === TIME ? 1 : 1 - (1 + w * t) * Math.exp(-w * t), k = (s0 + (W - s0) * q) / W;
+      const seen = H * (W / H + (1 - W / H) * Math.min(1, q * 3.5)), cut = middle ? (H - seen) / 2 : 0; // כמה מהגובה כבר רואים
+      const left = (sx + (W / 2 - sx) * q) - W * k / 2, up0 = (sy + (H / 2 - sy) * q) - seen * k / 2 - cut * k;
+      const round = (s0 * 0.36 + (W * 0.09 - s0 * 0.36) * q) / k;
+      list.push({ transform: `translate(${left}px,${up0 + k * top - top}px) scale(${k})`, clipPath: `inset(${cut - top}px 0px ${top + tall - cut - seen}px 0px round ${round}px)`, opacity: Math.min(1, 0.25 + t / 50) });
+    }
+    node.style.transformOrigin = '0 0';
+    return node.animate(list, { duration: TIME, fill: 'forwards' });
+  }
+  // הצבע והאייקון של מסך הפתיחה של כל אפליקציה, מוכנים מראש כדי שהנגיעה לא תחכה
+  const looksOf = {};
+  window.onNotesLook = (key, look) => { looksOf[key] = look; };
+  function askLooks() {
+    if (!opens() || !native.loadLooks) return;
+    const keys = [...new Set(data.pages.concat(drawer).flatMap((p) => (p.apps || []).map((a) => a.p)))].filter((k) => k && !looksOf[k]);
+    if (keys.length) native.loadLooks(JSON.stringify(keys));
+  }
+  let awayAt = 0, card = null;
+  function cardDone() { // האפליקציה האמיתית כבר מכסה את המסך (או שלא נפתחה)
+    if (!card) return;
+    clearTimeout(card.t1);
+    clearTimeout(card.t2);
+    card.anim.cancel();
+    card = null;
+    opener.innerHTML = '';
+    busy = false;
+  }
+  window.onNotesHidden = cardDone;
   function launchReal(a) {
     if (practice) return prac('נגיעה פותחת: ' + a.n);
-    const s = innerWidth * 0.15;
-    if (native.launchApp(a.p, a.x * innerWidth - s / 2, a.y * screenH() - s / 2, s)) awayAt = Date.now();
+    if (!native.canLaunch(a.p)) return;
+    busy = true;
+    const look = looksOf[a.p] || { bg: '#ffffff' };
+    opener.style.background = look.bg;
+    opener.style.height = screenH() + 'px';
+    opener.innerHTML = '';
+    if (look.i) {
+      const im = el('<img alt="">');
+      im.src = look.i;
+      im.style.width = innerWidth * look.size + 'px';
+      opener.appendChild(im);
+    }
+    // מפעילים קצת לפני שהכרטיס מגיע לגודל מלא, כי לאנדרואיד לוקח רגע. האפליקציה מופיעה מעליו בהדרגה
+    card = { anim: growCard(opener, a, 0, screenH(), true), t1: setTimeout(() => { awayAt = Date.now(); native.launchApp(a.p); }, 190), t2: setTimeout(cardDone, 3000) };
   }
 
   async function openHome() {
@@ -929,7 +973,9 @@
     await build();
     home.classList.toggle('practice', practice);
     prac('החלק מאפליקציה, ובסוף גע ב-Notes');
-    opener.className = 'hm-open';
+    cardDone();
+    flatH = Math.max(flatH, innerHeight);
+    setTimeout(askLooks, 600);
     showBadge();
     [P, D].forEach(stopGlide);
     stopLift();
@@ -944,21 +990,31 @@
     [P, D].forEach(draw);
     sysBars(true, darkBar(0));
   }
+  let flatH = 0; // גובה הדף מחוץ למסך הבית (בלי שורת הסטטוס וכפתורי הניווט)
   function closeHome() {
     isOpen = false;
     home.classList.remove('on');
     sysBars(false, true);
   }
-  // פתיחת אפליקציה: חלון לבן שגדל מתוך האייקון, ומתחתיו כבר מחכים הפתקים
+  // פתיחת הפתקים: רשימת הפתקים עצמה גדלה מתוך האייקון
   function launchNotes(spot) {
     if (busy) return;
     busy = true;
     const n = toNumber(digits);
     if (n) T.setFromHome(n);
     T.toList();
-    opener.style.transformOrigin = `${spot.x * 100}% ${spot.y * 100}%`;
-    opener.classList.add('grow');
-    setTimeout(closeHome, 260);
+    const app = document.getElementById('app'), H = screenH(), inset = flatH < H - 1, top = inset && native.statusHeight ? native.statusHeight() : 0, tall = inset ? flatH : H;
+    app.style.cssText = `z-index:101;top:${top}px;bottom:auto;height:${tall}px;background:#fff;box-shadow:0 0 0 200px #fff;pointer-events:none`;
+    const anim = growCard(app, spot, top, tall, false);
+    setTimeout(() => {
+      anim.cancel();
+      let done = false;
+      // המסך של הפתקים קטן יותר (שורת הסטטוס). מחכים שאנדרואיד יסיים לשנות אותו, אחרת הכול קופץ לרגע
+      const free = () => { if (done) return; done = true; removeEventListener('resize', free); app.style.cssText = ''; };
+      if (inset) { addEventListener('resize', free); setTimeout(free, 400); }
+      closeHome();
+      if (!inset) free();
+    }, 350);
   }
 
   // אפליקציות בשורה התחתונה נמצאות בכל העמודים, אז סימון אחד שלהן מספיק
@@ -986,14 +1042,14 @@
     const dx = e.clientX - down.x, dy = e.clientY - down.y, p = down.p;
     down.far = Math.max(down.far, Math.hypot(dx, dy));
     if (!down.drag && !down.vert) {
-      if (drawer.length && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.2 && (upTo ? dy > 0 : dy < 0)) { down.vert = true; down.y0 = e.clientY; down.log = []; } else if (Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
+      if (drawer.length && Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.2 && (upTo || dy < 0)) { down.vert = true; side = upTo && dy < 0 ? -1 : 1; down.way = upTo && dy > 0 ? 1 : upTo ? -1 : 1; down.y0 = e.clientY; down.log = []; } else if (Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 0.6) { down.drag = true; down.x0 = e.clientX; }
     }
     if (!down.drag && !down.vert) return;
     const now = e.timeStamp;
     down.log.push([now, down.vert ? e.clientY : e.clientX]);
     while (down.log.length > 2 && now - down.log[0][0] > 90) down.log.shift();
     if (down.vert) {
-      up = Math.max(0, Math.min(1, down.up0 - (e.clientY - down.y0) / travel()));
+      up = Math.max(0, Math.min(1, down.up0 - down.way * (e.clientY - down.y0) / travel()));
       return drawUp();
     }
     const max = (p.pages().length - 1) * pageW;
@@ -1015,8 +1071,8 @@
       if (e.timeStamp - b[0] < 60 && b[0] > a[0]) v = Math.max(-4, Math.min(4, (b[1] - a[1]) / (b[0] - a[0])));
     }
     if (d.vert) { // החלקה למעלה או למטה רק פותחת וסוגרת את מסך האפליקציות. היא לא נחשבת ספרה
-      const u = -v / travel();
-      return settleUp(cancelled ? upTo : Math.abs(v) > 0.25 ? (v < 0 ? 1 : 0) : (up > 0.5 ? 1 : 0), u);
+      const u = -v * d.way / travel();
+      return settleUp(cancelled ? upTo : Math.abs(v) > 0.25 ? (u > 0 ? 1 : 0) : (up > 0.5 ? 1 : 0), u);
     }
     if (up !== upTo) settleUp(upTo, 0);
     if (d.drag && !cancelled) {
@@ -1098,7 +1154,7 @@
       : (ready() ? 'גע באפליקציה כדי לתת לה ספרה. בקסם מחליקים את האצבע מהאפליקציה של 9 ואז מהאפליקציה של 7, וזה 97. כדאי שבכל עמוד יהיו כל הספרות. את 100 מכניסים כ-1, 0, 0.' : '<b>גע באייקון של Notes וסמן "זאת Notes".</b> אחר כך תן ספרה לכל אפליקציה.');
     queueMicrotask(renderReal); // אחרי שהתמונה מצוירת
     h('[data-he-drawer]').style.display = data.pages.length ? '' : 'none';
-    h('[data-he-drawer]').innerHTML = `<b>מסך כל האפליקציות ${drawer.length ? '✓' : ''}</b><span>${drawer.length ? `יש ${drawer.length} עמודים. בקסם מחליקים למעלה והוא נפתח, ולמטה הוא נסגר. הסדר נקבע לבד.` : 'שגם אצלך יהיה אפשר להחליק למעלה ולראות את כל האפליקציות:<br>1. במסך הבית האמיתי החלק למעלה.<br>2. צלם מסך של כל עמוד שיש שם.<br>3. בחר כאן את הצילומים. הסדר לא חשוב.'}</span>${drawer.length < MAX_DRAWER ? `<button type="button" class="he-x" data-he="drawer">${drawer.length ? '+ עוד עמוד' : 'בחר צילומים'}</button>` : ''}${drawer.length ? '<button type="button" class="he-x" data-he="nodrawer">הסר הכל</button>' : ''}`;
+    h('[data-he-drawer]').innerHTML = `<b>מסך כל האפליקציות ${drawer.length ? '✓' : ''}</b><span>${drawer.length ? `יש ${drawer.length} עמודים. בקסם מחליקים למעלה והוא נפתח, ועוד פעם למעלה או למטה והוא נסגר. הסדר נקבע לבד.` : 'שגם אצלך יהיה אפשר להחליק למעלה ולראות את כל האפליקציות:<br>1. במסך הבית האמיתי החלק למעלה.<br>2. צלם מסך של כל עמוד שיש שם.<br>3. בחר כאן את הצילומים. הסדר לא חשוב.'}</span>${drawer.length < MAX_DRAWER ? `<button type="button" class="he-x" data-he="drawer">${drawer.length ? '+ עוד עמוד' : 'בחר צילומים'}</button>` : ''}${drawer.length ? '<button type="button" class="he-x" data-he="nodrawer">הסר הכל</button>' : ''}`;
     h('[data-he-wall]').innerHTML = p ? `<b>רקע שנשאר במקום ${data.wall ? '✓' : ''}</b><span>בטלפון אמיתי הרקע לא זז. כדי שגם כאן זה יהיה נקי, צריך פעם אחת צילום של עמוד ריק:<br>1. לחיצה ארוכה על מקום ריק במסך הבית.<br>2. מחליקים עד העמוד עם ה-+ ולוחצים עליו.<br>3. לוחצים על כפתור הבית, עוברים לעמוד הריק ומצלמים מסך.<br>4. בוחרים את הצילום כאן. אחר כך אפשר למחוק את העמוד.</span><button type="button" class="he-x" data-he="wall">${data.wall ? 'החלף צילום' : 'בחר צילום של עמוד ריק'}</button>${data.wall ? '<button type="button" class="he-x" data-he="nowall">הסר</button>' : ''}` : '';
     h('[data-he-wall]').style.display = p && !inD ? '' : 'none';
     const bg = data.badge;
@@ -1395,7 +1451,7 @@
       return true;
     }
     if (start.classList.contains('on')) return false; // ממסך הבחירה יוצאים מהאפליקציה
-    if (isOpen) { if (upTo) settleUp(0, 0); return true; } // במסך האפליקציות "חזרה" סוגרת אותו
+    if (isOpen) { if (upTo) { side = 1; settleUp(0, 0); } return true; } // במסך האפליקציות "חזרה" סוגרת אותו
     if (inner()) return true;
     if (!active()) return false;
     openHome();
@@ -1529,6 +1585,7 @@
   const comeBack = () => {
     const ok = isOpen && Date.now() - awayAt < 600000;
     awayAt = 0;
+    cardDone();
     if (!ok) return false;
     const n = toNumber(digits);
     if (n) T.setFromHome(n);

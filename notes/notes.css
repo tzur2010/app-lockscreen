@@ -156,8 +156,7 @@ body { font-family: 'SamsungOne', 'Samsung Sans', Roboto, 'Segoe UI', Arial, san
 .he-wall { background: #ececef; border-radius: 18px; padding: 14px 16px; margin-top: 16px; font-size: 14.5px; line-height: 1.6; }
 .he-wall span { display: block; color: #444; margin: 4px 0 10px; }
 .he-wall button { margin-left: 8px; }
-.hm-open { position: absolute; inset: 0; background: #fff; transform: scale(.12); opacity: 0; border-radius: 60px; pointer-events: none; }
-.hm-open.grow { transform: none; opacity: 1; border-radius: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .1s, border-radius .26s; }
+.hm-open { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; opacity: 0; display: grid; place-items: center; pointer-events: none; will-change: transform; }
 
 /* הגדרת מסך הבית */
 #homeEdit { position: fixed; inset: 0; z-index: 110; display: none; flex-direction: column; background: #f6f6f7; }
